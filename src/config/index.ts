@@ -1,0 +1,61 @@
+import type { Env } from './env.js';
+
+export { loadEnv, type Env } from './env.js';
+
+export interface AppConfig {
+  env: Env['NODE_ENV'];
+  port: number;
+  logLevel: Env['LOG_LEVEL'];
+  appUrl: string;
+  corsOrigins: string[];
+  trustProxy: number;
+  databaseUrl: string;
+  crypto: {
+    masterSeed: Buffer;
+    indexKey: Buffer;
+    otpKey: Buffer;
+    signingSeed: Buffer;
+    signingKeyId: string;
+  };
+  mail: { resendApiKey: string; from: string; supportEmail: string };
+  sms: { termiiApiKey: string; senderId: string; baseUrl: string };
+  smileId: { partnerId: string; apiKey: string; baseUrl: string; callbackUrl: string };
+  storage: { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
+  google: { clientIds: string[] };
+}
+
+/** Maps validated env vars into the nested config the app consumes. */
+export function toAppConfig(env: Env): AppConfig {
+  const key = (value: string) => Buffer.from(value, 'base64');
+  return {
+    env: env.NODE_ENV,
+    port: env.PORT,
+    logLevel: env.LOG_LEVEL,
+    appUrl: env.APP_URL,
+    corsOrigins: env.CORS_ORIGINS,
+    trustProxy: env.TRUST_PROXY,
+    databaseUrl: env.DATABASE_URL,
+    crypto: {
+      masterSeed: key(env.CRYPTO_MASTER_SEED),
+      indexKey: key(env.CRYPTO_INDEX_KEY),
+      otpKey: key(env.CRYPTO_OTP_KEY),
+      signingSeed: key(env.CRYPTO_SIGNING_SEED),
+      signingKeyId: env.CRYPTO_SIGNING_KEY_ID,
+    },
+    mail: { resendApiKey: env.RESEND_API_KEY, from: env.MAIL_FROM, supportEmail: env.SUPPORT_EMAIL },
+    sms: { termiiApiKey: env.TERMII_API_KEY, senderId: env.TERMII_SENDER_ID, baseUrl: env.TERMII_BASE_URL },
+    smileId: {
+      partnerId: env.SMILE_ID_PARTNER_ID,
+      apiKey: env.SMILE_ID_API_KEY,
+      baseUrl: env.SMILE_ID_BASE_URL,
+      callbackUrl: env.SMILE_ID_CALLBACK_URL,
+    },
+    storage: {
+      accountId: env.R2_ACCOUNT_ID,
+      accessKeyId: env.R2_ACCESS_KEY_ID,
+      secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+      bucket: env.R2_BUCKET,
+    },
+    google: { clientIds: env.GOOGLE_CLIENT_IDS },
+  };
+}

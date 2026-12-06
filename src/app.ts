@@ -1,0 +1,46 @@
+import cors from 'cors';
+import express, { type Express, type Router } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import type { Container } from './container.js';
+import { errorHandler, notFoundHandler } from './shared/http/middleware/error-handler.js';
+import { requestContext } from './shared/http/middleware/request-context.js';
+
+/** Builds the Express application from a fully wired container. */
+export function createApp(container: Container): Express {
+  const { config, logger, db } = container;
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+  app.use(requestContext);
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => (req as express.Request).id,
+      autoLogging: { ignore: (req) => req.url === '/health' },
+    }),
+  );
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: config.corsOrigins,
+      credentials: true,
+      exposedHeaders: ['X-Request-Id', 'Retry-After'],
+    }),
+  );
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/health', async (_req, res) => {
+    const database = await db.ping();
+    res.status(database ? 200 : 503).json({ status: database ? 'ok' : 'degraded', database });
+  });
+
+  const api: Router = express.Router();
+  for (const mount of container.routes) api.use(mount.path, mount.router);
+  app.use('/api/v1', api);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler(logger));
+  return app;
+}

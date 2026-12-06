@@ -1,0 +1,67 @@
+import { z } from 'zod';
+
+const base64Key = (bytes: number) =>
+  z
+    .string()
+    .refine(
+      (value) => Buffer.from(value, 'base64').length === bytes,
+      `must be ${bytes} bytes, base64 encoded`,
+    );
+
+const csv = z.string().transform((value) =>
+  value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean),
+);
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  APP_URL: z.url(),
+  CORS_ORIGINS: csv,
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+
+  DATABASE_URL: z.url(),
+
+  CRYPTO_MASTER_SEED: base64Key(32),
+  CRYPTO_INDEX_KEY: base64Key(32),
+  CRYPTO_OTP_KEY: base64Key(32),
+  CRYPTO_SIGNING_SEED: base64Key(32),
+  CRYPTO_SIGNING_KEY_ID: z.string().min(1).max(64),
+
+  RESEND_API_KEY: z.string().min(1),
+  MAIL_FROM: z.string().min(3),
+  SUPPORT_EMAIL: z.email(),
+
+  TERMII_API_KEY: z.string().min(1),
+  TERMII_SENDER_ID: z.string().min(1).max(11),
+  TERMII_BASE_URL: z.url().default('https://api.ng.termii.com'),
+
+  SMILE_ID_PARTNER_ID: z.string().min(1),
+  SMILE_ID_API_KEY: z.string().min(1),
+  SMILE_ID_BASE_URL: z.url().default('https://testapi.smileidentity.com/v1'),
+  SMILE_ID_CALLBACK_URL: z.url(),
+
+  R2_ACCOUNT_ID: z.string().min(1),
+  R2_ACCESS_KEY_ID: z.string().min(1),
+  R2_SECRET_ACCESS_KEY: z.string().min(1),
+  R2_BUCKET: z.string().min(1),
+
+  GOOGLE_CLIENT_IDS: csv,
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Parses and validates environment variables, exiting with a readable report on failure. */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment configuration:\n${issues}`);
+  }
+  return result.data;
+}
