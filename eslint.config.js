@@ -19,7 +19,16 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/modules/*/domain/**', '**/modules/*/application/**', '**/modules/*/infrastructure/**', '**/modules/*/http/**'],
+              group: [
+                '**/modules/*/domain/**',
+                '**/modules/*/application/**',
+                '**/modules/*/infrastructure/**',
+                '**/modules/*/http/**',
+                '../../*/domain/**',
+                '../../*/application/**',
+                '../../*/infrastructure/**',
+                '../../*/http/**',
+              ],
               message: 'Import another module only through its index.ts.',
             },
           ],
@@ -28,15 +37,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/modules/**/*.ts'],
-    rules: { 'no-restricted-imports': 'off' },
-  },
-  {
     files: ['tests/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/unbound-method': 'off',
     },
   },

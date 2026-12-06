@@ -1,0 +1,307 @@
+enum Role {
+  customer
+  artisan
+  sme
+  agency
+  vendor
+  field_verifier
+  admin
+
+  @@schema("identity")
+}
+
+enum UserStatus {
+  pending_verification
+  active
+  suspended
+  deleted
+
+  @@schema("identity")
+}
+
+enum CodePurpose {
+  email_verification
+  phone_verification
+
+  @@schema("identity")
+}
+
+enum LegalDocumentKind {
+  terms_of_service
+  privacy_policy
+  escrow_payments
+  community_guidelines
+
+  @@schema("identity")
+}
+
+enum SupportTopic {
+  cannot_log_in
+  no_verification_code
+  account_locked
+  something_else
+
+  @@schema("identity")
+}
+
+/// Account holder. Email and phone are AES-256-GCM encrypted; *_index columns are HMAC blind indexes for lookups.
+model User {
+  id                String     @id @db.Uuid
+  fullName          String     @map("full_name")
+  emailCipher       Bytes      @map("email_cipher")
+  emailIndex        Bytes      @unique @map("email_index")
+  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  phoneCipher       Bytes?     @map("phone_cipher")
+  phoneIndex        Bytes?     @map("phone_index")
+  phoneVerifiedAt   DateTime?  @map("phone_verified_at") @db.Timestamptz(6)
+  passwordHash      String?    @map("password_hash")
+  passwordChangedAt DateTime?  @map("password_changed_at") @db.Timestamptz(6)
+  status            UserStatus @default(pending_verification)
+  failedLoginCount  Int        @default(0) @map("failed_login_count")
+  lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(6)
+  marketingOptIn    Boolean    @default(false) @map("marketing_opt_in")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  roles             UserRole[]
+  oauthIdentities   OAuthIdentity[]
+  sessions          Session[]
+  verificationCodes VerificationCode[]
+  passwordResets    PasswordReset[]
+  passwordHistory   PasswordHistory[]
+  loginChallenges   LoginChallenge[]
+  twoStep           TwoStepSettings?
+  devices           UserDevice[]
+  documentViews     LegalDocumentView[]
+  acceptances       LegalAcceptance[]
+  supportMessages   SupportMessage[]
+
+  @@unique([phoneIndex], map: "users_verified_phone_unique", where: raw("phone_verified_at IS NOT NULL"))
+  @@map("users")
+  @@schema("identity")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+  @@schema("identity")
+}
+
+model OAuthIdentity {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  provider  String
+  subject   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@index([userId])
+  @@map("oauth_identities")
+  @@schema("identity")
+}
+
+/// Google sign-ins that still need a role and phone before an account exists (screen C2).
+model PendingOAuthRegistration {
+  id          String   @id @db.Uuid
+  tokenHash   Bytes    @unique @map("token_hash")
+  provider    String
+  subject     String
+  emailCipher Bytes    @map("email_cipher")
+  fullName    String   @map("full_name")
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("pending_oauth_registrations")
+  @@schema("identity")
+}
+
+/// One row per issued token pair. Rotation marks the old row and adds a new one in the same family.
+model Session {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  activeRole       Role?     @map("active_role")
+  accessTokenHash  Bytes     @unique @map("access_token_hash")
+  refreshTokenHash Bytes     @unique @map("refresh_token_hash")
+  accessExpiresAt  DateTime  @map("access_expires_at") @db.Timestamptz(6)
+  refreshExpiresAt DateTime  @map("refresh_expires_at") @db.Timestamptz(6)
+  rotatedAt        DateTime? @map("rotated_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokeReason     String?   @map("revoke_reason")
+  ip               String
+  userAgent        String    @map("user_agent")
+  deviceHash       Bytes?    @map("device_hash")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt       DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("sessions")
+  @@schema("identity")
+}
+
+model VerificationCode {
+  id         String      @id @db.Uuid
+  userId     String      @map("user_id") @db.Uuid
+  purpose    CodePurpose
+  codeHash   Bytes       @map("code_hash")
+  attempts   Int         @default(0)
+  expiresAt  DateTime    @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime?   @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt(sort: Desc)])
+  @@map("verification_codes")
+  @@schema("identity")
+}
+
+model PasswordReset {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash Bytes     @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("password_resets")
+  @@schema("identity")
+}
+
+model PasswordHistory {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  hash      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("password_history")
+  @@schema("identity")
+}
+
+/// A password-verified login waiting for its second step on an untrusted device.
+model LoginChallenge {
+  id         String    @id @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  Bytes     @unique @map("token_hash")
+  activeRole Role?     @map("active_role")
+  deviceHash Bytes?    @map("device_hash")
+  codeHash   Bytes?    @map("code_hash")
+  codeSentAt DateTime? @map("code_sent_at") @db.Timestamptz(6)
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("login_challenges")
+  @@schema("identity")
+}
+
+model TwoStepSettings {
+  userId             String   @id @map("user_id") @db.Uuid
+  smsEnabled         Boolean  @default(false) @map("sms_enabled")
+  totpSecretCipher   Bytes?   @map("totp_secret_cipher")
+  totpEnabled        Boolean  @default(false) @map("totp_enabled")
+  totpLastStep       Int?     @map("totp_last_step")
+  securityQuestion   String?  @map("security_question")
+  securityAnswerHash String?  @map("security_answer_hash")
+  loginAlerts        Boolean  @default(true) @map("login_alerts")
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("two_step_settings")
+  @@schema("identity")
+}
+
+/// Devices a user has signed in from; trustedUntil skips the second step on that device.
+model UserDevice {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  deviceHash   Bytes     @map("device_hash")
+  userAgent    String    @map("user_agent")
+  firstSeenAt  DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt   DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  trustedUntil DateTime? @map("trusted_until") @db.Timestamptz(6)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceHash])
+  @@map("user_devices")
+  @@schema("identity")
+}
+
+model LegalDocument {
+  id          String              @id @db.Uuid
+  kind        LegalDocumentKind
+  version     Int
+  title       String
+  summary     String
+  url         String
+  required    Boolean             @default(true)
+  publishedAt DateTime            @default(now()) @map("published_at") @db.Timestamptz(6)
+  views       LegalDocumentView[]
+  acceptances LegalAcceptance[]
+
+  @@unique([kind, version])
+  @@map("legal_documents")
+  @@schema("identity")
+}
+
+model LegalDocumentView {
+  userId        String        @map("user_id") @db.Uuid
+  documentId    String        @map("document_id") @db.Uuid
+  firstOpenedAt DateTime      @default(now()) @map("first_opened_at") @db.Timestamptz(6)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document      LegalDocument @relation(fields: [documentId], references: [id])
+
+  @@id([userId, documentId])
+  @@map("legal_document_views")
+  @@schema("identity")
+}
+
+/// Signed (ML-DSA-65) proof that a user accepted a specific document version.
+model LegalAcceptance {
+  id                 String        @id @db.Uuid
+  userId             String        @map("user_id") @db.Uuid
+  documentId         String        @map("document_id") @db.Uuid
+  acceptedAt         DateTime      @map("accepted_at") @db.Timestamptz(6)
+  ip                 String
+  userAgent          String        @map("user_agent")
+  record             Json
+  signature          Bytes
+  signatureKeyId     String        @map("signature_key_id")
+  signatureAlgorithm String        @map("signature_algorithm")
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document           LegalDocument @relation(fields: [documentId], references: [id])
+
+  @@unique([userId, documentId])
+  @@map("legal_acceptances")
+  @@schema("identity")
+}
+
+model SupportMessage {
+  id          String       @id @db.Uuid
+  userId      String?      @map("user_id") @db.Uuid
+  emailCipher Bytes        @map("email_cipher")
+  topic       SupportTopic
+  bodyCipher  Bytes        @map("body_cipher")
+  status      String       @default("open")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("support_messages")
+  @@schema("identity")
+}

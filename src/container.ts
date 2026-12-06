@@ -1,13 +1,23 @@
 import type { Router } from 'express';
 import type { AppConfig } from './config/index.js';
 import {
+  createIdentityModule,
+  GoogleAuthLibraryVerifier,
+  type GoogleIdTokenVerifier,
+  type IdentityModule,
+} from './modules/identity/index.js';
+import {
   createCryptoServices,
   type CryptoServices,
   type PasswordHasherOptions,
 } from './shared/crypto/index.js';
 import { createPrismaClient, Database } from './shared/database/index.js';
+import { EventBus } from './shared/events/index.js';
 import { createLogger, type Logger } from './shared/http/logger.js';
+import { RateLimiter } from './shared/http/rate-limiter.js';
 import { systemClock, type Clock } from './shared/kernel/clock.js';
+import { ResendMailer, type Mailer } from './shared/mail/index.js';
+import { TermiiSmsSender, type SmsSender } from './shared/sms/index.js';
 
 export interface RouteMount {
   path: string;
@@ -20,14 +30,21 @@ export interface Container {
   db: Database;
   clock: Clock;
   crypto: CryptoServices;
+  events: EventBus;
+  rateLimiter: RateLimiter;
+  identity: IdentityModule;
   routes: RouteMount[];
   shutdown(): Promise<void>;
 }
 
+/** Replacements for infrastructure, used by tests to swap vendor adapters for in-memory doubles. */
 export interface ContainerOverrides {
   logger?: Logger;
   clock?: Clock;
   passwordOptions?: PasswordHasherOptions;
+  mailer?: Mailer;
+  sms?: SmsSender;
+  google?: GoogleIdTokenVerifier;
 }
 
 /** Composition root: creates infrastructure, wires modules and returns everything the app needs. */
@@ -39,6 +56,26 @@ export async function buildContainer(
   const db = new Database(createPrismaClient(config.databaseUrl));
   const clock = overrides.clock ?? systemClock;
   const crypto = await createCryptoServices(config.crypto, db, overrides.passwordOptions);
+  const events = new EventBus();
+  const rateLimiter = new RateLimiter(db, clock);
+
+  const mailer = overrides.mailer ?? new ResendMailer(config.mail.resendApiKey, config.mail.from);
+  const sms = overrides.sms ?? new TermiiSmsSender(config.sms);
+  const google = overrides.google ?? new GoogleAuthLibraryVerifier(config.google.clientIds);
+
+  const identity = createIdentityModule({
+    db,
+    crypto,
+    clock,
+    logger,
+    events,
+    rateLimiter,
+    mailer,
+    sms,
+    google,
+    appUrl: config.appUrl,
+    supportEmail: config.mail.supportEmail,
+  });
 
   return {
     config,
@@ -46,7 +83,10 @@ export async function buildContainer(
     db,
     clock,
     crypto,
-    routes: [],
+    events,
+    rateLimiter,
+    identity,
+    routes: [...identity.routes],
     shutdown: () => db.disconnect(),
   };
 }

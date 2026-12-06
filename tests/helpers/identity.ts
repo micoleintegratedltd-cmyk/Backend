@@ -1,0 +1,72 @@
+import type { Harness } from './harness.js';
+
+export const PASSWORD = 'Str0ngPassword';
+
+export interface SignedInUser {
+  userId: string;
+  email: string;
+  accessToken: string;
+  refreshToken: string;
+}
+
+let counter = 0;
+
+/** A unique sign-up payload. */
+export function newPerson(overrides: Record<string, unknown> = {}) {
+  counter += 1;
+  return {
+    role: 'customer',
+    fullName: 'Amaka Eze',
+    email: `amaka.${Date.now()}.${counter}@gmail.com`,
+    password: PASSWORD,
+    agreeToTerms: true,
+    ...overrides,
+  };
+}
+
+/** Signs up and verifies an account, returning its session. */
+export async function signUpVerified(
+  h: Harness,
+  overrides: Record<string, unknown> = {},
+): Promise<SignedInUser> {
+  const person = newPerson(overrides);
+  const signup = await h.http.post('/api/v1/auth/signup').send(person).expect(201);
+  const code = h.mailer.lastCodeFor(person.email);
+  const verified = await h.http
+    .post('/api/v1/auth/email/verify')
+    .send({ email: person.email, code })
+    .expect(200);
+  return {
+    userId: signup.body.data.userId,
+    email: person.email,
+    accessToken: verified.body.data.session.accessToken,
+    refreshToken: verified.body.data.session.refreshToken,
+  };
+}
+
+/** Bearer header for a session token. */
+export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/** Inserts version 1 of each legal document. */
+export async function seedLegalDocuments(h: Harness) {
+  const docs = [
+    { kind: 'terms_of_service', title: 'Terms of service', required: true },
+    { kind: 'privacy_policy', title: 'Privacy policy', required: true },
+    { kind: 'escrow_payments', title: 'Escrow & payments policy', required: true },
+    { kind: 'community_guidelines', title: 'Community & dispute guidelines', required: false },
+  ] as const;
+  for (const doc of docs) {
+    await h.container.db.prisma.legalDocument.create({
+      data: {
+        id: crypto.randomUUID(),
+        kind: doc.kind,
+        version: 1,
+        title: doc.title,
+        summary: `${doc.title} summary`,
+        url: `https://askmico.com/legal/${doc.kind}/v1`,
+        required: doc.required,
+      },
+    });
+  }
+  return h.container.db.prisma.legalDocument.findMany({ orderBy: { kind: 'asc' } });
+}

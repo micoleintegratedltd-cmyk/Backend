@@ -1,0 +1,44 @@
+import type { RequestHandler } from 'express';
+import { ForbiddenError, UnauthorizedError, type Role } from '../../../shared/kernel/index.js';
+import type { SessionService } from '../application/session-service.js';
+
+export interface AuthGuards {
+  authenticate: RequestHandler;
+  optionalAuth: RequestHandler;
+  requireRole(...roles: Role[]): RequestHandler;
+}
+
+const bearer = (header: string | undefined): string | null => {
+  const match = header?.match(/^Bearer\s+(\S+)$/i);
+  return match?.[1] ?? null;
+};
+
+/** Express guards that resolve the bearer token and enforce the session's active role. */
+export function createAuthGuards(sessions: SessionService): AuthGuards {
+  const authenticate: RequestHandler = async (req, _res, next) => {
+    const token = bearer(req.header('authorization'));
+    const auth = token ? await sessions.authenticate(token) : null;
+    if (!auth) throw new UnauthorizedError();
+    req.auth = auth;
+    next();
+  };
+
+  const optionalAuth: RequestHandler = async (req, _res, next) => {
+    const token = bearer(req.header('authorization'));
+    const auth = token ? await sessions.authenticate(token) : null;
+    if (auth) req.auth = auth;
+    next();
+  };
+
+  const requireRole =
+    (...roles: Role[]): RequestHandler =>
+    (req, _res, next) => {
+      if (!req.auth) throw new UnauthorizedError();
+      if (!req.auth.role || !roles.includes(req.auth.role)) {
+        throw new ForbiddenError('role_required', `Switch to a ${roles.join(' or ')} account to do this.`);
+      }
+      next();
+    };
+
+  return { authenticate, optionalAuth, requireRole };
+}

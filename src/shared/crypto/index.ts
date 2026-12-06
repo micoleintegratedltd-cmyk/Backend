@@ -10,7 +10,7 @@ import { DEFAULT_PASSWORD_OPTIONS, PasswordHasher, type PasswordHasherOptions } 
 
 export { AuditSigner, type AuditSignature, AUDIT_SIGNATURE_ALGORITHM } from './audit-signer.js';
 export { BlindIndex } from './blind-index.js';
-export { toBytes, type Bytes } from './bytes.js';
+export { toBytes, type Bytes, type StoredBytes } from './bytes.js';
 export { canonicalJson } from './canonical-json.js';
 export { CryptoError } from './errors.js';
 export { FieldCipher, fieldContext } from './field-cipher.js';

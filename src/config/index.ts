@@ -18,7 +18,7 @@ export interface AppConfig {
     signingKeyId: string;
   };
   mail: { resendApiKey: string; from: string; supportEmail: string };
-  sms: { termiiApiKey: string; senderId: string; baseUrl: string };
+  sms: { apiKey: string; senderId: string; baseUrl: string };
   smileId: { partnerId: string; apiKey: string; baseUrl: string; callbackUrl: string };
   storage: { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
   google: { clientIds: string[] };
@@ -43,7 +43,7 @@ export function toAppConfig(env: Env): AppConfig {
       signingKeyId: env.CRYPTO_SIGNING_KEY_ID,
     },
     mail: { resendApiKey: env.RESEND_API_KEY, from: env.MAIL_FROM, supportEmail: env.SUPPORT_EMAIL },
-    sms: { termiiApiKey: env.TERMII_API_KEY, senderId: env.TERMII_SENDER_ID, baseUrl: env.TERMII_BASE_URL },
+    sms: { apiKey: env.TERMII_API_KEY, senderId: env.TERMII_SENDER_ID, baseUrl: env.TERMII_BASE_URL },
     smileId: {
       partnerId: env.SMILE_ID_PARTNER_ID,
       apiKey: env.SMILE_ID_API_KEY,

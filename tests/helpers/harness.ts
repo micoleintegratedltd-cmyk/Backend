@@ -2,31 +2,55 @@ import { pino } from 'pino';
 import supertest from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadEnv, toAppConfig } from '../../src/config/index.js';
-import { buildContainer, type Container, type ContainerOverrides } from '../../src/container.js';
+import { buildContainer, type Container } from '../../src/container.js';
+import { FakeGoogleVerifier } from '../doubles/fake-google-verifier.js';
+import { InMemoryMailer } from '../doubles/in-memory-mailer.js';
+import { InMemorySms } from '../doubles/in-memory-sms.js';
+import { MutableClock } from '../doubles/mutable-clock.js';
 
 const APP_SCHEMAS = ['platform', 'identity', 'catalog', 'customers', 'artisans', 'discovery'];
 
 export interface Harness {
   container: Container;
   http: ReturnType<typeof supertest>;
+  mailer: InMemoryMailer;
+  sms: InMemorySms;
+  google: FakeGoogleVerifier;
+  clock: MutableClock;
   reset(): Promise<void>;
   close(): Promise<void>;
 }
 
-/** Boots the real app against the test database with vendor ports swapped for doubles. */
-export async function createHarness(overrides: ContainerOverrides = {}): Promise<Harness> {
+/** Boots the real app against the test database with vendor ports swapped for in-memory doubles. */
+export async function createHarness(): Promise<Harness> {
+  const mailer = new InMemoryMailer();
+  const sms = new InMemorySms();
+  const google = new FakeGoogleVerifier();
+  const clock = new MutableClock();
   const config = toAppConfig(loadEnv());
   const container = await buildContainer(config, {
     logger: pino({ level: 'silent' }),
     passwordOptions: { memoryCost: 8192, timeCost: 1, parallelism: 1 },
-    ...overrides,
+    mailer,
+    sms,
+    google,
+    clock,
   });
   const app = createApp(container);
 
   return {
     container,
     http: supertest(app),
-    reset: () => truncateAll(container),
+    mailer,
+    sms,
+    google,
+    clock,
+    reset: async () => {
+      await truncateAll(container);
+      mailer.clear();
+      sms.clear();
+      clock.reset();
+    },
     close: () => container.shutdown(),
   };
 }

@@ -1,0 +1,167 @@
+import type { Email } from './email.js';
+import type { PhoneNumber } from './phone-number.js';
+import type { Role } from './roles.js';
+
+export type UserStatus = 'pending_verification' | 'active' | 'suspended' | 'deleted';
+
+export const MAX_FAILED_LOGINS = 5;
+export const LOCKOUT_SECONDS = 15 * 60;
+
+export interface UserProps {
+  id: string;
+  fullName: string;
+  email: Email;
+  phone: PhoneNumber | null;
+  emailVerifiedAt: Date | null;
+  phoneVerifiedAt: Date | null;
+  passwordHash: string | null;
+  passwordChangedAt: Date | null;
+  status: UserStatus;
+  roles: Role[];
+  failedLoginCount: number;
+  lockedUntil: Date | null;
+  marketingOptIn: boolean;
+  createdAt: Date;
+}
+
+/** Account aggregate: status, credentials, contact points and lockout state. */
+export class User {
+  private constructor(private props: UserProps) {}
+
+  static register(input: {
+    id: string;
+    fullName: string;
+    email: Email;
+    phone: PhoneNumber | null;
+    passwordHash: string | null;
+    role: Role;
+    emailVerified: boolean;
+    now: Date;
+  }): User {
+    return new User({
+      id: input.id,
+      fullName: input.fullName.trim(),
+      email: input.email,
+      phone: input.phone,
+      emailVerifiedAt: input.emailVerified ? input.now : null,
+      phoneVerifiedAt: null,
+      passwordHash: input.passwordHash,
+      passwordChangedAt: input.passwordHash ? input.now : null,
+      status: input.emailVerified ? 'active' : 'pending_verification',
+      roles: [input.role],
+      failedLoginCount: 0,
+      lockedUntil: null,
+      marketingOptIn: false,
+      createdAt: input.now,
+    });
+  }
+
+  static restore(props: UserProps): User {
+    return new User({ ...props, roles: [...props.roles] });
+  }
+
+  get id() {
+    return this.props.id;
+  }
+  get fullName() {
+    return this.props.fullName;
+  }
+  get email() {
+    return this.props.email;
+  }
+  get phone() {
+    return this.props.phone;
+  }
+  get emailVerifiedAt() {
+    return this.props.emailVerifiedAt;
+  }
+  get phoneVerifiedAt() {
+    return this.props.phoneVerifiedAt;
+  }
+  get passwordHash() {
+    return this.props.passwordHash;
+  }
+  get passwordChangedAt() {
+    return this.props.passwordChangedAt;
+  }
+  get status() {
+    return this.props.status;
+  }
+  get roles(): readonly Role[] {
+    return this.props.roles;
+  }
+  get failedLoginCount() {
+    return this.props.failedLoginCount;
+  }
+  get lockedUntil() {
+    return this.props.lockedUntil;
+  }
+  get marketingOptIn() {
+    return this.props.marketingOptIn;
+  }
+  get createdAt() {
+    return this.props.createdAt;
+  }
+
+  get isPhoneVerified(): boolean {
+    return this.props.phone !== null && this.props.phoneVerifiedAt !== null;
+  }
+
+  hasRole(role: Role): boolean {
+    return this.props.roles.includes(role);
+  }
+
+  addRole(role: Role): void {
+    if (!this.hasRole(role)) this.props.roles.push(role);
+  }
+
+  isLocked(now: Date): boolean {
+    return this.props.lockedUntil !== null && this.props.lockedUntil > now;
+  }
+
+  /** Counts a wrong password; the account locks for 15 minutes after five in a row. */
+  recordFailedLogin(now: Date): void {
+    this.props.failedLoginCount += 1;
+    if (this.props.failedLoginCount >= MAX_FAILED_LOGINS) {
+      this.props.lockedUntil = new Date(now.getTime() + LOCKOUT_SECONDS * 1000);
+      this.props.failedLoginCount = 0;
+    }
+  }
+
+  recordSuccessfulLogin(): void {
+    this.props.failedLoginCount = 0;
+    this.props.lockedUntil = null;
+  }
+
+  verifyEmail(now: Date): void {
+    this.props.emailVerifiedAt ??= now;
+    if (this.props.status === 'pending_verification') this.props.status = 'active';
+  }
+
+  changePassword(hash: string, now: Date): void {
+    this.props.passwordHash = hash;
+    this.props.passwordChangedAt = now;
+    this.recordSuccessfulLogin();
+  }
+
+  /** Rehashes without counting as a password change (parameter upgrade). */
+  upgradePasswordHash(hash: string): void {
+    this.props.passwordHash = hash;
+  }
+
+  /** Sets a new phone; changing the number clears its verification. */
+  setPhone(phone: PhoneNumber): void {
+    if (this.props.phone?.value !== phone.value) {
+      this.props.phone = phone;
+      this.props.phoneVerifiedAt = null;
+    }
+  }
+
+  verifyPhone(now: Date): void {
+    this.props.phoneVerifiedAt = now;
+  }
+
+  setMarketingOptIn(optIn: boolean): void {
+    this.props.marketingOptIn = optIn;
+  }
+}
