@@ -5,8 +5,8 @@ import { bearer, seedLegalDocuments, signUpVerified } from '../../helpers/identi
 describe('terms acceptance (B7, O1) and support (E1)', () => {
   let h: Harness;
 
-  beforeAll(async () => {
-    h = await createHarness();
+  beforeAll(() => {
+    h = createHarness();
   });
   beforeEach(() => h.reset());
   afterAll(() => h.close());

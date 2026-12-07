@@ -1,11 +1,16 @@
 import { randomBytes } from 'node:crypto';
+import { createKeyringSecret, MasterKey } from '../src/shared/crypto/index.js';
 
-/** Prints fresh 256-bit secrets for the crypto env vars. Store them in a secret manager, never in git. */
+/**
+ * Prints a fresh set of crypto secrets. Put each value straight into Cloudflare Secrets Store;
+ * never write production values to a file. The output is only for a local .env in development.
+ */
 const secret = () => randomBytes(32).toString('base64');
-const keyId = `sig-${new Date().toISOString().slice(0, 7)}`;
+const masterSeed = randomBytes(32);
 
-console.log(`CRYPTO_MASTER_SEED=${secret()}`);
+console.log(`CRYPTO_MASTER_SEED=${masterSeed.toString('base64')}`);
+console.log(`CRYPTO_DATA_KEYS=${createKeyringSecret(new MasterKey(masterSeed))}`);
 console.log(`CRYPTO_INDEX_KEY=${secret()}`);
 console.log(`CRYPTO_OTP_KEY=${secret()}`);
 console.log(`CRYPTO_SIGNING_SEED=${secret()}`);
-console.log(`CRYPTO_SIGNING_KEY_ID=${keyId}`);
+console.log(`CRYPTO_SIGNING_KEY_ID=sig-${new Date().toISOString().slice(0, 7)}`);

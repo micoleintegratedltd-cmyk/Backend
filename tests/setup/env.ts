@@ -1,4 +1,7 @@
+import { createKeyringSecret, MasterKey } from '../../src/shared/crypto/index.js';
+
 const key = (fill: number) => Buffer.alloc(32, fill).toString('base64');
+const masterSeed = Buffer.alloc(32, 1);
 
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -7,7 +10,8 @@ Object.assign(process.env, {
   CORS_ORIGINS: 'http://localhost:3000',
   DATABASE_URL:
     process.env['TEST_DATABASE_URL'] ?? 'postgresql://askmico:askmico@127.0.0.1:5434/askmico_test',
-  CRYPTO_MASTER_SEED: key(1),
+  CRYPTO_MASTER_SEED: masterSeed.toString('base64'),
+  CRYPTO_DATA_KEYS: createKeyringSecret(new MasterKey(masterSeed)),
   CRYPTO_INDEX_KEY: key(2),
   CRYPTO_OTP_KEY: key(3),
   CRYPTO_SIGNING_SEED: key(4),

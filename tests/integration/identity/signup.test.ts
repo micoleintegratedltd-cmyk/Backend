@@ -5,8 +5,8 @@ import { bearer, newPerson, PASSWORD } from '../../helpers/identity.js';
 describe('sign up and email verification (B1–B6)', () => {
   let h: Harness;
 
-  beforeAll(async () => {
-    h = await createHarness();
+  beforeAll(() => {
+    h = createHarness();
   });
   beforeEach(() => h.reset());
   afterAll(() => h.close());

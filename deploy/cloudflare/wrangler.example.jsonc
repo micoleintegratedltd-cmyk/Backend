@@ -1,0 +1,50 @@
+{
+  // AskMico API on Cloudflare Containers. Secrets come only from Secrets Store; nothing secret lives in this file.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "askmico-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "AskMicoApi",
+      "image": "../../Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "standard-1",
+      "max_instances": 3
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "API", "class_name": "AskMicoApi" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AskMicoApi"] }],
+  "secrets_store_secrets": [
+    { "binding": "DATABASE_URL", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-database-url" },
+    { "binding": "CRYPTO_MASTER_SEED", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-crypto-master-seed" },
+    { "binding": "CRYPTO_DATA_KEYS", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-crypto-data-keys" },
+    { "binding": "CRYPTO_INDEX_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-crypto-index-key" },
+    { "binding": "CRYPTO_OTP_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-crypto-otp-key" },
+    { "binding": "CRYPTO_SIGNING_SEED", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-crypto-signing-seed" },
+    { "binding": "RESEND_API_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-resend-api-key" },
+    { "binding": "TERMII_API_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-termii-api-key" },
+    { "binding": "SMILE_ID_API_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-smile-id-api-key" },
+    { "binding": "R2_ACCESS_KEY_ID", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-r2-access-key-id" },
+    { "binding": "R2_SECRET_ACCESS_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-r2-secret-access-key" }
+  ],
+  "vars": {
+    "APP_URL": "https://app.askmico.com",
+    "CORS_ORIGINS": "https://app.askmico.com,https://askmico.com",
+    "LOG_LEVEL": "info",
+    "CRYPTO_SIGNING_KEY_ID": "sig-2026-12",
+    "MAIL_FROM": "AskMico <no-reply@askmico.com>",
+    "SUPPORT_EMAIL": "support@askmico.com",
+    "TERMII_SENDER_ID": "AskMico",
+    "TERMII_BASE_URL": "https://api.ng.termii.com",
+    "SMILE_ID_PARTNER_ID": "REPLACE_WITH_PARTNER_ID",
+    "SMILE_ID_BASE_URL": "https://api.smileidentity.com/v1",
+    "SMILE_ID_CALLBACK_URL": "https://api.askmico.com/api/v1/webhooks/smile-id",
+    "R2_ACCOUNT_ID": "REPLACE_WITH_ACCOUNT_ID",
+    "R2_BUCKET": "askmico-uploads",
+    "GOOGLE_CLIENT_IDS": "REPLACE_WITH_GOOGLE_CLIENT_IDS"
+  }
+}

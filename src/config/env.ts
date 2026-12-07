@@ -26,6 +26,7 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
 
   CRYPTO_MASTER_SEED: base64Key(32),
+  CRYPTO_DATA_KEYS: z.string().min(100),
   CRYPTO_INDEX_KEY: base64Key(32),
   CRYPTO_OTP_KEY: base64Key(32),
   CRYPTO_SIGNING_SEED: base64Key(32),

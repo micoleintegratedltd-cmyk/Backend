@@ -48,14 +48,11 @@ export interface ContainerOverrides {
 }
 
 /** Composition root: creates infrastructure, wires modules and returns everything the app needs. */
-export async function buildContainer(
-  config: AppConfig,
-  overrides: ContainerOverrides = {},
-): Promise<Container> {
+export function buildContainer(config: AppConfig, overrides: ContainerOverrides = {}): Container {
   const logger = overrides.logger ?? createLogger(config.logLevel, config.env === 'development');
   const db = new Database(createPrismaClient(config.databaseUrl));
   const clock = overrides.clock ?? systemClock;
-  const crypto = await createCryptoServices(config.crypto, db, overrides.passwordOptions);
+  const crypto = createCryptoServices(config.crypto, overrides.passwordOptions);
   const events = new EventBus();
   const rateLimiter = new RateLimiter(db, clock);
 

@@ -5,8 +5,8 @@ import { bearer, newPerson, PASSWORD, signUpVerified } from '../../helpers/ident
 describe('continue with Google (C1, C2)', () => {
   let h: Harness;
 
-  beforeAll(async () => {
-    h = await createHarness();
+  beforeAll(() => {
+    h = createHarness();
   });
   beforeEach(() => h.reset());
   afterAll(() => h.close());

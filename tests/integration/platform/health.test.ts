@@ -4,8 +4,8 @@ import { createHarness, type Harness } from '../../helpers/harness.js';
 describe('platform http kernel', () => {
   let harness: Harness;
 
-  beforeAll(async () => {
-    harness = await createHarness();
+  beforeAll(() => {
+    harness = createHarness();
   });
 
   afterAll(() => harness.close());

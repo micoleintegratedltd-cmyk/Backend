@@ -10,8 +10,8 @@ const DEVICE_B = 'device-bbbbbbbbbbbbbbbb';
 describe('phone verification, two-step verification and login alerts (O7, AC1)', () => {
   let h: Harness;
 
-  beforeAll(async () => {
-    h = await createHarness();
+  beforeAll(() => {
+    h = createHarness();
   });
   beforeEach(() => h.reset());
   afterAll(() => h.close());

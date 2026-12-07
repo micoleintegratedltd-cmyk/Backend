@@ -22,13 +22,13 @@ export interface Harness {
 }
 
 /** Boots the real app against the test database with vendor ports swapped for in-memory doubles. */
-export async function createHarness(): Promise<Harness> {
+export function createHarness(): Harness {
   const mailer = new InMemoryMailer();
   const sms = new InMemorySms();
   const google = new FakeGoogleVerifier();
   const clock = new MutableClock();
   const config = toAppConfig(loadEnv());
-  const container = await buildContainer(config, {
+  const container = buildContainer(config, {
     logger: pino({ level: 'silent' }),
     passwordOptions: { memoryCost: 8192, timeCost: 1, parallelism: 1 },
     mailer,
@@ -59,8 +59,7 @@ async function truncateAll(container: Container): Promise<void> {
   const rows = await container.db.prisma.$queryRaw<{ name: string }[]>`
     SELECT format('%I.%I', table_schema, table_name) AS name
     FROM information_schema.tables
-    WHERE table_type = 'BASE TABLE' AND table_schema = ANY(${APP_SCHEMAS})
-      AND table_name <> 'data_keys'`;
+    WHERE table_type = 'BASE TABLE' AND table_schema = ANY(${APP_SCHEMAS})`;
   if (rows.length === 0) return;
   await container.db.prisma.$executeRawUnsafe(
     `TRUNCATE ${rows.map((row) => row.name).join(', ')} RESTART IDENTITY CASCADE`,

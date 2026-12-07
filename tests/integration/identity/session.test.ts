@@ -5,8 +5,8 @@ import { bearer, PASSWORD, signUpVerified } from '../../helpers/identity.js';
 describe('log in and sessions (A2–A4)', () => {
   let h: Harness;
 
-  beforeAll(async () => {
-    h = await createHarness();
+  beforeAll(() => {
+    h = createHarness();
   });
   beforeEach(() => h.reset());
   afterAll(() => h.close());

@@ -5,8 +5,8 @@ import { bearer, PASSWORD, signUpVerified } from '../../helpers/identity.js';
 describe('forgot and change password (D1–D5, AC4)', () => {
   let h: Harness;
 
-  beforeAll(async () => {
-    h = await createHarness();
+  beforeAll(() => {
+    h = createHarness();
   });
   beforeEach(() => h.reset());
   afterAll(() => h.close());

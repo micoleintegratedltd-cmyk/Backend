@@ -12,6 +12,7 @@ export interface AppConfig {
   databaseUrl: string;
   crypto: {
     masterSeed: Buffer;
+    dataKeys: string;
     indexKey: Buffer;
     otpKey: Buffer;
     signingSeed: Buffer;
@@ -37,6 +38,7 @@ export function toAppConfig(env: Env): AppConfig {
     databaseUrl: env.DATABASE_URL,
     crypto: {
       masterSeed: key(env.CRYPTO_MASTER_SEED),
+      dataKeys: env.CRYPTO_DATA_KEYS,
       indexKey: key(env.CRYPTO_INDEX_KEY),
       otpKey: key(env.CRYPTO_OTP_KEY),
       signingSeed: key(env.CRYPTO_SIGNING_SEED),

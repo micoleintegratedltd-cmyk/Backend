@@ -1,11 +1,17 @@
+import { existsSync } from 'node:fs';
 import { createApp } from './app.js';
 import { loadEnv, toAppConfig } from './config/index.js';
 import { buildContainer } from './container.js';
 
 /** Boots the HTTP server and closes connections cleanly on SIGINT/SIGTERM. */
-async function main(): Promise<void> {
+function main(): void {
+  if (process.env['NODE_ENV'] === 'production' && existsSync('.env')) {
+    throw new Error(
+      'Refusing to start: production secrets must come from Cloudflare Secrets Store, not a .env file.',
+    );
+  }
   const config = toAppConfig(loadEnv());
-  const container = await buildContainer(config);
+  const container = buildContainer(config);
   const app = createApp(container);
 
   const server = app.listen(config.port, () => {
@@ -23,7 +29,9 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => stop('SIGTERM'));
 }
 
-main().catch((error: unknown) => {
+try {
+  main();
+} catch (error) {
   console.error(error);
   process.exit(1);
-});
+}
