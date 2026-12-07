@@ -1,5 +1,6 @@
 import type { RouteMount } from '../../container.js';
 import { createIdentityServices, type IdentityDependencies } from './application/services.js';
+import { NotFoundError } from '../../shared/kernel/index.js';
 import { createAuthGuards, type AuthGuards } from './http/guards.js';
 import { authRoutes, legalRoutes, supportRoutes } from './http/routes.js';
 import './domain/events.js';
@@ -18,10 +19,20 @@ export interface UserSummary {
   createdAt: Date;
 }
 
+export interface SecuritySummary {
+  twoStepEnabled: boolean;
+  smsEnabled: boolean;
+  authenticatorAppEnabled: boolean;
+  securityQuestionSet: boolean;
+  loginAlerts: boolean;
+}
+
 /** What other modules may ask of identity. */
 export interface IdentityApi {
   getUser(userId: string): Promise<UserSummary | null>;
   hasAcceptedRequiredTerms(userId: string): Promise<boolean>;
+  renameUser(userId: string, fullName: string): Promise<void>;
+  getSecuritySummary(userId: string): Promise<SecuritySummary>;
 }
 
 export interface IdentityModule {
@@ -49,6 +60,22 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
       };
     },
     hasAcceptedRequiredTerms: (userId) => services.legal.hasAcceptedRequired(userId),
+    async renameUser(userId, fullName) {
+      const user = await services.users.findById(userId);
+      if (!user) throw new NotFoundError('Account');
+      user.rename(fullName);
+      await services.users.save(user);
+    },
+    async getSecuritySummary(userId) {
+      const view = await services.twoStep.view(userId);
+      return {
+        twoStepEnabled: view.sms.enabled || view.authenticatorApp.enabled,
+        smsEnabled: view.sms.enabled,
+        authenticatorAppEnabled: view.authenticatorApp.enabled,
+        securityQuestionSet: view.securityQuestion.set,
+        loginAlerts: view.loginAlerts,
+      };
+    },
   };
 
   return {

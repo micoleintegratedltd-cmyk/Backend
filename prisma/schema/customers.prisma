@@ -1,0 +1,101 @@
+enum Language {
+  english
+  pidgin
+  yoruba
+  igbo
+  hausa
+  french
+
+  @@schema("customers")
+}
+
+enum Gender {
+  female
+  male
+  other
+  prefer_not_to_say
+
+  @@schema("customers")
+}
+
+enum ProviderType {
+  individual_artisan
+  sole_business
+  agency
+
+  @@schema("customers")
+}
+
+enum BudgetBand {
+  under_20k
+  from_20k_to_50k
+  from_50k_to_150k
+  from_150k_to_500k
+  above_500k
+
+  @@schema("customers")
+}
+
+/// Customer-side profile for an identity user. Date of birth and gender are AES-256-GCM encrypted.
+model CustomerProfile {
+  userId                String                @id @map("user_id") @db.Uuid
+  dateOfBirthCipher     Bytes?                @map("date_of_birth_cipher")
+  genderCipher          Bytes?                @map("gender_cipher")
+  preferredLanguage     Language?             @map("preferred_language")
+  otherLanguages        Language[]            @default([]) @map("other_languages")
+  photoKey              String?               @map("photo_key")
+  preferredCategoryIds  String[]              @default([]) @map("preferred_category_ids") @db.Uuid
+  providerTypes         ProviderType[]        @default([]) @map("provider_types")
+  budgetBand            BudgetBand?           @map("budget_band")
+  profileSavedAt        DateTime?             @map("profile_saved_at") @db.Timestamptz(6)
+  preferencesSavedAt    DateTime?             @map("preferences_saved_at") @db.Timestamptz(6)
+  onboardingCompletedAt DateTime?             @map("onboarding_completed_at") @db.Timestamptz(6)
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  addresses             CustomerAddress[]
+  notifications         NotificationSettings?
+
+  @@map("profiles")
+  @@schema("customers")
+}
+
+/// Service address. The exact line, landmark and coordinates are encrypted; state, area and a ~110 m rounded point stay plain for matching.
+model CustomerAddress {
+  id                String          @id @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  label             String
+  state             String
+  area              String
+  lineCipher        Bytes           @map("line_cipher")
+  landmarkCipher    Bytes?          @map("landmark_cipher")
+  coordinatesCipher Bytes?          @map("coordinates_cipher")
+  approxLatitude    Float?          @map("approx_latitude")
+  approxLongitude   Float?          @map("approx_longitude")
+  isDefault         Boolean         @default(false) @map("is_default")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  profile           CustomerProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@unique([userId], map: "addresses_one_default_per_user", where: raw("is_default"))
+  @@map("addresses")
+  @@schema("customers")
+}
+
+/// Channels and quiet hours for customer notifications (O6). Quiet hours are local "HH:MM" in Africa/Lagos.
+model NotificationSettings {
+  userId            String          @id @map("user_id") @db.Uuid
+  inApp             Boolean         @default(true) @map("in_app")
+  email             Boolean         @default(true)
+  sms               Boolean         @default(true)
+  whatsapp          Boolean         @default(false)
+  quietHoursEnabled Boolean         @default(false) @map("quiet_hours_enabled")
+  quietFrom         String?         @map("quiet_from")
+  quietTo           String?         @map("quiet_to")
+  configuredAt      DateTime?       @map("configured_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  profile           CustomerProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@map("notification_settings")
+  @@schema("customers")
+}

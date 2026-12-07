@@ -1,6 +1,7 @@
 import type { Router } from 'express';
 import type { AppConfig } from './config/index.js';
 import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
+import { createCustomersModule, type CustomersModule } from './modules/customers/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -19,6 +20,7 @@ import { RateLimiter } from './shared/http/rate-limiter.js';
 import { systemClock, type Clock } from './shared/kernel/clock.js';
 import { ResendMailer, type Mailer } from './shared/mail/index.js';
 import { TermiiSmsSender, type SmsSender } from './shared/sms/index.js';
+import { R2ObjectStorage, Uploads, type ObjectStorage } from './shared/storage/index.js';
 
 export interface RouteMount {
   path: string;
@@ -35,6 +37,7 @@ export interface Container {
   rateLimiter: RateLimiter;
   identity: IdentityModule;
   catalog: CatalogModule;
+  customers: CustomersModule;
   routes: RouteMount[];
   shutdown(): Promise<void>;
 }
@@ -47,6 +50,7 @@ export interface ContainerOverrides {
   mailer?: Mailer;
   sms?: SmsSender;
   google?: GoogleIdTokenVerifier;
+  storage?: ObjectStorage;
 }
 
 /** Composition root: creates infrastructure, wires modules and returns everything the app needs. */
@@ -61,6 +65,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
   const mailer = overrides.mailer ?? new ResendMailer(config.mail.resendApiKey, config.mail.from);
   const sms = overrides.sms ?? new TermiiSmsSender(config.sms);
   const google = overrides.google ?? new GoogleAuthLibraryVerifier(config.google.clientIds);
+  const uploads = new Uploads(overrides.storage ?? new R2ObjectStorage(config.storage), clock);
 
   const identity = createIdentityModule({
     db,
@@ -77,6 +82,15 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
   });
 
   const catalog = createCatalogModule({ db, guards: identity.guards });
+  const customers = createCustomersModule({
+    db,
+    crypto,
+    clock,
+    uploads,
+    guards: identity.guards,
+    identity: identity.api,
+    catalog: catalog.api,
+  });
 
   return {
     config,
@@ -88,7 +102,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     rateLimiter,
     identity,
     catalog,
-    routes: [...identity.routes, ...catalog.routes],
+    customers,
+    routes: [...identity.routes, ...catalog.routes, ...customers.routes],
     shutdown: () => db.disconnect(),
   };
 }

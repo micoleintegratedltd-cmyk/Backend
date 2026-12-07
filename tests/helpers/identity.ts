@@ -82,3 +82,24 @@ export async function signInAdmin(h: Harness): Promise<SignedInUser> {
     .expect(200);
   return user;
 }
+
+/** Opens and accepts every required legal document for a user. */
+export async function acceptRequiredTerms(h: Harness, user: SignedInUser) {
+  const existing = await h.container.db.prisma.legalDocument.findMany();
+  const docs = (existing.length > 0 ? existing : await seedLegalDocuments(h)).filter((doc) => doc.required);
+  for (const doc of docs) {
+    await h.http.post(`/api/v1/legal/documents/${doc.id}/open`).set(bearer(user.accessToken)).expect(204);
+  }
+  await h.http
+    .post('/api/v1/legal/accept')
+    .set(bearer(user.accessToken))
+    .send({ documentIds: docs.map((doc) => doc.id) })
+    .expect(200);
+}
+
+/** Texts a code to the number and confirms it. */
+export async function verifyPhone(h: Harness, user: SignedInUser, phone = '08034567890') {
+  await h.http.post('/api/v1/auth/phone').set(bearer(user.accessToken)).send({ phone }).expect(202);
+  const code = h.sms.lastCodeFor(`+234${phone.slice(1)}`);
+  await h.http.post('/api/v1/auth/phone/verify').set(bearer(user.accessToken)).send({ code }).expect(200);
+}

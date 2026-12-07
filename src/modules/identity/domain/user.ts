@@ -111,6 +111,10 @@ export class User {
     return this.props.roles.includes(role);
   }
 
+  rename(fullName: string): void {
+    this.props.fullName = fullName.trim();
+  }
+
   addRole(role: Role): void {
     if (!this.hasRole(role)) this.props.roles.push(role);
   }
