@@ -1,0 +1,33 @@
+import { z } from 'zod';
+
+const name = z
+  .string()
+  .trim()
+  .min(2)
+  .max(80)
+  .regex(/[\p{L}\p{N}]/u, 'Use letters or numbers in the name.');
+const sortOrder = z.number().int().min(0).max(10_000);
+
+export const idParam = z.object({ id: z.uuid() });
+export const slugParam = z.object({ slug: z.string().trim().min(1).max(80) });
+
+export const createCategorySchema = z.object({
+  name,
+  description: z.string().trim().max(240).nullish(),
+  sortOrder: sortOrder.optional(),
+});
+
+export const updateCategorySchema = z
+  .object({
+    name: name.optional(),
+    description: z.string().trim().max(240).nullable().optional(),
+    sortOrder: sortOrder.optional(),
+    active: z.boolean().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');
+
+export const createServiceSchema = z.object({ name, sortOrder: sortOrder.optional() });
+
+export const updateServiceSchema = z
+  .object({ name: name.optional(), sortOrder: sortOrder.optional(), active: z.boolean().optional() })
+  .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');

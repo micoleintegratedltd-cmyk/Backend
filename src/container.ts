@@ -1,5 +1,6 @@
 import type { Router } from 'express';
 import type { AppConfig } from './config/index.js';
+import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -33,6 +34,7 @@ export interface Container {
   events: EventBus;
   rateLimiter: RateLimiter;
   identity: IdentityModule;
+  catalog: CatalogModule;
   routes: RouteMount[];
   shutdown(): Promise<void>;
 }
@@ -74,6 +76,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     supportEmail: config.mail.supportEmail,
   });
 
+  const catalog = createCatalogModule({ db, guards: identity.guards });
+
   return {
     config,
     logger,
@@ -83,7 +87,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     events,
     rateLimiter,
     identity,
-    routes: [...identity.routes],
+    catalog,
+    routes: [...identity.routes, ...catalog.routes],
     shutdown: () => db.disconnect(),
   };
 }

@@ -1,0 +1,32 @@
+/// A trade customers hire for, such as Plumbing. Retired categories stay for history but leave public lists.
+model Category {
+  id          String    @id @db.Uuid
+  slug        String    @unique
+  name        String
+  description String?
+  sortOrder   Int       @default(0) @map("sort_order")
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  services    Service[]
+
+  @@map("categories")
+  @@schema("catalog")
+}
+
+/// A specialty within a category, such as Leak repair under Plumbing.
+model Service {
+  id         String   @id @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  slug       String
+  name       String
+  sortOrder  Int      @default(0) @map("sort_order")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([categoryId, slug])
+  @@map("services")
+  @@schema("catalog")
+}

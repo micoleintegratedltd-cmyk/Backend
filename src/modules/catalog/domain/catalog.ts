@@ -1,0 +1,30 @@
+export interface Service {
+  id: string;
+  categoryId: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface Category {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  sortOrder: number;
+  active: boolean;
+  services: Service[];
+}
+
+/** Turns a display name into a stable URL slug, e.g. "AC & appliances" -> "ac-and-appliances". */
+export function slugify(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}

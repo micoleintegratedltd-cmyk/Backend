@@ -1,4 +1,5 @@
 import { loadEnv, toAppConfig } from '../src/config/index.js';
+import { seedCatalog } from '../src/modules/catalog/index.js';
 import { createPrismaClient } from '../src/shared/database/index.js';
 import { newId } from '../src/shared/kernel/index.js';
 
@@ -47,4 +48,5 @@ for (const doc of legalDocuments) {
 }
 
 console.log(`Seeded ${legalDocuments.length} legal documents.`);
+console.log(`Seeded ${await seedCatalog(prisma)} catalog categories.`);
 await prisma.$disconnect();

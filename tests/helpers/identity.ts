@@ -70,3 +70,15 @@ export async function seedLegalDocuments(h: Harness) {
   }
   return h.container.db.prisma.legalDocument.findMany({ orderBy: { kind: 'asc' } });
 }
+
+/** Signs up a verified account, grants it the admin role and switches the session to it. */
+export async function signInAdmin(h: Harness): Promise<SignedInUser> {
+  const user = await signUpVerified(h);
+  await h.container.db.prisma.userRole.create({ data: { userId: user.userId, role: 'admin' } });
+  await h.http
+    .put('/api/v1/auth/session/role')
+    .set(bearer(user.accessToken))
+    .send({ role: 'admin' })
+    .expect(200);
+  return user;
+}
