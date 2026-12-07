@@ -12,6 +12,10 @@ export class MutableClock implements Clock {
     this.current = new Date(this.current.getTime() + seconds * 1000);
   }
 
+  set(at: Date): void {
+    this.current = new Date(at);
+  }
+
   reset(): void {
     this.current = new Date();
   }

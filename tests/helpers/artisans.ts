@@ -17,6 +17,9 @@ export interface ArtisanSetup {
   startingPrice?: number;
   phone?: string;
   fullName?: string;
+  travelRadiusKm?: number | null;
+  travelStateWide?: boolean;
+  workingHours?: { day: string; opens: string; closes: string }[];
 }
 
 /** Ensures the catalog exists and returns a category by slug. */
@@ -67,12 +70,12 @@ export async function completeArtisanApplication(h: Harness, setup: ArtisanSetup
       categoryId: trade.id,
       serviceIds: trade.services.slice(0, 2).map((s) => s.id),
       startingPrice: setup.startingPrice ?? 15000,
-      workingHours: [{ day: 'mon', opens: '08:00', closes: '18:00' }],
+      workingHours: setup.workingHours ?? [{ day: 'mon', opens: '08:00', closes: '18:00' }],
       baseState: 'Lagos',
       baseArea: 'Ikeja',
       basePoint: setup.point ?? { latitude: 6.6018, longitude: 3.3515 },
       serviceAreas: ['Ikeja', 'Maryland', 'Yaba'],
-      travelRadiusKm: 20,
+      ...(setup.travelStateWide ? { travelStateWide: true } : { travelRadiusKm: setup.travelRadiusKm ?? 20 }),
     })
     .expect(200);
 
@@ -106,15 +109,15 @@ export async function completeArtisanApplication(h: Harness, setup: ArtisanSetup
   return { artisan, auth, trade };
 }
 
-/** Completes, submits and approves an artisan application. */
-export async function verifiedArtisan(h: Harness, setup: ArtisanSetup = {}) {
+/** Completes, submits and approves an artisan application, reusing `reviewer` as the admin when given. */
+export async function verifiedArtisan(h: Harness, setup: ArtisanSetup = {}, reviewer?: SignedInUser) {
   const result = await completeArtisanApplication(h, setup);
   await h.http
     .post('/api/v1/artisans/me/application/submit')
     .set(result.auth)
     .send({ confirm: true })
     .expect(200);
-  const admin = await signInAdmin(h);
+  const admin = reviewer ?? (await signInAdmin(h));
   await h.http
     .post(`/api/v1/admin/artisans/${result.artisan.userId}/review`)
     .set(bearer(admin.accessToken))

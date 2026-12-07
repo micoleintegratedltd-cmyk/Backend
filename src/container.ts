@@ -8,6 +8,7 @@ import {
 } from './modules/artisans/index.js';
 import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
 import { createCustomersModule, type CustomersModule } from './modules/customers/index.js';
+import { createDiscoveryModule, type DiscoveryModule } from './modules/discovery/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -47,6 +48,7 @@ export interface Container {
   catalog: CatalogModule;
   customers: CustomersModule;
   artisans: ArtisansModule;
+  discovery: DiscoveryModule;
   routes: RouteMount[];
   shutdown(): Promise<void>;
 }
@@ -123,6 +125,17 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     catalog: catalog.api,
   });
+  const discovery = createDiscoveryModule({
+    db,
+    clock,
+    logger,
+    events,
+    uploads,
+    guards: identity.guards,
+    artisans: artisans.api,
+    catalog: catalog.api,
+    customers: customers.api,
+  });
 
   return {
     config,
@@ -136,7 +149,14 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     catalog,
     customers,
     artisans,
-    routes: [...artisans.routes, ...identity.routes, ...catalog.routes, ...customers.routes],
+    discovery,
+    routes: [
+      ...artisans.routes,
+      ...identity.routes,
+      ...catalog.routes,
+      ...customers.routes,
+      ...discovery.routes,
+    ],
     shutdown: () => db.disconnect(),
   };
 }

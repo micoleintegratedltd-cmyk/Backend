@@ -1,0 +1,75 @@
+enum ListingProviderType {
+  individual_artisan
+  sole_business
+  agency
+
+  @@map("provider_type")
+  @@schema("discovery")
+}
+
+/// Search projection of every listable provider, rebuilt from the artisans module on change.
+/// `location` is the provider's base point rounded to about 110 m.
+model ProviderListing {
+  providerId        String                                 @id @map("provider_id") @db.Uuid
+  fullName          String                                 @map("full_name")
+  photoKey          String?                                @map("photo_key")
+  providerType      ListingProviderType                    @default(individual_artisan) @map("provider_type")
+  categoryId        String?                                @map("category_id") @db.Uuid
+  categorySlug      String?                                @map("category_slug")
+  categoryName      String?                                @map("category_name")
+  serviceIds        String[]                               @default([]) @map("service_ids") @db.Uuid
+  serviceNames      String[]                               @default([]) @map("service_names")
+  bio               String?
+  yearsOfExperience Int?                                   @map("years_of_experience")
+  startingPrice     Int?                                   @map("starting_price")
+  workingHours      Json                                   @default("[]") @map("working_hours")
+  workingDays       String[]                               @default([]) @map("working_days")
+  baseState         String?                                @map("base_state")
+  baseArea          String?                                @map("base_area")
+  serviceAreas      String[]                               @default([]) @map("service_areas")
+  location          Unsupported("geography(Point, 4326)")?
+  travelRadiusKm    Int?                                   @map("travel_radius_km")
+  travelStateWide   Boolean                                @default(false) @map("travel_state_wide")
+  verified          Boolean                                @default(false)
+  verifiedAt        DateTime?                              @map("verified_at") @db.Timestamptz(6)
+  idVerified        Boolean                                @default(false) @map("id_verified")
+  rating            Float                                  @default(0)
+  reviewCount       Int                                    @default(0) @map("review_count")
+  completedJobs     Int                                    @default(0) @map("completed_jobs")
+  searchDocument    String                                 @map("search_document")
+  memberSince       DateTime                               @map("member_since") @db.Timestamptz(6)
+  updatedAt         DateTime                               @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([categoryId])
+  @@index([location], type: Gist)
+  @@index([baseState], map: "provider_listings_state_wide_idx", where: raw("travel_state_wide"))
+  @@index([searchDocument(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("provider_listings")
+  @@schema("discovery")
+}
+
+/// Providers a customer saved for later (PV4).
+model SavedProvider {
+  customerId String   @map("customer_id") @db.Uuid
+  providerId String   @map("provider_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([customerId, providerId])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("saved_providers")
+  @@schema("discovery")
+}
+
+/// A customer's last searches, shown on the discovery screen (S1).
+model RecentSearch {
+  id         String   @id @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  query      String?
+  categoryId String?  @map("category_id") @db.Uuid
+  area       String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("recent_searches")
+  @@schema("discovery")
+}

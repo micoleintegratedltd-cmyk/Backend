@@ -76,8 +76,8 @@ model CustomerAddress {
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
   profile           CustomerProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
-  @@index([userId])
   @@unique([userId], map: "addresses_one_default_per_user", where: raw("is_default"))
+  @@index([userId])
   @@map("addresses")
   @@schema("customers")
 }

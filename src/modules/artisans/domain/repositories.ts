@@ -14,6 +14,7 @@ export interface ArtisanProfileRepository {
   addPortfolioPhoto(userId: string, photo: { key: string; caption: string | null }): Promise<PortfolioPhoto>;
   removePortfolioPhoto(userId: string, photoId: string): Promise<PortfolioPhoto | null>;
   listByStatus(status: ArtisanProfile['status'], limit: number): Promise<ApplicationQueueItem[]>;
+  listIdsWithStatus(statuses: ArtisanProfile['status'][]): Promise<string[]>;
 }
 
 export interface VerificationRepository {

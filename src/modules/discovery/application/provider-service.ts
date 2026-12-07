@@ -1,0 +1,119 @@
+import {
+  DomainRuleError,
+  NotFoundError,
+  type AuthContext,
+  type Clock,
+} from '../../../shared/kernel/index.js';
+import type { Uploads } from '../../../shared/storage/index.js';
+import type { ArtisansApi } from '../../artisans/index.js';
+import { MAX_COMPARE, nextAvailable, type SearchHit } from '../domain/listing.js';
+import type { ListingRepository, SavedProviderRepository } from '../domain/repositories.js';
+import type { SearchService } from './search-service.js';
+import { toProviderCard } from './views.js';
+
+/** Public provider profile (PV1, PV2), side-by-side comparison (PV3) and saved providers (PV4). */
+export class ProviderService {
+  constructor(
+    private readonly listings: ListingRepository,
+    private readonly saved: SavedProviderRepository,
+    private readonly artisans: ArtisansApi,
+    private readonly search: SearchService,
+    private readonly uploads: Uploads,
+    private readonly clock: Clock,
+  ) {}
+
+  async profile(providerId: string, auth?: AuthContext) {
+    const origin = await this.search.origin(auth, {});
+    const [hit] = await this.listings.findMany([providerId], origin.point);
+    if (!hit) throw new NotFoundError('Provider');
+    const { listing } = hit;
+    const portfolio = await this.artisans.portfolio(providerId);
+    return {
+      ...(await toProviderCard(this.uploads, hit)),
+      yearsOfExperience: listing.yearsOfExperience,
+      completedJobs: listing.completedJobs,
+      responseMinutes: null,
+      bio: listing.bio,
+      services: listing.serviceNames,
+      portfolio: await Promise.all(
+        portfolio.map(async (photo) => ({
+          id: photo.id,
+          caption: photo.caption,
+          url: await this.uploads.downloadUrl(photo.key),
+        })),
+      ),
+      recentReviews: [],
+      trust: {
+        verified: listing.verified,
+        idVerified: listing.idVerified,
+        rating: listing.rating,
+        completedJobs: listing.completedJobs,
+        responseRate: null,
+        memberSince: listing.memberSince,
+      },
+      availability: {
+        serviceAreas:
+          listing.serviceAreas.length > 0 ? listing.serviceAreas : [listing.baseArea].filter(Boolean),
+        travelRadiusKm: listing.travelRadiusKm,
+        travelStateWide: listing.travelStateWide,
+        workingHours: listing.workingHours,
+        nextAvailable: nextAvailable(listing.workingHours, this.clock.now()),
+      },
+      contact: { phone: null, shownAfterBooking: true },
+      saved: auth?.role === 'customer' ? await this.saved.isSaved(auth.userId, providerId) : false,
+    };
+  }
+
+  async compare(providerIds: string[], auth?: AuthContext) {
+    const ids = [...new Set(providerIds)];
+    if (ids.length < 2 || ids.length > MAX_COMPARE) {
+      throw new DomainRuleError('compare_size', `Pick between 2 and ${MAX_COMPARE} providers to compare.`);
+    }
+    const origin = await this.search.origin(auth, {});
+    const hits = await this.listings.findMany(ids, origin.point);
+    if (hits.length !== ids.length) throw new NotFoundError('Provider');
+    return Promise.all(
+      hits.map(async (hit) => ({
+        ...(await toProviderCard(this.uploads, hit)),
+        completedJobs: hit.listing.completedJobs,
+        responseRate: null,
+        responseMinutes: null,
+        nextAvailable: nextAvailable(hit.listing.workingHours, this.clock.now()),
+        payment: 'escrow',
+      })),
+    );
+  }
+
+  async save(customerId: string, providerId: string): Promise<void> {
+    const [hit] = await this.listings.findMany([providerId], null);
+    if (!hit) throw new NotFoundError('Provider');
+    await this.saved.save(customerId, providerId);
+  }
+
+  unsave(customerId: string, providerId: string): Promise<void> {
+    return this.saved.remove(customerId, providerId);
+  }
+
+  /** Saved providers with per-category counts for the filter chips; providers no longer listed drop out. */
+  async listSaved(auth: AuthContext, category: string | null) {
+    const origin = await this.search.origin(auth, {});
+    const hits = await this.listings.findMany(await this.saved.list(auth.userId), origin.point);
+    const counts = new Map<string, { slug: string; name: string; count: number }>();
+    for (const { listing } of hits) {
+      if (!listing.categorySlug || !listing.categoryName) continue;
+      const entry = counts.get(listing.categorySlug) ?? {
+        slug: listing.categorySlug,
+        name: listing.categoryName,
+        count: 0,
+      };
+      entry.count += 1;
+      counts.set(listing.categorySlug, entry);
+    }
+    const shown = category ? hits.filter((hit: SearchHit) => hit.listing.categorySlug === category) : hits;
+    return {
+      total: hits.length,
+      categories: [...counts.values()],
+      providers: await Promise.all(shown.map((hit) => toProviderCard(this.uploads, hit))),
+    };
+  }
+}

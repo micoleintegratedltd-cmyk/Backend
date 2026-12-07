@@ -118,4 +118,12 @@ export class PrismaArtisanProfileRepository implements ArtisanProfileRepository 
       take: limit,
     });
   }
+
+  async listIdsWithStatus(statuses: ArtisanProfile['status'][]): Promise<string[]> {
+    const rows = await this.db.client.artisanProfile.findMany({
+      where: { status: { in: statuses } },
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
+  }
 }

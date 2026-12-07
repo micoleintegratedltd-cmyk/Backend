@@ -82,3 +82,9 @@ export function missingBasicProfileFields(profile: ArtisanProfile): string[] {
   if (profile.travelRadiusKm === null && !profile.travelStateWide) missing.push('travelRadiusKm');
   return missing;
 }
+
+export const LISTED_STATUSES: ArtisanStatus[] = ['draft', 'submitted', 'approved'];
+
+/** An artisan appears in search once the basic profile is complete, unless rejected or suspended. */
+export const isListable = (profile: ArtisanProfile): boolean =>
+  LISTED_STATUSES.includes(profile.status) && missingBasicProfileFields(profile).length === 0;
