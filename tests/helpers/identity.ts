@@ -1,3 +1,4 @@
+import { grantAdmin } from '../../src/modules/identity/index.js';
 import type { Harness } from './harness.js';
 
 export const PASSWORD = 'Str0ngPassword';
@@ -74,7 +75,7 @@ export async function seedLegalDocuments(h: Harness) {
 /** Signs up a verified account, grants it the admin role and switches the session to it. */
 export async function signInAdmin(h: Harness): Promise<SignedInUser> {
   const user = await signUpVerified(h);
-  await h.container.db.prisma.userRole.create({ data: { userId: user.userId, role: 'admin' } });
+  await grantAdmin(h.container.db.prisma, h.container.crypto.blindIndex, user.email);
   await h.http
     .put('/api/v1/auth/session/role')
     .set(bearer(user.accessToken))

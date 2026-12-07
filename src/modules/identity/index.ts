@@ -8,6 +8,7 @@ import './domain/events.js';
 export type { AuthGuards } from './http/guards.js';
 export type { GoogleIdentity, GoogleIdTokenVerifier } from './application/ports.js';
 export { GoogleAuthLibraryVerifier } from './infrastructure/google-id-token-verifier.js';
+export { grantAdmin, type AdminGrantResult } from './infrastructure/admin-grant.js';
 
 export interface UserSummary {
   id: string;
