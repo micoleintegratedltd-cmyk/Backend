@@ -1,7 +1,9 @@
 import { NotFoundError } from '../../../shared/kernel/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { IdentityApi } from '../../identity/index.js';
+import type { ArtisanDocument } from '../domain/documents.js';
 import type { KycCheck } from '../domain/kyc.js';
+import type { StoredReview } from '../domain/repositories.js';
 import {
   missingBasicProfileFields,
   profileCompleteness,
@@ -67,4 +69,25 @@ export const toKycView = (check: KycCheck) => ({
   nin: check.ninMask,
   submittedAt: check.submittedAt,
   completedAt: check.completedAt,
+});
+
+export const toDocumentView = (document: ArtisanDocument, url: string) => ({
+  id: document.id,
+  kind: document.kind,
+  fileName: document.fileName,
+  contentType: document.contentType,
+  size: document.size,
+  url,
+  createdAt: document.createdAt,
+});
+
+export const toReviewView = (review: StoredReview, signatureValid: boolean) => ({
+  id: review.id,
+  decision: review.decision,
+  reason: review.reason,
+  reviewerId: review.reviewerId,
+  signatureAlgorithm: review.signatureAlgorithm,
+  signatureKeyId: review.signatureKeyId,
+  signatureValid,
+  createdAt: review.createdAt,
 });

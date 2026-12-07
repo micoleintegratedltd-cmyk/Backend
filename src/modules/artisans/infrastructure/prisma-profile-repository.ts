@@ -5,7 +5,11 @@ import type {
   PortfolioPhoto as PhotoRow,
 } from '../../../generated/prisma/client.js';
 import type { ArtisanProfile, PortfolioPhoto, WorkingDay } from '../domain/profile.js';
-import type { ArtisanProfileRepository, ProfileChanges } from '../domain/repositories.js';
+import type {
+  ApplicationQueueItem,
+  ArtisanProfileRepository,
+  ProfileChanges,
+} from '../domain/repositories.js';
 
 const toProfile = (row: ProfileRow): ArtisanProfile => ({
   userId: row.userId,
@@ -104,5 +108,14 @@ export class PrismaArtisanProfileRepository implements ArtisanProfileRepository 
     if (!row) return null;
     await this.db.client.portfolioPhoto.delete({ where: { id: row.id } });
     return toPhoto(row);
+  }
+
+  async listByStatus(status: ArtisanProfile['status'], limit: number): Promise<ApplicationQueueItem[]> {
+    return this.db.client.artisanProfile.findMany({
+      where: { status },
+      select: { userId: true, status: true, categoryId: true, submittedAt: true },
+      orderBy: [{ submittedAt: 'asc' }, { userId: 'asc' }],
+      take: limit,
+    });
   }
 }

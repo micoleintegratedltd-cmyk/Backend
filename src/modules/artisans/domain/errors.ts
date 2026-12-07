@@ -48,3 +48,22 @@ export const verifiedDetailsLocked = () =>
     'verified_details_locked',
     'Your name and date of birth were checked against your NIN. Contact support to change them.',
   );
+
+export const tooManyCertificates = () =>
+  new DomainRuleError('certificate_limit', 'You can upload up to 5 certificates. Remove one to add another.');
+
+export const applicationIncomplete = (missing: string[]) =>
+  new DomainRuleError(
+    'application_incomplete',
+    'Finish every section before you submit.',
+    missing.map((path) => ({ path, message: 'Required.' })),
+  );
+
+export const notAwaitingReview = () =>
+  new ConflictError('not_awaiting_review', 'This application is not waiting for a review.');
+
+export const kycNotPassed = () =>
+  new DomainRuleError(
+    'kyc_not_passed',
+    'The identity check has not passed, so this application cannot be approved.',
+  );

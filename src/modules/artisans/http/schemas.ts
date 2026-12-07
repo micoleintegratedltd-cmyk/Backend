@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
 import { TRAVEL_RADII_KM, WEEKDAYS } from '../domain/profile.js';
+import { DOCUMENT_KINDS } from '../domain/documents.js';
 import { GENDERS, ID_DOCUMENT_TYPES } from '../domain/verification.js';
 
 const hasChanges = (value: object) => Object.keys(value).length > 0;
@@ -102,3 +103,40 @@ export const kycSchema = z.object({
   selfieImage: base64Image,
   livenessImages: z.array(base64Image).min(6).max(8),
 });
+
+export const userIdParam = z.object({ userId: z.uuid() });
+
+export const documentSchema = z.object({
+  kind: z.enum(DOCUMENT_KINDS),
+  key: z.string().min(10).max(300),
+  fileName: z
+    .string()
+    .trim()
+    .max(120)
+    .nullish()
+    .transform((value) => value || null),
+});
+
+export const submitSchema = z.object({
+  confirm: z.literal(true, { error: 'Confirm that these details are accurate to submit.' }),
+});
+
+export const queueQuery = z.object({
+  status: z.enum(['submitted', 'approved', 'rejected', 'draft']).default('submitted'),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const reviewSchema = z
+  .object({
+    decision: z.enum(['approved', 'rejected']),
+    reason: z
+      .string()
+      .trim()
+      .max(500)
+      .nullish()
+      .transform((value) => value || null),
+  })
+  .refine((value) => value.decision === 'approved' || value.reason, {
+    path: ['reason'],
+    message: 'Give the artisan a reason when rejecting.',
+  });

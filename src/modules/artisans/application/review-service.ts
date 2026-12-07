@@ -1,0 +1,137 @@
+import { AUDIT_SIGNATURE_ALGORITHM, type AuditSigner } from '../../../shared/crypto/index.js';
+import type { Database } from '../../../shared/database/index.js';
+import type { EventBus } from '../../../shared/events/index.js';
+import type { Logger } from '../../../shared/http/logger.js';
+import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import type { Mailer } from '../../../shared/mail/index.js';
+import type { SmsSender } from '../../../shared/sms/index.js';
+import type { IdentityApi } from '../../identity/index.js';
+import { kycNotPassed, notAwaitingReview } from '../domain/errors.js';
+import type {
+  ArtisanProfileRepository,
+  DocumentRepository,
+  KycRepository,
+  ReviewRepository,
+  StoredReview,
+} from '../domain/repositories.js';
+import { approvedEmail, rejectedEmail } from './emails.js';
+
+export type ReviewDecision = 'approved' | 'rejected';
+
+export interface ReviewServiceDeps {
+  db: Database;
+  profiles: ArtisanProfileRepository;
+  kyc: KycRepository;
+  documents: DocumentRepository;
+  reviews: ReviewRepository;
+  identity: IdentityApi;
+  signer: AuditSigner;
+  events: EventBus;
+  mailer: Mailer;
+  sms: SmsSender;
+  clock: Clock;
+  logger: Logger;
+  appUrl: string;
+}
+
+/** Admin review of submitted applications. Each decision is an ML-DSA-65 signed record of exactly what was approved. */
+export class ReviewService {
+  constructor(private readonly deps: ReviewServiceDeps) {}
+
+  queue(status: 'submitted' | 'approved' | 'rejected' | 'draft', limit = 50) {
+    return this.deps.profiles.listByStatus(status, limit);
+  }
+
+  history(userId: string): Promise<StoredReview[]> {
+    return this.deps.reviews.list(userId);
+  }
+
+  /** Re-checks a stored decision against its signature. */
+  verify(review: StoredReview): boolean {
+    return this.deps.signer.verify(review.record, review.signature, review.signatureKeyId);
+  }
+
+  async decide(
+    reviewerId: string,
+    userId: string,
+    decision: ReviewDecision,
+    reason: string | null,
+  ): Promise<StoredReview> {
+    const { db, profiles, kyc, documents, reviews, signer, clock } = this.deps;
+    const review = await db.transaction(async () => {
+      const profile = await profiles.find(userId);
+      if (!profile) throw new NotFoundError('Application');
+      await profiles.lock(userId);
+      const current = await profiles.find(userId);
+      if (current?.status !== 'submitted') throw notAwaitingReview();
+
+      const check = await kyc.latest(userId);
+      if (decision === 'approved' && check?.status !== 'clear' && check?.status !== 'attention')
+        throw kycNotPassed();
+
+      const decidedAt = clock.now();
+      const record = {
+        type: 'artisan_application_review',
+        version: 1,
+        artisanId: userId,
+        reviewerId,
+        decision,
+        reason,
+        submittedAt: current.submittedAt?.toISOString() ?? null,
+        kyc: check ? { id: check.id, smileJobId: check.smileJobId, status: check.status } : null,
+        documents: (await documents.list(userId)).map((doc) => ({
+          id: doc.id,
+          kind: doc.kind,
+          key: doc.key,
+          size: doc.size,
+        })),
+        decidedAt: decidedAt.toISOString(),
+      };
+      const signed = signer.sign(record);
+
+      await profiles.update(userId, {
+        status: decision,
+        reviewedAt: decidedAt,
+        verifiedAt: decision === 'approved' ? decidedAt : null,
+        rejectionReason: decision === 'rejected' ? reason : null,
+      });
+      return reviews.add({
+        userId,
+        reviewerId,
+        decision,
+        reason,
+        record,
+        signature: signed.signature,
+        signatureKeyId: signed.keyId,
+        signatureAlgorithm: AUDIT_SIGNATURE_ALGORITHM,
+        createdAt: decidedAt,
+      });
+    });
+
+    await this.deps.events.publish('artisans.listing_changed', { userId });
+    await this.notify(userId, decision, reason);
+    return review;
+  }
+
+  /** Emails and texts the artisan; a delivery failure never undoes the decision. */
+  private async notify(userId: string, decision: ReviewDecision, reason: string | null): Promise<void> {
+    const user = await this.deps.identity.getUser(userId);
+    if (!user) return;
+    const firstName = user.fullName.split(' ')[0] ?? user.fullName;
+    const url = `${this.deps.appUrl}/artisan/home`;
+    const email =
+      decision === 'approved'
+        ? approvedEmail(user.email, firstName, url)
+        : rejectedEmail(user.email, firstName, reason ?? 'See your application for details.', url);
+    const text =
+      decision === 'approved'
+        ? 'AskMico: you are verified. Your verified badge is now live on your profile.'
+        : 'AskMico: your application needs changes. Open the app to see what to update.';
+    try {
+      await this.deps.mailer.send(email);
+      if (user.phoneVerified && user.phone) await this.deps.sms.send({ to: user.phone, body: text });
+    } catch (error) {
+      this.deps.logger.error({ err: error, userId }, 'could not notify artisan about review');
+    }
+  }
+}

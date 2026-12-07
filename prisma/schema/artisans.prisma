@@ -110,3 +110,52 @@ model KycCheck {
   @@map("kyc_checks")
   @@schema("artisans")
 }
+
+enum DocumentKind {
+  id_front
+  id_back
+  certificate
+
+  @@schema("artisans")
+}
+
+enum ReviewDecision {
+  approved
+  rejected
+
+  @@schema("artisans")
+}
+
+/// Identity document or trade certificate uploaded for verification (P3). Files live in private R2 storage.
+model ArtisanDocument {
+  id          String       @id @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  kind        DocumentKind
+  key         String
+  contentType String       @map("content_type")
+  size        Int
+  fileName    String?      @map("file_name")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, kind])
+  @@map("documents")
+  @@schema("artisans")
+}
+
+/// An admin's decision on an application. The record is signed with ML-DSA-65 so it cannot be altered unnoticed.
+model ApplicationReview {
+  id                 String         @id @db.Uuid
+  userId             String         @map("user_id") @db.Uuid
+  reviewerId         String         @map("reviewer_id") @db.Uuid
+  decision           ReviewDecision
+  reason             String?
+  record             Json
+  signature          Bytes
+  signatureKeyId     String         @map("signature_key_id")
+  signatureAlgorithm String         @map("signature_algorithm")
+  createdAt          DateTime       @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("application_reviews")
+  @@schema("artisans")
+}

@@ -11,6 +11,10 @@ export function artisanProfileRoutes(services: ArtisanServices, guards: AuthGuar
   const { profiles } = services;
   router.use(guards.authenticate, guards.requireRole('artisan'));
 
+  router.get('/progress', async (req, res) => {
+    res.json({ data: await services.applications.progress(currentAuth(req).userId) });
+  });
+
   router.get('/profile', async (req, res) => {
     res.json({ data: await describeProfile(services, await profiles.get(currentAuth(req).userId)) });
   });
