@@ -4,6 +4,7 @@ import { createApp } from '../../src/app.js';
 import { loadEnv, toAppConfig } from '../../src/config/index.js';
 import { buildContainer, type Container } from '../../src/container.js';
 import { FakeGoogleVerifier } from '../doubles/fake-google-verifier.js';
+import { FakeKycProvider } from '../doubles/fake-kyc-provider.js';
 import { InMemoryMailer } from '../doubles/in-memory-mailer.js';
 import { InMemoryObjectStorage } from '../doubles/in-memory-object-storage.js';
 import { InMemorySms } from '../doubles/in-memory-sms.js';
@@ -17,6 +18,7 @@ export interface Harness {
   mailer: InMemoryMailer;
   sms: InMemorySms;
   storage: InMemoryObjectStorage;
+  kyc: FakeKycProvider;
   google: FakeGoogleVerifier;
   clock: MutableClock;
   reset(): Promise<void>;
@@ -29,6 +31,7 @@ export function createHarness(): Harness {
   const sms = new InMemorySms();
   const google = new FakeGoogleVerifier();
   const storage = new InMemoryObjectStorage();
+  const kyc = new FakeKycProvider();
   const clock = new MutableClock();
   const config = toAppConfig(loadEnv());
   const container = buildContainer(config, {
@@ -39,6 +42,7 @@ export function createHarness(): Harness {
     google,
     clock,
     storage,
+    kyc,
   });
   const app = createApp(container);
 
@@ -48,6 +52,7 @@ export function createHarness(): Harness {
     mailer,
     sms,
     storage,
+    kyc,
     google,
     clock,
     reset: async () => {
@@ -55,6 +60,7 @@ export function createHarness(): Harness {
       mailer.clear();
       sms.clear();
       storage.clear();
+      kyc.clear();
       clock.reset();
     },
     close: () => container.shutdown(),

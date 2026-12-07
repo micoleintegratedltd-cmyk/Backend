@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
 import { TRAVEL_RADII_KM, WEEKDAYS } from '../domain/profile.js';
+import { GENDERS, ID_DOCUMENT_TYPES } from '../domain/verification.js';
 
 const hasChanges = (value: object) => Object.keys(value).length > 0;
 const NO_CHANGES = 'Send at least one field to change.';
@@ -57,4 +58,47 @@ export const portfolioSchema = z.object({
     .max(140)
     .nullish()
     .transform((value) => value || null),
+});
+
+const name = z.string().trim().min(1).max(60);
+
+export const verificationSchema = z
+  .object({
+    firstName: name,
+    lastName: name,
+    dateOfBirth: z.iso.date().refine((value) => value >= '1900-01-01', 'Enter a real date of birth.'),
+    gender: z.enum(GENDERS).nullable(),
+    alternatePhone: z
+      .string()
+      .trim()
+      .regex(/^\+?\d{7,15}$/, 'Enter a valid phone number.')
+      .nullable(),
+    workshop: z
+      .object({
+        state: z.enum(NIGERIAN_STATES),
+        area: z.string().trim().min(2).max(80),
+        line: z.string().trim().min(3).max(200),
+        landmark: z
+          .string()
+          .trim()
+          .max(120)
+          .nullish()
+          .transform((value) => value || null),
+        coordinates: point.nullish().transform((value) => value ?? null),
+      })
+      .nullable(),
+    idType: z.enum(ID_DOCUMENT_TYPES).nullable(),
+  })
+  .partial()
+  .refine(hasChanges, NO_CHANGES);
+
+const base64Image = z.string().min(100).max(3_000_000);
+
+export const kycSchema = z.object({
+  nin: z
+    .string()
+    .trim()
+    .regex(/^\d{11}$/, 'Your NIN is 11 digits.'),
+  selfieImage: base64Image,
+  livenessImages: z.array(base64Image).min(6).max(8),
 });

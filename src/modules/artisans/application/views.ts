@@ -1,6 +1,7 @@
 import { NotFoundError } from '../../../shared/kernel/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { IdentityApi } from '../../identity/index.js';
+import type { KycCheck } from '../domain/kyc.js';
 import {
   missingBasicProfileFields,
   profileCompleteness,
@@ -58,3 +59,12 @@ export async function describePortfolio(profiles: ArtisanProfileService, photos:
     })),
   );
 }
+
+export const toKycView = (check: KycCheck) => ({
+  id: check.id,
+  status: check.status,
+  reason: check.reason,
+  nin: check.ninMask,
+  submittedAt: check.submittedAt,
+  completedAt: check.completedAt,
+});

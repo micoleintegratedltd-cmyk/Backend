@@ -54,3 +54,59 @@ model PortfolioPhoto {
   @@map("portfolio_photos")
   @@schema("artisans")
 }
+
+enum IdDocumentType {
+  nin_slip
+  voters_card
+  drivers_licence
+  international_passport
+
+  @@schema("artisans")
+}
+
+enum KycStatus {
+  pending
+  clear
+  attention
+  block
+  error
+
+  @@schema("artisans")
+}
+
+/// Private verification details (P2). Every personal field is AES-256-GCM encrypted; state and area stay plain.
+model ArtisanVerification {
+  userId                    String          @id @map("user_id") @db.Uuid
+  firstNameCipher           Bytes?          @map("first_name_cipher")
+  lastNameCipher            Bytes?          @map("last_name_cipher")
+  dateOfBirthCipher         Bytes?          @map("date_of_birth_cipher")
+  genderCipher              Bytes?          @map("gender_cipher")
+  alternatePhoneCipher      Bytes?          @map("alternate_phone_cipher")
+  workshopState             String?         @map("workshop_state")
+  workshopArea              String?         @map("workshop_area")
+  workshopLineCipher        Bytes?          @map("workshop_line_cipher")
+  workshopLandmarkCipher    Bytes?          @map("workshop_landmark_cipher")
+  workshopCoordinatesCipher Bytes?          @map("workshop_coordinates_cipher")
+  idType                    IdDocumentType? @map("id_type")
+  updatedAt                 DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("verifications")
+  @@schema("artisans")
+}
+
+/// One Smile ID Biometric KYC job (NIN + selfie). The NIN itself is never stored, only a masked form.
+model KycCheck {
+  id            String    @id @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  smileJobId    String?   @unique @map("smile_job_id")
+  status        KycStatus @default(pending)
+  reason        String?
+  message       String?
+  ninMaskCipher Bytes     @map("nin_mask_cipher")
+  submittedAt   DateTime  @map("submitted_at") @db.Timestamptz(6)
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  @@index([userId, submittedAt(sort: Desc)])
+  @@map("kyc_checks")
+  @@schema("artisans")
+}

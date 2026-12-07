@@ -1,10 +1,9 @@
-import type { Clock } from '../../../shared/kernel/index.js';
+import { ageOn, type Clock } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import { tooYoung } from '../domain/errors.js';
 import {
-  ageOn,
   MIN_CUSTOMER_AGE,
   type BudgetBand,
   type CustomerProfile,

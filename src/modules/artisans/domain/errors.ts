@@ -22,3 +22,29 @@ export const applicationLocked = () =>
     'application_locked',
     'Your verification details are locked while your application is under review or approved. Contact support to change them.',
   );
+
+export const tooYoung = () =>
+  new DomainRuleError('too_young', 'You need to be at least 18 to work on AskMico.', [
+    { path: 'dateOfBirth', message: 'Must be at least 18 years ago.' },
+  ]);
+
+export const verificationIncomplete = (missing: string[]) =>
+  new DomainRuleError(
+    'verification_incomplete',
+    'Add your personal details before the identity check.',
+    missing.map((path) => ({ path, message: 'Required.' })),
+  );
+
+export const kycInProgress = () =>
+  new ConflictError('kyc_in_progress', 'Your identity check is still running. We will update you shortly.');
+
+export const kycAlreadyPassed = () =>
+  new ConflictError('kyc_passed', 'Your identity has already been verified.');
+
+export const invalidSelfie = (message: string) => new DomainRuleError('selfie_invalid', message);
+
+export const verifiedDetailsLocked = () =>
+  new ConflictError(
+    'verified_details_locked',
+    'Your name and date of birth were checked against your NIN. Contact support to change them.',
+  );

@@ -1,6 +1,11 @@
 import type { Router } from 'express';
 import type { AppConfig } from './config/index.js';
-import { createArtisansModule, type ArtisansModule } from './modules/artisans/index.js';
+import {
+  createArtisansModule,
+  SmileIdKycProvider,
+  type ArtisansModule,
+  type KycProvider,
+} from './modules/artisans/index.js';
 import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
 import { createCustomersModule, type CustomersModule } from './modules/customers/index.js';
 import {
@@ -55,6 +60,7 @@ export interface ContainerOverrides {
   sms?: SmsSender;
   google?: GoogleIdTokenVerifier;
   storage?: ObjectStorage;
+  kyc?: KycProvider;
 }
 
 /** Composition root: creates infrastructure, wires modules and returns everything the app needs. */
@@ -95,12 +101,21 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     catalog: catalog.api,
   });
+  const kycProvider =
+    overrides.kyc ??
+    new SmileIdKycProvider({
+      ...config.smileId,
+      privacyPolicyUrl: `${config.appUrl}/legal/privacy-policy`,
+    });
   const artisans = createArtisansModule({
     db,
     crypto,
     clock,
     events,
+    logger,
+    rateLimiter,
     uploads,
+    kycProvider,
     guards: identity.guards,
     identity: identity.api,
     catalog: catalog.api,
