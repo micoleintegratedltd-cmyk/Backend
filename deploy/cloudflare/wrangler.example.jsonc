@@ -41,7 +41,7 @@
     "TERMII_SENDER_ID": "AskMico",
     "TERMII_BASE_URL": "https://api.ng.termii.com",
     "SMILE_ID_PARTNER_ID": "REPLACE_WITH_PARTNER_ID",
-    "SMILE_ID_BASE_URL": "https://api.smileidentity.com/v1",
+    "SMILE_ID_ENVIRONMENT": "production",
     "SMILE_ID_CALLBACK_URL": "https://api.askmico.com/api/v1/webhooks/smile-id",
     "R2_ACCOUNT_ID": "REPLACE_WITH_ACCOUNT_ID",
     "R2_BUCKET": "askmico-uploads",

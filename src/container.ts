@@ -1,5 +1,6 @@
 import type { Router } from 'express';
 import type { AppConfig } from './config/index.js';
+import { createArtisansModule, type ArtisansModule } from './modules/artisans/index.js';
 import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
 import { createCustomersModule, type CustomersModule } from './modules/customers/index.js';
 import {
@@ -25,6 +26,8 @@ import { R2ObjectStorage, Uploads, type ObjectStorage } from './shared/storage/i
 export interface RouteMount {
   path: string;
   router: Router;
+  /** JSON body size limit for this mount; 100kb when omitted. Mounts with larger limits must come first. */
+  bodyLimit?: string;
 }
 
 export interface Container {
@@ -38,6 +41,7 @@ export interface Container {
   identity: IdentityModule;
   catalog: CatalogModule;
   customers: CustomersModule;
+  artisans: ArtisansModule;
   routes: RouteMount[];
   shutdown(): Promise<void>;
 }
@@ -91,6 +95,16 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     catalog: catalog.api,
   });
+  const artisans = createArtisansModule({
+    db,
+    crypto,
+    clock,
+    events,
+    uploads,
+    guards: identity.guards,
+    identity: identity.api,
+    catalog: catalog.api,
+  });
 
   return {
     config,
@@ -103,7 +117,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity,
     catalog,
     customers,
-    routes: [...identity.routes, ...catalog.routes, ...customers.routes],
+    artisans,
+    routes: [...artisans.routes, ...identity.routes, ...catalog.routes, ...customers.routes],
     shutdown: () => db.disconnect(),
   };
 }

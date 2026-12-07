@@ -6,6 +6,8 @@ import type { Container } from './container.js';
 import { errorHandler, notFoundHandler } from './shared/http/middleware/error-handler.js';
 import { requestContext } from './shared/http/middleware/request-context.js';
 
+const DEFAULT_BODY_LIMIT = '100kb';
+
 /** Builds the Express application from a fully wired container. */
 export function createApp(container: Container): Express {
   const { config, logger, db } = container;
@@ -37,7 +39,6 @@ export function createApp(container: Container): Express {
       exposedHeaders: ['X-Request-Id', 'Retry-After'],
     }),
   );
-  app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', async (_req, res) => {
     const database = await db.ping();
@@ -45,7 +46,9 @@ export function createApp(container: Container): Express {
   });
 
   const api: Router = express.Router();
-  for (const mount of container.routes) api.use(mount.path, mount.router);
+  for (const mount of container.routes) {
+    api.use(mount.path, express.json({ limit: mount.bodyLimit ?? DEFAULT_BODY_LIMIT }), mount.router);
+  }
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

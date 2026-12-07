@@ -1,0 +1,56 @@
+enum ArtisanStatus {
+  draft
+  submitted
+  approved
+  rejected
+  suspended
+
+  @@schema("artisans")
+}
+
+/// Public artisan profile (P1) and the verification state of the application.
+model ArtisanProfile {
+  userId            String           @id @map("user_id") @db.Uuid
+  bio               String?
+  photoKey          String?          @map("photo_key")
+  yearsOfExperience Int?             @map("years_of_experience")
+  categoryId        String?          @map("category_id") @db.Uuid
+  serviceIds        String[]         @default([]) @map("service_ids") @db.Uuid
+  customServices    String[]         @default([]) @map("custom_services")
+  startingPrice     Int?             @map("starting_price")
+  workingHours      Json?            @map("working_hours")
+  baseState         String?          @map("base_state")
+  baseArea          String?          @map("base_area")
+  baseLatitude      Float?           @map("base_latitude")
+  baseLongitude     Float?           @map("base_longitude")
+  serviceAreas      String[]         @default([]) @map("service_areas")
+  travelRadiusKm    Int?             @map("travel_radius_km")
+  travelStateWide   Boolean          @default(false) @map("travel_state_wide")
+  status            ArtisanStatus    @default(draft)
+  submittedAt       DateTime?        @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt        DateTime?        @map("reviewed_at") @db.Timestamptz(6)
+  verifiedAt        DateTime?        @map("verified_at") @db.Timestamptz(6)
+  rejectionReason   String?          @map("rejection_reason")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  portfolio         PortfolioPhoto[]
+
+  @@index([status, submittedAt])
+  @@map("profiles")
+  @@schema("artisans")
+}
+
+/// Work gallery photo shown on the provider profile (PV2).
+model PortfolioPhoto {
+  id        String         @id @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  key       String
+  caption   String?
+  sortOrder Int            @map("sort_order")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  profile   ArtisanProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, sortOrder])
+  @@map("portfolio_photos")
+  @@schema("artisans")
+}

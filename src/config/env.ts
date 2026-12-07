@@ -42,7 +42,7 @@ const envSchema = z.object({
 
   SMILE_ID_PARTNER_ID: z.string().min(1),
   SMILE_ID_API_KEY: z.string().min(1),
-  SMILE_ID_BASE_URL: z.url().default('https://testapi.smileidentity.com/v1'),
+  SMILE_ID_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
   SMILE_ID_CALLBACK_URL: z.url(),
 
   R2_ACCOUNT_ID: z.string().min(1),

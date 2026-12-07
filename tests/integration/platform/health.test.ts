@@ -30,7 +30,10 @@ describe('platform http kernel', () => {
   });
 
   it('rejects malformed JSON bodies with 400', async () => {
-    const res = await harness.http.post('/api/v1/nope').set('Content-Type', 'application/json').send('{bad');
+    const res = await harness.http
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{bad');
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('malformed_body');
   });

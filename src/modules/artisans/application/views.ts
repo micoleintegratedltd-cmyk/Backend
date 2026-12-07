@@ -1,0 +1,60 @@
+import { NotFoundError } from '../../../shared/kernel/index.js';
+import type { CatalogApi } from '../../catalog/index.js';
+import type { IdentityApi } from '../../identity/index.js';
+import {
+  missingBasicProfileFields,
+  profileCompleteness,
+  type ArtisanProfile,
+  type PortfolioPhoto,
+} from '../domain/profile.js';
+import type { ArtisanProfileService } from './profile-service.js';
+
+export interface ViewDeps {
+  identity: IdentityApi;
+  catalog: CatalogApi;
+  profiles: ArtisanProfileService;
+}
+
+/** The artisan's own view of their profile, with display names for trade and specialties. */
+export async function describeProfile(deps: ViewDeps, profile: ArtisanProfile) {
+  const [user, category, services, photoUrl] = await Promise.all([
+    deps.identity.getUser(profile.userId),
+    profile.categoryId ? deps.catalog.getCategory(profile.categoryId) : null,
+    deps.catalog.getServices(profile.serviceIds),
+    deps.profiles.photoUrl(profile),
+  ]);
+  if (!user) throw new NotFoundError('Account');
+  return {
+    fullName: user.fullName,
+    photoUrl,
+    bio: profile.bio,
+    yearsOfExperience: profile.yearsOfExperience,
+    category,
+    services,
+    customServices: profile.customServices,
+    startingPrice: profile.startingPrice,
+    workingHours: profile.workingHours,
+    serviceArea: {
+      state: profile.baseState,
+      area: profile.baseArea,
+      point: profile.basePoint,
+      areas: profile.serviceAreas,
+      travelRadiusKm: profile.travelRadiusKm,
+      travelStateWide: profile.travelStateWide,
+    },
+    status: profile.status,
+    completeness: profileCompleteness(profile),
+    missingForSubmission: missingBasicProfileFields(profile),
+  };
+}
+
+export async function describePortfolio(profiles: ArtisanProfileService, photos: PortfolioPhoto[]) {
+  return Promise.all(
+    photos.map(async (photo) => ({
+      id: photo.id,
+      caption: photo.caption,
+      url: await profiles.photoUrl({ photoKey: photo.key }),
+      createdAt: photo.createdAt,
+    })),
+  );
+}

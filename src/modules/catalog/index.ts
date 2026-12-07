@@ -29,6 +29,8 @@ export interface CatalogSelection {
 export interface CatalogApi {
   listCategories(): Promise<(CatalogCategoryRef & { services: CatalogServiceRef[] })[]>;
   getCategory(id: string): Promise<CatalogCategoryRef | null>;
+  /** Services by id, including retired ones, in the order asked for; unknown ids are skipped. */
+  getServices(ids: readonly string[]): Promise<CatalogServiceRef[]>;
   /** Throws a 422 when the category is retired or a service is not an active part of it. */
   resolveSelection(categoryId: string, serviceIds: readonly string[]): Promise<CatalogSelection>;
   /** Throws a 422 when any of the categories is missing or retired. */
@@ -55,6 +57,10 @@ export function createCatalogModule({ db, guards }: CatalogDependencies): Catalo
     getCategory: async (id) => {
       const category = await catalog.getById(id, true);
       return category ? ref(category) : null;
+    },
+    getServices: async (ids) => {
+      const found = new Map((await catalog.findServices(ids)).map((service) => [service.id, service]));
+      return ids.flatMap((id) => (found.has(id) ? [ref(found.get(id)!)] : []));
     },
     resolveSelection: async (categoryId, serviceIds) => {
       const selection = await catalog.resolveSelection(categoryId, serviceIds);

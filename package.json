@@ -31,6 +31,7 @@
     "@noble/post-quantum": "^0.7.1",
     "@prisma/adapter-pg": "~7.10.1",
     "@prisma/client": "~7.10.1",
+    "@smileid/usesmileid-nodejs": "~13.4.0",
     "argon2": "^0.45.2",
     "cors": "^2.8.6",
     "express": "^5.3.0",

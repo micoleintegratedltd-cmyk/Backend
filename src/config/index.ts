@@ -20,7 +20,7 @@ export interface AppConfig {
   };
   mail: { resendApiKey: string; from: string; supportEmail: string };
   sms: { apiKey: string; senderId: string; baseUrl: string };
-  smileId: { partnerId: string; apiKey: string; baseUrl: string; callbackUrl: string };
+  smileId: { partnerId: string; apiKey: string; environment: 'sandbox' | 'production'; callbackUrl: string };
   storage: { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
   google: { clientIds: string[] };
 }
@@ -49,7 +49,7 @@ export function toAppConfig(env: Env): AppConfig {
     smileId: {
       partnerId: env.SMILE_ID_PARTNER_ID,
       apiKey: env.SMILE_ID_API_KEY,
-      baseUrl: env.SMILE_ID_BASE_URL,
+      environment: env.SMILE_ID_ENVIRONMENT,
       callbackUrl: env.SMILE_ID_CALLBACK_URL,
     },
     storage: {
