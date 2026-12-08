@@ -4,7 +4,7 @@ import { codeExpired, incorrectCode } from '../domain/errors.js';
 import type { CodePurpose, VerificationCodeRepository } from '../domain/repositories.js';
 import { IDENTITY_POLICY } from './policies.js';
 
-/** Issues and checks 6-digit codes bound to a user, a purpose and the address they were sent to. */
+// Sends and checks 6-digit codes. Each code belongs to one user, one purpose and the address it was sent to.
 export class VerificationCodes {
   constructor(
     private readonly codes: VerificationCodeRepository,
@@ -49,7 +49,7 @@ export class VerificationCodes {
     return { code, expiresAt, resendAvailableAt: addSeconds(now, IDENTITY_POLICY.codeResendCooldown) };
   }
 
-  /** Consumes the latest code if it matches; throws incorrect_code or code_expired otherwise. */
+  // Uses up the latest code if it matches. Otherwise it fails with incorrect_code or code_expired.
   async verify(userId: string, purpose: CodePurpose, sentTo: string, code: string): Promise<void> {
     const now = this.clock.now();
     const latest = await this.codes.latest(userId, purpose);

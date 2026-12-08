@@ -12,7 +12,7 @@ export interface AccountServiceDeps {
   clock: Clock;
 }
 
-/** Setup checklist (CH2), onboarding completion (O7) and the account overview (CA1). */
+// Handles the setup checklist, finishing onboarding, and the account overview.
 export class AccountService {
   constructor(private readonly deps: AccountServiceDeps) {}
 

@@ -1,6 +1,6 @@
 import type { Mailer, MailMessage } from '../../src/shared/mail/index.js';
 
-/** Records outgoing email instead of sending it. */
+// Keeps outgoing emails in memory instead of sending them.
 export class InMemoryMailer implements Mailer {
   readonly sent: MailMessage[] = [];
 

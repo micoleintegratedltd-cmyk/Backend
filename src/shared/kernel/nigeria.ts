@@ -1,4 +1,4 @@
-/** Nigeria's 36 states and the Federal Capital Territory. */
+// Nigeria's 36 states plus the Federal Capital Territory.
 export const NIGERIAN_STATES = [
   'Abia',
   'Adamawa',
@@ -45,11 +45,12 @@ export interface GeoPoint {
   longitude: number;
 }
 
-/** A generous bounding box around Nigeria, used to reject coordinates that are clearly elsewhere. */
+// A generous box drawn around Nigeria. Coordinates outside it are clearly somewhere else, so we reject them.
 export const isInNigeria = ({ latitude, longitude }: GeoPoint): boolean =>
   latitude >= 4 && latitude <= 14 && longitude >= 2.6 && longitude <= 14.7;
 
-/** Rounds a point to three decimals (about 110 m) so stored or shared locations never pinpoint a home. */
+// Rounds a point to three decimals (about 110 m), so a saved or shared location never points to someone's
+// exact home.
 export const approximate = ({ latitude, longitude }: GeoPoint): GeoPoint => ({
   latitude: Math.round(latitude * 1000) / 1000,
   longitude: Math.round(longitude * 1000) / 1000,

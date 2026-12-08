@@ -11,10 +11,9 @@ export interface WrappedKey {
   wrappedKey: Bytes;
 }
 
-/**
- * Post-quantum master key: a hybrid X-Wing (ML-KEM-768 + X25519) key pair derived from a 32-byte seed.
- * Each data key is wrapped under a fresh KEM shared secret, so breaking it needs both lattice and curve attacks.
- */
+// The post-quantum master key: a hybrid X-Wing key pair (ML-KEM-768 + X25519) built from a 32-byte seed. Each
+// data key is wrapped with its own fresh shared secret, so an attacker would have to break both the lattice
+// part and the curve part.
 export class MasterKey {
   private readonly publicKey: Uint8Array;
   private readonly secretKey: Uint8Array;

@@ -44,7 +44,8 @@ const KYC_ATTEMPTS = { points: 3, windowSeconds: 24 * 60 * 60 };
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const WEBHOOK_MAX_SKEW_MS = 15 * 60 * 1000;
 
-/** Identity check with Smile ID: the NIN and selfie go straight to Smile ID; only a masked NIN and the verdict are kept. */
+// Runs the identity check with Smile ID. The NIN and selfie go straight to Smile ID; we keep only a masked
+// NIN and the result.
 export class KycService {
   constructor(private readonly deps: KycServiceDeps) {}
 
@@ -115,10 +116,9 @@ export class KycService {
     }
   }
 
-  /**
-   * Applies a Smile ID result webhook. The signature covers only the timestamp, so the body is treated as a hint:
-   * the check must be one we started and Smile ID's status endpoint must confirm the job finished.
-   */
+  // Handles a result that Smile ID posts back to us. Their signature only covers the timestamp, not the body,
+  // so we don't trust the body on its own: the check must be one we started, and Smile ID's status endpoint
+  // must confirm the job finished.
   async handleWebhook(
     signature: string | undefined,
     timestamp: string | undefined,
@@ -169,7 +169,8 @@ function decodeJpeg(base64: string): Buffer {
   return data;
 }
 
-/** Accepts ISO 8601 or a Unix time in seconds or milliseconds; Smile ID does not document the format. */
+// Smile ID doesn't document its timestamp format, so we accept ISO 8601 or a Unix time in seconds or
+// milliseconds.
 function parseTimestamp(value: string): Date | null {
   const numeric = /^\d+$/.test(value) ? Number(value) : null;
   const ms = numeric === null ? Date.parse(value) : numeric < 1e12 ? numeric * 1000 : numeric;

@@ -12,7 +12,7 @@ export interface SignedInUser {
 
 let counter = 0;
 
-/** A unique sign-up payload. */
+// Sign-up details that are different every time.
 export function newPerson(overrides: Record<string, unknown> = {}) {
   counter += 1;
   return {
@@ -25,7 +25,7 @@ export function newPerson(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Signs up and verifies an account, returning its session. */
+// Signs up an account, verifies it and returns its session.
 export async function signUpVerified(
   h: Harness,
   overrides: Record<string, unknown> = {},
@@ -45,10 +45,10 @@ export async function signUpVerified(
   };
 }
 
-/** Bearer header for a session token. */
+// The Authorization header for a session token.
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-/** Inserts version 1 of each legal document. */
+// Adds version 1 of each legal document.
 export async function seedLegalDocuments(h: Harness) {
   const docs = [
     { kind: 'terms_of_service', title: 'Terms of service', required: true },
@@ -72,7 +72,7 @@ export async function seedLegalDocuments(h: Harness) {
   return h.container.db.prisma.legalDocument.findMany({ orderBy: { kind: 'asc' } });
 }
 
-/** Signs up a verified account, grants it the admin role and switches the session to it. */
+// Signs up a verified account, makes it an admin and switches the session to the admin role.
 export async function signInAdmin(h: Harness): Promise<SignedInUser> {
   const user = await signUpVerified(h);
   await grantAdmin(h.container.db.prisma, h.container.crypto.blindIndex, user.email);
@@ -84,7 +84,7 @@ export async function signInAdmin(h: Harness): Promise<SignedInUser> {
   return user;
 }
 
-/** Opens and accepts every required legal document for a user. */
+// Opens and accepts every required legal document for a user.
 export async function acceptRequiredTerms(h: Harness, user: SignedInUser) {
   const existing = await h.container.db.prisma.legalDocument.findMany();
   const docs = (existing.length > 0 ? existing : await seedLegalDocuments(h)).filter((doc) => doc.required);
@@ -98,7 +98,7 @@ export async function acceptRequiredTerms(h: Harness, user: SignedInUser) {
     .expect(200);
 }
 
-/** Texts a code to the number and confirms it. */
+// Texts a code to the number and confirms it.
 export async function verifyPhone(h: Harness, user: SignedInUser, phone = '08034567890') {
   await h.http.post('/api/v1/auth/phone').set(bearer(user.accessToken)).send({ phone }).expect(202);
   const code = h.sms.lastCodeFor(`+234${phone.slice(1)}`);

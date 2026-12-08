@@ -24,7 +24,7 @@ export interface UserProps {
   createdAt: Date;
 }
 
-/** Account aggregate: status, credentials, contact points and lockout state. */
+// A user account: its status, password, email and phone, and lockout state.
 export class User {
   private constructor(private props: UserProps) {}
 
@@ -123,7 +123,7 @@ export class User {
     return this.props.lockedUntil !== null && this.props.lockedUntil > now;
   }
 
-  /** Counts a wrong password; the account locks for 15 minutes after five in a row. */
+  // Counts a wrong password. Five in a row locks the account for 15 minutes.
   recordFailedLogin(now: Date): void {
     this.props.failedLoginCount += 1;
     if (this.props.failedLoginCount >= MAX_FAILED_LOGINS) {
@@ -148,12 +148,13 @@ export class User {
     this.recordSuccessfulLogin();
   }
 
-  /** Rehashes without counting as a password change (parameter upgrade). */
+  // Saves a fresh hash of the same password, for example after we strengthen the hashing settings. It doesn't
+  // count as a password change.
   upgradePasswordHash(hash: string): void {
     this.props.passwordHash = hash;
   }
 
-  /** Sets a new phone; changing the number clears its verification. */
+  // Sets a new phone number. A different number has to be verified again.
   setPhone(phone: PhoneNumber): void {
     if (this.props.phone?.value !== phone.value) {
       this.props.phone = phone;

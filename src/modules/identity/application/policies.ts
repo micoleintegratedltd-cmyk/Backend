@@ -1,4 +1,5 @@
-/** Timings and limits for the identity flows, in seconds unless noted. */
+// Time limits and counts for the sign-up and sign-in flows. Times are in seconds unless the name says
+// otherwise.
 export const IDENTITY_POLICY = {
   accessTokenTtl: 15 * 60,
   refreshTokenTtl: 30 * 24 * 60 * 60,

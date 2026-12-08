@@ -23,7 +23,7 @@ export interface TwoStepView {
   loginAlerts: boolean;
 }
 
-/** Two-step verification and login alert settings (O7, AC1). */
+// Settings for two-step verification and login alerts.
 export class TwoStepService {
   constructor(
     private readonly deps: {
@@ -62,7 +62,8 @@ export class TwoStepService {
     return this.view(user.id);
   }
 
-  /** Creates an authenticator secret; it only takes effect once a code from the app is confirmed. */
+  // Creates a secret for an authenticator app. It only switches on after the user confirms a code from the
+  // app.
   async beginAuthenticator(auth: AuthContext): Promise<{ secret: string; otpauthUri: string }> {
     const user = await this.user(auth.userId);
     const secret = generateTotpSecret();
@@ -108,7 +109,8 @@ export class TwoStepService {
     return user;
   }
 
-  /** Turning protection off needs the password, so a stolen session alone cannot weaken the account. */
+  // Turning protection off needs the password, so someone who has only stolen a session can't weaken the
+  // account.
   private async confirmPassword(user: User, password?: string): Promise<void> {
     if (!user.passwordHash) return;
     if (!password || !(await this.deps.passwords.verify(user.passwordHash, password))) {

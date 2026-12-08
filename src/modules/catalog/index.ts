@@ -25,15 +25,15 @@ export interface CatalogSelection {
   services: CatalogServiceRef[];
 }
 
-/** What other modules may ask of the catalog. */
+// What other modules can ask the catalog for.
 export interface CatalogApi {
   listCategories(): Promise<(CatalogCategoryRef & { services: CatalogServiceRef[] })[]>;
   getCategory(id: string): Promise<CatalogCategoryRef | null>;
-  /** Services by id, including retired ones, in the order asked for; unknown ids are skipped. */
+  // Looks up services by id, retired ones included, in the order you asked. Ids we don't know are skipped.
   getServices(ids: readonly string[]): Promise<CatalogServiceRef[]>;
-  /** Throws a 422 when the category is retired or a service is not an active part of it. */
+  // Fails with a 422 if the category is retired or a service isn't an active part of it.
   resolveSelection(categoryId: string, serviceIds: readonly string[]): Promise<CatalogSelection>;
-  /** Throws a 422 when any of the categories is missing or retired. */
+  // Fails with a 422 if any of the categories is missing or retired.
   resolveCategories(categoryIds: readonly string[]): Promise<CatalogCategoryRef[]>;
 }
 

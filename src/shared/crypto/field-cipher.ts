@@ -6,11 +6,10 @@ import type { Keyring } from './keyring.js';
 const FORMAT_VERSION = 1;
 const HEADER_LENGTH = 3;
 
-/**
- * Encrypts individual column values with AES-256-GCM.
- * Layout: version(1) ‖ keyId(2, big-endian) ‖ nonce(12) ‖ ciphertext ‖ tag(16).
- * The context (e.g. "identity.users.email:<rowId>") is bound as AAD, so a value moved to another row or column fails.
- */
+// Encrypts single column values with AES-256-GCM.
+// Layout: version(1) ‖ keyId(2, big-endian) ‖ nonce(12) ‖ ciphertext ‖ tag(16).
+// The context, like "identity.users.email:<rowId>", is bound in as AAD, so a value copied to another row or
+// column won't decrypt.
 export class FieldCipher {
   constructor(private readonly keyring: Keyring) {}
 
@@ -41,7 +40,8 @@ export class FieldCipher {
     return blob == null ? null : this.decrypt(blob, context);
   }
 
-  /** Id of the key a ciphertext was written with, used to find rows needing re-encryption. */
+  // The id of the key a value was encrypted with. Handy for finding rows that still need re-encrypting with a
+  // newer key.
   keyIdOf(blob: Uint8Array): number {
     return Buffer.from(blob).readUInt16BE(1);
   }
@@ -51,5 +51,5 @@ export class FieldCipher {
   }
 }
 
-/** Builds the AAD context string for a column value of a given row. */
+// Builds the context string for one column of one row.
 export const fieldContext = (column: string, rowId: string): string => `${column}:${rowId}`;

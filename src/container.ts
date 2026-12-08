@@ -32,7 +32,8 @@ import { R2ObjectStorage, Uploads, type ObjectStorage } from './shared/storage/i
 export interface RouteMount {
   path: string;
   router: Router;
-  /** JSON body size limit for this mount; 100kb when omitted. Mounts with larger limits must come first. */
+  // The JSON body size limit for this mount, 100kb if not set. Mounts with bigger limits have to be
+  // registered first.
   bodyLimit?: string;
 }
 
@@ -53,7 +54,7 @@ export interface Container {
   shutdown(): Promise<void>;
 }
 
-/** Replacements for infrastructure, used by tests to swap vendor adapters for in-memory doubles. */
+// Things tests can swap out, like replacing the real vendor services with in-memory fakes.
 export interface ContainerOverrides {
   logger?: Logger;
   clock?: Clock;
@@ -65,7 +66,8 @@ export interface ContainerOverrides {
   kyc?: KycProvider;
 }
 
-/** Composition root: creates infrastructure, wires modules and returns everything the app needs. */
+// Where everything gets put together: creates the infrastructure, connects the modules and returns what the
+// app needs.
 export function buildContainer(config: AppConfig, overrides: ContainerOverrides = {}): Container {
   const logger = overrides.logger ?? createLogger(config.logLevel, config.env === 'development');
   const db = new Database(createPrismaClient(config.databaseUrl));

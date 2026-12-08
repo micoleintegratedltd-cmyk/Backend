@@ -5,7 +5,7 @@ import type { ArtisanServices } from '../application/services.js';
 import { toKycView } from '../application/views.js';
 import * as schema from './schemas.js';
 
-/** /artisans/me/verification: P2 personal details. */
+// /artisans/me/verification: the artisan's private personal details.
 export function verificationRoutes(services: ArtisanServices, guards: AuthGuards): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('artisan'));
@@ -22,7 +22,8 @@ export function verificationRoutes(services: ArtisanServices, guards: AuthGuards
   return router;
 }
 
-/** /artisans/me/kyc: start and read the Smile ID identity check. Mounted with a larger body limit for selfie frames. */
+// /artisans/me/kyc: start the Smile ID identity check and see how it went. It allows bigger request bodies
+// because selfie frames are large.
 export function kycRoutes(services: ArtisanServices, guards: AuthGuards): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('artisan'));
@@ -40,7 +41,8 @@ export function kycRoutes(services: ArtisanServices, guards: AuthGuards): Router
   return router;
 }
 
-/** /webhooks: provider callbacks, authenticated by their own signatures rather than sessions. */
+// /webhooks: callbacks from outside providers. There is no user session here, so each one is checked by the
+// provider's own signature.
 export function webhookRoutes(services: ArtisanServices): Router {
   const router = Router();
 

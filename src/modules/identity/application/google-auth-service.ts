@@ -28,7 +28,8 @@ export interface RegistrationRequired {
 const registrationExpired = () =>
   new AppError(410, 'registration_expired', 'This Google sign-up has expired. Continue with Google again.');
 
-/** "Continue with Google" (C1, C2): signs in linked accounts, links by verified email, or starts a sign-up. */
+// "Continue with Google": signs in accounts already linked, links an account with the same verified email, or
+// starts a new sign-up.
 export class GoogleAuthService {
   constructor(
     private readonly deps: {
@@ -96,7 +97,7 @@ export class GoogleAuthService {
     };
   }
 
-  /** Finishes a Google sign-up once the person picks a role and confirms their details (C2). */
+  // Finishes a Google sign-up once the person has picked a role and confirmed their details.
   async completeRegistration(
     input: {
       registrationToken: string;

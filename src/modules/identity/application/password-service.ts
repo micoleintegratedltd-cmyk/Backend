@@ -36,7 +36,7 @@ const linkExpired = () =>
     'This link has expired. Reset links work once and only for 30 minutes.',
   );
 
-/** Forgot password (D1–D5) and change password (AC4). */
+// Forgot password and change password.
 export class PasswordService {
   constructor(
     private readonly deps: {
@@ -54,7 +54,8 @@ export class PasswordService {
     },
   ) {}
 
-  /** Emails a single-use reset link. Always succeeds so it never reveals whether an email is registered. */
+  // Emails a reset link that works once. It always reports success, so nobody can use it to find out whether
+  // an email is registered.
   async requestReset(input: { email: string }): Promise<void> {
     const user = await this.deps.users.findByEmail(Email.parse(input.email));
     if (!user || user.status === 'deleted' || user.status === 'suspended') return;
@@ -80,7 +81,7 @@ export class PasswordService {
       );
   }
 
-  /** Lets the reset page show D5 straight away for an expired or used link. */
+  // Lets the reset page say right away that a link has expired or was already used.
   async checkResetLink(token: string): Promise<{ expiresAt: string }> {
     const reset = await this.loadReset(token);
     return { expiresAt: reset.expiresAt.toISOString() };
@@ -98,7 +99,7 @@ export class PasswordService {
     });
   }
 
-  /** Changes the password of the signed-in user and signs out their other sessions. */
+  // Changes the signed-in user's password and signs them out everywhere else.
   async changePassword(
     auth: AuthContext,
     input: { currentPassword?: string | undefined; newPassword: string },

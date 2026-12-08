@@ -12,7 +12,7 @@ export const PNG = Buffer.concat([
 ]);
 export const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(2048, 1)]);
 
-/** Bucket double: tests "upload" with put() using the key from a presigned request. */
+// A fake bucket. Tests "upload" by calling put() with the key from a signed upload request.
 export class InMemoryObjectStorage implements ObjectStorage {
   readonly objects = new Map<string, { body: Buffer; contentType: string }>();
   readonly deleted: string[] = [];

@@ -17,7 +17,7 @@ export const DOCUMENT_UPLOAD: UploadKind = {
   contentTypes: ['image/jpeg', 'image/png', 'application/pdf'],
 };
 
-/** Identity documents and certificates (P3), uploaded straight to private storage. */
+// Handles ID documents and certificates. Files go straight from the app to private storage.
 export class DocumentService {
   constructor(
     private readonly db: Database,

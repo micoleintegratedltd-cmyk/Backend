@@ -29,7 +29,7 @@ export interface CryptoServices {
   signer: AuditSigner;
 }
 
-/** Unwraps the data-key ring with the X-Wing master key and assembles the crypto services. Nothing is persisted. */
+// Unwraps the data keys with the X-Wing master key and builds the crypto services. Nothing is saved anywhere.
 export function createCryptoServices(
   config: AppConfig['crypto'],
   passwordOptions: PasswordHasherOptions = DEFAULT_PASSWORD_OPTIONS,

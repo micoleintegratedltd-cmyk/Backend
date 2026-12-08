@@ -5,7 +5,8 @@ import { Email } from '../domain/email.js';
 export type AdminGrantResult =
   { outcome: 'granted' | 'already_admin'; userId: string } | { outcome: 'not_found' | 'not_active' };
 
-/** Gives the admin role to an existing, active account found by email; needs only the database and the index key. */
+// Makes an existing, active account an admin, finding it by email. It only needs the database and the index
+// key.
 export async function grantAdmin(
   prisma: PrismaClient,
   index: BlindIndex,

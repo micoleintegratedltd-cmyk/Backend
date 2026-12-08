@@ -22,7 +22,7 @@ export interface ArtisanSetup {
   workingHours?: { day: string; opens: string; closes: string }[];
 }
 
-/** Ensures the catalog exists and returns a category by slug. */
+// Makes sure the catalog is seeded and returns the category with this slug.
 export async function category(h: Harness, slug: string) {
   if ((await h.container.db.prisma.category.count()) === 0) await seedCatalog(h.container.db.prisma);
   const categories = (await h.http.get('/api/v1/catalog/categories').expect(200)).body.data as {
@@ -33,7 +33,8 @@ export async function category(h: Harness, slug: string) {
   return categories.find((c) => c.slug === slug)!;
 }
 
-/** Uploads a file through the signed-URL flow and attaches it as a document; resolves to the attach response. */
+// Uploads a file the same way the app does (signed URL) and attaches it as a document. Returns the attach
+// response.
 export async function uploadDocument(h: Harness, user: SignedInUser, kind: string, body = PDF) {
   const contentType = body === PDF ? 'application/pdf' : 'image/jpeg';
   const ticket = await h.http
@@ -48,14 +49,15 @@ export async function uploadDocument(h: Harness, user: SignedInUser, kind: strin
     .send({ kind, key: ticket.body.data.key, fileName: `${kind}.pdf` });
 }
 
-/** Uploads and attaches a document, failing the test unless it is accepted. */
+// Uploads and attaches a document, and fails the test if it isn't accepted.
 export async function attachDocument(h: Harness, user: SignedInUser, kind: string, body = PDF) {
   const res = await uploadDocument(h, user, kind, body);
   if (res.status !== 201) throw new Error(`attach ${kind} failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res;
 }
 
-/** Signs up an artisan and fills in P1–P3, finishing with a clear Smile ID result. Does not submit. */
+// Signs up an artisan and fills in the profile, personal details and documents, ending with a passed Smile ID
+// check. It doesn't submit.
 export async function completeArtisanApplication(h: Harness, setup: ArtisanSetup = {}) {
   const trade = await category(h, setup.categorySlug ?? 'carpentry');
   const artisan = await signUpVerified(h, { role: 'artisan', fullName: setup.fullName ?? 'Seun Badmus' });
@@ -109,7 +111,7 @@ export async function completeArtisanApplication(h: Harness, setup: ArtisanSetup
   return { artisan, auth, trade };
 }
 
-/** Completes, submits and approves an artisan application, reusing `reviewer` as the admin when given. */
+// Fills in, submits and approves an artisan application. Pass `reviewer` to reuse an admin you already have.
 export async function verifiedArtisan(h: Harness, setup: ArtisanSetup = {}, reviewer?: SignedInUser) {
   const result = await completeArtisanApplication(h, setup);
   await h.http

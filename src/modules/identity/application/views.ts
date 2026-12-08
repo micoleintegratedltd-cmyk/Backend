@@ -15,7 +15,7 @@ export interface UserView {
   createdAt: string;
 }
 
-/** The account as shown to its owner. */
+// The account as its owner sees it.
 export const toUserView = (user: User): UserView => ({
   id: user.id,
   fullName: user.fullName,

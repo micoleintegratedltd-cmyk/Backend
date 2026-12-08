@@ -11,7 +11,8 @@ export interface AuditSignature {
   signature: Bytes;
 }
 
-/** Signs audit and legal records with ML-DSA-65 (FIPS 204) over their canonical JSON form. */
+// Signs audit and legal records with ML-DSA-65 (FIPS 204). It signs a canonical JSON form so the same record
+// always gives the same bytes.
 export class AuditSigner {
   private readonly secretKey: Uint8Array;
   private readonly verificationKeys = new Map<string, Uint8Array>();
@@ -26,7 +27,7 @@ export class AuditSigner {
     this.verificationKeys.set(keyId, pair.publicKey);
   }
 
-  /** Registers the public key of a retired signing key so older records stay verifiable. */
+  // Adds the public key of a retired signing key, so records signed with it can still be checked.
   trust(keyId: string, publicKey: Uint8Array): void {
     this.verificationKeys.set(keyId, publicKey);
   }

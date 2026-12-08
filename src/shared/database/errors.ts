@@ -1,4 +1,4 @@
-/** True when Prisma reports a unique-constraint violation (P2002), optionally on a given target. */
+// True when Prisma reports a unique-constraint violation (P2002), optionally on a specific target.
 export function isUniqueViolation(error: unknown, target?: string): boolean {
   if (typeof error !== 'object' || error === null || (error as { code?: unknown }).code !== 'P2002')
     return false;

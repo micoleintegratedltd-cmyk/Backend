@@ -8,7 +8,7 @@ export interface RequestMeta {
 
 const DEVICE_ID = /^[A-Za-z0-9_-]{16,128}$/;
 
-/** Extracts the client ip, user agent and optional X-Device-Id used for device trust. */
+// Pulls out the client IP, user agent and the optional X-Device-Id we use to recognise trusted devices.
 export function requestMeta(req: Request): RequestMeta {
   const deviceId = req.header('x-device-id');
   return {

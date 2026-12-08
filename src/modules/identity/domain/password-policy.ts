@@ -4,7 +4,7 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 export const PASSWORD_HISTORY_DEPTH = 5;
 
-/** Enforces the rules shown on screen D3: at least 8 characters, a number and an uppercase letter. */
+// The password rules shown to users: at least 8 characters, with a number and an uppercase letter.
 export function assertPasswordPolicy(password: string, path = 'password'): void {
   const problems: string[] = [];
   if (password.length < PASSWORD_MIN_LENGTH) problems.push(`Use at least ${PASSWORD_MIN_LENGTH} characters.`);

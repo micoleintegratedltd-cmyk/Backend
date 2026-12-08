@@ -7,8 +7,8 @@ enum ListingProviderType {
   @@schema("discovery")
 }
 
-/// Search projection of every listable provider, rebuilt from the artisans module on change.
-/// `location` is the provider's base point rounded to about 110 m.
+// A search-ready copy of every artisan who should appear in search. The artisans module keeps it updated.
+// `location` is the artisan's base point, rounded to about 110 m.
 model ProviderListing {
   providerId        String                                 @id @map("provider_id") @db.Uuid
   fullName          String                                 @map("full_name")
@@ -48,7 +48,7 @@ model ProviderListing {
   @@schema("discovery")
 }
 
-/// Providers a customer saved for later (PV4).
+// Artisans a customer has saved to come back to later.
 model SavedProvider {
   customerId String   @map("customer_id") @db.Uuid
   providerId String   @map("provider_id") @db.Uuid
@@ -60,7 +60,7 @@ model SavedProvider {
   @@schema("discovery")
 }
 
-/// A customer's last searches, shown on the discovery screen (S1).
+// A customer's most recent searches, shown on the search screen.
 model RecentSearch {
   id         String   @id @db.Uuid
   customerId String   @map("customer_id") @db.Uuid

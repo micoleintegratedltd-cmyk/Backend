@@ -14,7 +14,7 @@ export interface SmileIdConfig {
 
 const jpeg = (data: Buffer, name: string) => ({ data, filename: `${name}.jpg`, contentType: 'image/jpeg' });
 
-/** Smile ID V3 through the official SDK. Nigerian NINs are checked as NIN_V2. */
+// Talks to Smile ID's V3 API through their official SDK. Nigerian NINs are checked with the NIN_V2 ID type.
 export class SmileIdKycProvider implements KycProvider {
   private readonly client: SmileID;
 
@@ -62,7 +62,7 @@ export class SmileIdKycProvider implements KycProvider {
     return { complete: status.isComplete, outcome: isKycOutcome(status.status) ? status.status : null };
   }
 
-  /** Smile ID signs webhooks as base64(HMAC-SHA256(api key, timestamp + partner id + "sid_request")). */
+  // Smile ID signs callbacks as base64(HMAC-SHA256(api key, timestamp + partner id + "sid_request")).
   verifyWebhook(signature: string, timestamp: string): boolean {
     const expected = createHmac('sha256', this.config.apiKey)
       .update(timestamp + this.config.partnerId + 'sid_request')

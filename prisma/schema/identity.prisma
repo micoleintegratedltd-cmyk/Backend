@@ -44,7 +44,8 @@ enum SupportTopic {
   @@schema("identity")
 }
 
-/// Account holder. Email and phone are AES-256-GCM encrypted; *_index columns are HMAC blind indexes for lookups.
+// A person's account. Email and phone are encrypted; the *_index columns are keyed hashes that let us look
+// them up without decrypting.
 model User {
   id                String     @id @db.Uuid
   fullName          String     @map("full_name")
@@ -106,7 +107,8 @@ model OAuthIdentity {
   @@schema("identity")
 }
 
-/// Google sign-ins that still need a role and phone before an account exists (screen C2).
+// Someone who signed in with Google but hasn't picked a role or added a phone yet, so they have no account so
+// far.
 model PendingOAuthRegistration {
   id          String   @id @db.Uuid
   tokenHash   Bytes    @unique @map("token_hash")
@@ -122,7 +124,8 @@ model PendingOAuthRegistration {
   @@schema("identity")
 }
 
-/// One row per issued token pair. Rotation marks the old row and adds a new one in the same family.
+// One row for each access/refresh token pair we hand out. On refresh, the old row is marked as used and a new
+// row joins the same family.
 model Session {
   id               String    @id @db.Uuid
   userId           String    @map("user_id") @db.Uuid
@@ -190,7 +193,8 @@ model PasswordHistory {
   @@schema("identity")
 }
 
-/// A password-verified login waiting for its second step on an untrusted device.
+// A login that passed the password check and is now waiting for the second step, because it came from a
+// device we don't trust yet.
 model LoginChallenge {
   id         String    @id @db.Uuid
   userId     String    @map("user_id") @db.Uuid
@@ -226,7 +230,8 @@ model TwoStepSettings {
   @@schema("identity")
 }
 
-/// Devices a user has signed in from; trustedUntil skips the second step on that device.
+// Devices a user has signed in from. While trustedUntil is in the future, that device can skip the second
+// step.
 model UserDevice {
   id           String    @id @db.Uuid
   userId       String    @map("user_id") @db.Uuid
@@ -271,7 +276,7 @@ model LegalDocumentView {
   @@schema("identity")
 }
 
-/// Signed (ML-DSA-65) proof that a user accepted a specific document version.
+// Signed (ML-DSA-65) proof that a user accepted one specific version of a document.
 model LegalAcceptance {
   id                 String        @id @db.Uuid
   userId             String        @map("user_id") @db.Uuid

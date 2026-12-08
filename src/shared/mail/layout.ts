@@ -4,7 +4,7 @@ const escapeHtml = (value: string) =>
     (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
   );
 
-/** Wraps paragraphs in the AskMico email layout; every value is HTML-escaped. */
+// Puts paragraphs into the AskMico email template. Every value is HTML-escaped.
 export function renderEmail(
   heading: string,
   paragraphs: string[],

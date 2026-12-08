@@ -16,7 +16,7 @@ export interface LegalStatus {
   marketingOptIn: boolean;
 }
 
-/** Terms and policies (B7, O1): records which documents were opened and signs every acceptance with ML-DSA-65. */
+// Terms and policies: records which documents the user opened, and signs every acceptance with ML-DSA-65.
 export class LegalService {
   constructor(
     private readonly deps: {
@@ -116,7 +116,7 @@ export class LegalService {
     return this.status(userId);
   }
 
-  /** Re-checks the stored ML-DSA-65 signature of an acceptance. */
+  // Checks a saved acceptance still matches its ML-DSA-65 signature.
   async verifyAcceptance(userId: string, documentId: string): Promise<boolean> {
     const stored = await this.deps.legal.findAcceptance(userId, documentId);
     return stored ? this.deps.signer.verify(stored.record, stored.signature, stored.signatureKeyId) : false;

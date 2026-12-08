@@ -65,7 +65,7 @@ export interface IdentityServices {
   support: SupportService;
 }
 
-/** Wires the identity repositories and services together. */
+// Connects the identity repositories and services to each other.
 export function createIdentityServices(deps: IdentityDependencies): IdentityServices {
   const { db, crypto, clock, logger, events, rateLimiter, mailer, sms } = deps;
   const contact = new ContactCrypto(crypto.cipher, crypto.blindIndex);

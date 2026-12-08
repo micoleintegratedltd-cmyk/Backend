@@ -21,7 +21,8 @@ const isMissing = (error: unknown) =>
   error instanceof NotFound ||
   (error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404);
 
-/** Cloudflare R2 through its S3-compatible API. Content type and length are part of the upload signature. */
+// Cloudflare R2, through its S3-compatible API. The content type and size are part of the upload signature,
+// so they can't be changed.
 export class R2ObjectStorage implements ObjectStorage {
   private readonly client: S3Client;
 

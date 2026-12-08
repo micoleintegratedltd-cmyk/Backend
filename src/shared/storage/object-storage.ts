@@ -18,7 +18,8 @@ export interface UploadRequest {
   expiresInSeconds: number;
 }
 
-/** Private object storage; uploads and downloads go directly between the client and the bucket via signed URLs. */
+// Private file storage. Uploads and downloads go straight between the app and the bucket using signed URLs,
+// never through our API.
 export interface ObjectStorage {
   presignUpload(request: UploadRequest): Promise<PresignedUpload>;
   presignDownload(key: string, expiresInSeconds: number): Promise<string>;

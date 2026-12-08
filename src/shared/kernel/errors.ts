@@ -3,7 +3,7 @@ export interface ErrorDetail {
   message: string;
 }
 
-/** Base error carrying an HTTP status and a stable machine-readable code. */
+// The base error class. It carries an HTTP status and a fixed code that apps can check for.
 export class AppError extends Error {
   constructor(
     readonly status: number,

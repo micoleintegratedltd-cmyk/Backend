@@ -9,10 +9,9 @@ interface KeyringDocument {
   keys: { id: number; kem: string; key: string }[];
 }
 
-/**
- * The data-key ring as a single secret value: base64url JSON of data keys, each wrapped with the X-Wing master key.
- * It lives in the secrets manager next to (but separate from) the master seed, so neither secret alone reveals a key.
- */
+// All the data keys packed into one secret: base64url JSON where each key is wrapped with the X-Wing master
+// key. It lives in the secrets manager next to the master seed but separate from it, so neither secret on its
+// own gives up a key.
 export function openKeyringSecret(secret: string, master: MasterKey): Keyring {
   const doc = parse(secret);
   const keyring = new Keyring();
@@ -28,12 +27,12 @@ export function openKeyringSecret(secret: string, master: MasterKey): Keyring {
   return keyring;
 }
 
-/** Creates a keyring secret holding one fresh data key. */
+// Creates a keyring secret with one new data key in it.
 export function createKeyringSecret(master: MasterKey): string {
   return encode({ v: 1, active: 1, keys: [wrapEntry(master, 1)] });
 }
 
-/** Returns the keyring secret with a new active data key appended; older keys stay for decryption. */
+// Adds a new active data key to the keyring secret. The older keys stay so existing data still decrypts.
 export function rotateKeyringSecret(
   secret: string,
   master: MasterKey,

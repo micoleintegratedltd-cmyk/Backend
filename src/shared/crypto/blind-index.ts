@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto';
 import type { Bytes } from './bytes.js';
 
-/** Deterministic keyed fingerprint of a normalised value, used to look up and de-duplicate encrypted columns. */
+// Makes a keyed fingerprint of a value. The same input always gives the same fingerprint, so we can look up
+// encrypted columns and spot duplicates without decrypting.
 export class BlindIndex {
   constructor(private readonly key: Buffer) {}
 

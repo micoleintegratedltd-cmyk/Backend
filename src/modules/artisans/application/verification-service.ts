@@ -12,7 +12,7 @@ export type VerificationInput = Partial<VerificationInfo>;
 
 const CHECKED_FIELDS = ['firstName', 'lastName', 'dateOfBirth'] as const;
 
-/** Private verification details (P2): legal names, date of birth, contact and workshop address. */
+// The artisan's private details for verification: legal names, date of birth, contact and workshop address.
 export class VerificationService {
   constructor(
     private readonly profiles: ArtisanProfileRepository,
@@ -40,7 +40,7 @@ export class VerificationService {
   }
 }
 
-/** Verification details and documents are frozen while an application is being reviewed or once approved. */
+// Once an application is under review or approved, its details and documents can't be changed.
 export async function assertEditable(profiles: ArtisanProfileRepository, userId: string): Promise<void> {
   const profile = await profiles.ensure(userId);
   if (profile.status === 'submitted' || profile.status === 'approved') throw applicationLocked();

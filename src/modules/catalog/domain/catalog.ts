@@ -17,7 +17,7 @@ export interface Category {
   services: Service[];
 }
 
-/** Turns a display name into a stable URL slug, e.g. "AC & appliances" -> "ac-and-appliances". */
+// Turns a display name into a stable URL slug, like "AC & appliances" -> "ac-and-appliances".
 export function slugify(name: string): string {
   return name
     .normalize('NFKD')

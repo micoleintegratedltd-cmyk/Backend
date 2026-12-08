@@ -15,14 +15,15 @@ export interface BiometricKycRequest {
 
 export interface KycJobState {
   complete: boolean;
-  /** The provider's own verdict when its status endpoint reports one. */
+  // The provider's own result, when its status endpoint gives one.
   outcome: KycOutcome | null;
 }
 
-/** Identity verification provider (Smile ID Biometric KYC: NIN lookup plus selfie match). */
+// Whoever checks an artisan's identity. Today that is Smile ID, which looks up the NIN and matches it to a
+// selfie.
 export interface KycProvider {
   submitBiometricKyc(request: BiometricKycRequest): Promise<{ jobId: string }>;
   jobState(jobId: string): Promise<KycJobState>;
-  /** Checks the signature headers sent with a result webhook. */
+  // Checks the signature headers that come with a result callback.
   verifyWebhook(signature: string, timestamp: string): boolean;
 }

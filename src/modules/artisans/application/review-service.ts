@@ -34,7 +34,8 @@ export interface ReviewServiceDeps {
   appUrl: string;
 }
 
-/** Admin review of submitted applications. Each decision is an ML-DSA-65 signed record of exactly what was approved. */
+// Lets admins review submitted applications. Every decision is saved as a signed record of exactly what was
+// approved or rejected.
 export class ReviewService {
   constructor(private readonly deps: ReviewServiceDeps) {}
 
@@ -46,7 +47,7 @@ export class ReviewService {
     return this.deps.reviews.list(userId);
   }
 
-  /** Re-checks a stored decision against its signature. */
+  // Checks a saved decision still matches its signature.
   verify(review: StoredReview): boolean {
     return this.deps.signer.verify(review.record, review.signature, review.signatureKeyId);
   }
@@ -113,7 +114,7 @@ export class ReviewService {
     return review;
   }
 
-  /** Emails and texts the artisan; a delivery failure never undoes the decision. */
+  // Lets the artisan know by email and SMS. If sending fails, the decision still stands.
   private async notify(userId: string, decision: ReviewDecision, reason: string | null): Promise<void> {
     const user = await this.deps.identity.getUser(userId);
     if (!user) return;

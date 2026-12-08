@@ -28,7 +28,7 @@ export interface SecuritySummary {
   loginAlerts: boolean;
 }
 
-/** What other modules may ask of identity. */
+// What other modules can ask the identity module for.
 export interface IdentityApi {
   getUser(userId: string): Promise<UserSummary | null>;
   hasAcceptedRequiredTerms(userId: string): Promise<boolean>;

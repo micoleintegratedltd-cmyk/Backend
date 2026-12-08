@@ -18,7 +18,7 @@ export interface ViewDeps {
   profiles: ArtisanProfileService;
 }
 
-/** The artisan's own view of their profile, with display names for trade and specialties. */
+// What the artisan sees of their own profile, with readable names for their trade and specialties.
 export async function describeProfile(deps: ViewDeps, profile: ArtisanProfile) {
   const [user, category, services, photoUrl] = await Promise.all([
     deps.identity.getUser(profile.userId),

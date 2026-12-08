@@ -4,7 +4,7 @@ import type { CatalogApi } from '../../catalog/index.js';
 import { searchDocument } from '../domain/listing.js';
 import type { ListingRepository } from '../domain/repositories.js';
 
-/** Keeps the search projection in step with artisan profiles. */
+// Keeps the search copy of each artisan in sync with their real profile.
 export class ProjectionService {
   constructor(
     private readonly listings: ListingRepository,
@@ -58,7 +58,8 @@ export class ProjectionService {
     });
   }
 
-  /** Event handler: a failed refresh is logged rather than failing the artisan's own request; rebuild repairs it. */
+  // Runs when an artisan changes something. If the refresh fails we log it instead of failing the artisan's
+  // request; a rebuild fixes it later.
   async refreshQuietly(providerId: string): Promise<void> {
     try {
       await this.refresh(providerId);
@@ -67,7 +68,7 @@ export class ProjectionService {
     }
   }
 
-  /** Re-projects every listable artisan and drops listings that should no longer exist. */
+  // Refreshes every artisan who should be in search and removes anyone who shouldn't be there anymore.
   async rebuild(): Promise<{ listed: number; removed: number }> {
     const ids = await this.artisans.listableIds();
     for (const id of ids) await this.refresh(id);

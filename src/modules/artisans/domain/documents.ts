@@ -16,9 +16,10 @@ export interface ArtisanDocument {
   createdAt: Date;
 }
 
-/** The back of the ID is optional for a NIN slip (P3) and a passport, which has none. */
+// The back of the ID is optional for a NIN slip, and a passport doesn't have one at all.
 export const needsIdBack = (idType: IdDocumentType | null): boolean =>
   idType !== 'nin_slip' && idType !== 'international_passport';
 
-/** ID front and back are single slots that a new upload replaces; certificates accumulate. */
+// The ID front and back each have one slot, so a new upload replaces the old one. Certificates add up
+// instead.
 export const isSingleSlot = (kind: DocumentKind): boolean => kind !== 'certificate';

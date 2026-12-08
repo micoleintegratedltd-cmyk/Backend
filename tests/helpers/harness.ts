@@ -25,7 +25,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-/** Boots the real app against the test database with vendor ports swapped for in-memory doubles. */
+// Starts the real app against the test database, with the outside services swapped for in-memory fakes.
 export function createHarness(): Harness {
   const mailer = new InMemoryMailer();
   const sms = new InMemorySms();

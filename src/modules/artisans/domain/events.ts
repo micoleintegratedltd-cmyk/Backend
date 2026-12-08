@@ -1,8 +1,8 @@
 declare module '../../../shared/events/event-bus.js' {
   interface EventMap {
-    /** Anything shown on the artisan's public listing changed; discovery re-projects it. */
+    // Something on the artisan's public listing changed, so discovery needs to refresh its copy.
     'artisans.listing_changed': { userId: string };
-    /** Smile ID returned a verdict for an identity check. */
+    // Smile ID came back with a result for an identity check.
     'artisans.kyc_completed': {
       userId: string;
       checkId: string;

@@ -6,7 +6,7 @@ interface TermiiConfig {
   baseUrl: string;
 }
 
-/** Sends SMS through Termii on the DND route, which delivers to numbers on Nigeria's do-not-disturb list. */
+// Sends SMS through Termii's DND route, which still reaches numbers on Nigeria's do-not-disturb list.
 export class TermiiSmsSender implements SmsSender {
   constructor(private readonly config: TermiiConfig) {}
 

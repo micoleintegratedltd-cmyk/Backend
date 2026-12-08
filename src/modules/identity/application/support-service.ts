@@ -5,7 +5,7 @@ import { Email } from '../domain/email.js';
 import type { SupportRepository, SupportTopic } from '../domain/repositories.js';
 import { supportRequestEmail } from './emails.js';
 
-/** "Contact support" (E1): stores the message encrypted and forwards it to the support inbox. */
+// "Contact support": saves the message encrypted and forwards it to the support inbox.
 export class SupportService {
   constructor(
     private readonly deps: {

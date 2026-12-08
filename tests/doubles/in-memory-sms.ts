@@ -1,6 +1,6 @@
 import type { SmsMessage, SmsSender } from '../../src/shared/sms/index.js';
 
-/** Records outgoing SMS instead of sending it. */
+// Keeps outgoing SMS in memory instead of sending them.
 export class InMemorySms implements SmsSender {
   readonly sent: SmsMessage[] = [];
 

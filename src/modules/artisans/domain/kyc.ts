@@ -17,11 +17,11 @@ export interface KycCheck {
 export const isKycOutcome = (value: unknown): value is KycOutcome =>
   typeof value === 'string' && (KYC_OUTCOMES as readonly string[]).includes(value);
 
-/** A check that lets the application go forward: passed, or flagged for a human to look at. */
+// Results that let the application move forward: a pass, or a flag for a person to look at.
 export const kycAllowsSubmission = (check: KycCheck | null): boolean =>
   check !== null && (check.status === 'pending' || check.status === 'clear' || check.status === 'attention');
 
-/** Shows the first four and last three digits, e.g. "4928 •••• 354", as on the review screen (P4). */
+// Shows the first four and last three digits, like "4928 •••• 354", the way the review screen displays it.
 export const maskNin = (nin: string): string => `${nin.slice(0, 4)} •••• ${nin.slice(-3)}`;
 
 export const isValidNin = (nin: string): boolean => /^\d{11}$/.test(nin);

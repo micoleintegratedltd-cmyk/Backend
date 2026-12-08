@@ -55,7 +55,7 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
-/** Parses and validates environment variables, exiting with a readable report on failure. */
+// Reads and checks the environment variables. If anything is wrong, it prints a clear report and exits.
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = envSchema.safeParse(source);
   if (!result.success) {

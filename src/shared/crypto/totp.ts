@@ -10,24 +10,24 @@ export interface TotpOptions {
 
 const DEFAULTS: TotpOptions = { digits: 6, periodSeconds: 30, window: 1 };
 
-/** Creates a random 160-bit authenticator secret, base32 encoded. */
+// Creates a random 160-bit secret for an authenticator app, encoded in base32.
 export function generateTotpSecret(): string {
   return base32Encode(randomBytes(20));
 }
 
-/** Builds the otpauth:// URI that authenticator apps scan. */
+// Builds the otpauth:// link that authenticator apps scan as a QR code.
 export function totpUri(secret: string, account: string, issuer = 'AskMico'): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }
 
-/** RFC 6238 code for a given time. */
+// The RFC 6238 code for a given time.
 export function totpCode(secret: string, at: Date, options: Partial<TotpOptions> = {}): string {
   const { digits, periodSeconds } = { ...DEFAULTS, ...options };
   return hotp(base32Decode(secret), Math.floor(at.getTime() / 1000 / periodSeconds), digits);
 }
 
-/** Checks a code against the current step and `window` steps either side; returns the matched step. */
+// Checks a code against the current time step and `window` steps either side. Returns the step that matched.
 export function verifyTotp(
   secret: string,
   code: string,

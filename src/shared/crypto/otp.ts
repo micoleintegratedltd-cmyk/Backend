@@ -2,7 +2,8 @@ import { createHmac, randomInt } from 'node:crypto';
 import type { Bytes } from './bytes.js';
 import { digestsEqual } from './tokens.js';
 
-/** Issues numeric one-time codes and stores them only as keyed HMACs bound to purpose and subject. */
+// Creates number codes for one-time use. Only a keyed hash of each code is stored, tied to what it's for and
+// who it's for.
 export class OtpHasher {
   constructor(private readonly key: Buffer) {}
 

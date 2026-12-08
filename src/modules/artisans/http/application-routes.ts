@@ -10,7 +10,7 @@ import * as schema from './schemas.js';
 const documentViews = (services: ArtisanServices, documents: ArtisanDocument[]) =>
   Promise.all(documents.map(async (doc) => toDocumentView(doc, await services.documents.downloadUrl(doc))));
 
-/** /artisans/me/documents: ID front and back and trade certificates (P3). */
+// /artisans/me/documents: the ID front and back, and trade certificates.
 export function documentRoutes(services: ArtisanServices, guards: AuthGuards): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('artisan'));
@@ -39,7 +39,7 @@ export function documentRoutes(services: ArtisanServices, guards: AuthGuards): R
   return router;
 }
 
-/** /artisans/me/application: review the whole application and submit it (P4, P5). */
+// /artisans/me/application: look over the whole application, submit it, and follow it afterwards.
 export function applicationRoutes(services: ArtisanServices, guards: AuthGuards): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('artisan'));
@@ -58,7 +58,7 @@ export function applicationRoutes(services: ArtisanServices, guards: AuthGuards)
   return router;
 }
 
-/** /admin/artisans: the verification queue and signed approve or reject decisions. */
+// /admin/artisans: the queue of applications waiting for review, and the signed approve or reject decisions.
 export function adminArtisanRoutes(services: ArtisanServices, guards: AuthGuards): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('admin'));

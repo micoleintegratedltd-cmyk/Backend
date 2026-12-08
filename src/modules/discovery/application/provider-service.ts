@@ -11,7 +11,7 @@ import type { ListingRepository, SavedProviderRepository } from '../domain/repos
 import type { SearchService } from './search-service.js';
 import { toProviderCard } from './views.js';
 
-/** Public provider profile (PV1, PV2), side-by-side comparison (PV3) and saved providers (PV4). */
+// An artisan's public profile, comparing artisans side by side, and a customer's saved artisans.
 export class ProviderService {
   constructor(
     private readonly listings: ListingRepository,
@@ -94,7 +94,8 @@ export class ProviderService {
     return this.saved.remove(customerId, providerId);
   }
 
-  /** Saved providers with per-category counts for the filter chips; providers no longer listed drop out. */
+  // The customer's saved artisans with a count per category for the filter chips. Artisans who are no longer
+  // listed are left out.
   async listSaved(auth: AuthContext, category: string | null) {
     const origin = await this.search.origin(auth, {});
     const hits = await this.listings.findMany(await this.saved.list(auth.userId), origin.point);

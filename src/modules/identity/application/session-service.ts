@@ -24,7 +24,7 @@ export interface IssuedSession {
 const ACCESS_PREFIX = 'amk_at';
 const REFRESH_PREFIX = 'amk_rt';
 
-/** Issues, validates, rotates and revokes opaque session tokens. Only SHA-256 digests are stored. */
+// Creates, checks, refreshes and revokes session tokens. Only a SHA-256 hash of each token is stored.
 export class SessionService {
   constructor(
     private readonly sessions: SessionRepository,
@@ -65,7 +65,7 @@ export class SessionService {
     };
   }
 
-  /** Resolves a bearer access token to its caller, or null when it is unknown, expired, rotated or revoked. */
+  // Finds who an access token belongs to. Returns null if the token is unknown, expired, replaced or revoked.
   async authenticate(accessToken: string): Promise<AuthContext | null> {
     if (!accessToken.startsWith(`${ACCESS_PREFIX}_`)) return null;
     const session = await this.sessions.findByAccessHash(hashToken(accessToken));
@@ -82,7 +82,8 @@ export class SessionService {
     };
   }
 
-  /** Swaps a refresh token for a new pair. Reusing an already-rotated token revokes the whole family. */
+  // Trades a refresh token for a new token pair. If someone reuses a refresh token that was already traded,
+  // the whole chain is revoked, since that points to theft.
   async refresh(refreshToken: string, meta: RequestMeta): Promise<IssuedSession & { userId: string }> {
     const invalid = new UnauthorizedError('invalid_refresh_token', 'Your session has ended. Log in again.');
     if (!refreshToken.startsWith(`${REFRESH_PREFIX}_`)) throw invalid;

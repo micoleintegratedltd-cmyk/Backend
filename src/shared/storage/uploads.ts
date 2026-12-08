@@ -3,7 +3,7 @@ import type { ObjectStorage, PresignedUpload } from './object-storage.js';
 
 export type UploadContentType = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
 
-/** What may be uploaded for one purpose, e.g. a customer avatar. */
+// What can be uploaded for one purpose, like a customer's profile photo.
 export interface UploadKind {
   prefix: string;
   maxBytes: number;
@@ -36,7 +36,8 @@ const DOWNLOAD_TTL_SECONDS = 60 * 60;
 
 const invalidUpload = (message: string) => new DomainRuleError('upload_invalid', message);
 
-/** Issues signed upload URLs scoped to an owner and checks the stored object before it is attached to a record. */
+// Hands out signed upload URLs tied to one owner, and checks the stored file before it's attached to
+// anything.
 export class Uploads {
   constructor(
     private readonly storage: ObjectStorage,
@@ -62,7 +63,7 @@ export class Uploads {
     return { ...upload, expiresAt: new Date(this.clock.now().getTime() + UPLOAD_TTL_SECONDS * 1000) };
   }
 
-  /** Verifies the key belongs to the owner and the stored bytes match an allowed type and size. */
+  // Makes sure the file belongs to this owner and its actual bytes match an allowed type and size.
   async confirm(kind: UploadKind, ownerId: string, key: string): Promise<ConfirmedUpload> {
     if (!key.startsWith(`${kind.prefix}/${ownerId}/`) || key.includes('..')) {
       throw invalidUpload('This upload does not belong to you.');
@@ -83,7 +84,7 @@ export class Uploads {
     return this.storage.presignDownload(key, DOWNLOAD_TTL_SECONDS);
   }
 
-  /** Removes a replaced object; failures are left for bucket lifecycle rules to clean up. */
+  // Deletes a file that was replaced. If that fails, the bucket's cleanup rules remove it later.
   async discard(key: string | null | undefined): Promise<void> {
     if (!key) return;
     await this.storage.delete(key).catch(() => undefined);

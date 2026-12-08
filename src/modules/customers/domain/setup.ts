@@ -21,7 +21,7 @@ export interface SetupProgress {
   onboarding: { completed: boolean; steps: Record<OnboardingStepKey, boolean> };
 }
 
-/** The "Finish setting up to post a project" checklist (CH2) and the onboarding wizard state (O3–O7). */
+// The "Finish setting up to post a project" checklist, plus where the customer is in the onboarding steps.
 export function setupProgress(facts: SetupFacts): SetupProgress {
   const steps = [
     {

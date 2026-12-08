@@ -40,7 +40,7 @@ export interface CodeDispatch {
   resendAvailableAt: string;
 }
 
-/** Creates accounts (B1–B4, B6) and adds roles to existing ones. */
+// Creates new accounts and adds roles to existing ones.
 export class RegistrationService {
   constructor(
     private readonly deps: {
@@ -103,7 +103,7 @@ export class RegistrationService {
     };
   }
 
-  /** Confirms the email code and signs the new user in (screen B6). */
+  // Checks the code from the sign-up email and signs the new user in.
   async verifyEmail(input: { email: string; code: string }, meta: RequestMeta): Promise<AuthenticatedResult> {
     const email = Email.parse(input.email);
     await this.deps.rateLimiter.consume(`verify-email:${email.value}`, RATE_LIMITS.codes);
@@ -118,7 +118,7 @@ export class RegistrationService {
     });
   }
 
-  /** Sends a fresh code (B4). Answers the same whether or not the email is registered. */
+  // Sends a new code. The reply is the same whether or not the email is registered.
   async resendEmailCode(input: { email: string }): Promise<CodeDispatch | null> {
     const email = Email.parse(input.email);
     const user = await this.deps.users.findByEmail(email);
@@ -132,7 +132,7 @@ export class RegistrationService {
     };
   }
 
-  /** Adds another sign-up role to the signed-in account and switches the session to it. */
+  // Gives the signed-in account another role and switches the session over to it.
   async addRole(auth: AuthContext, role: Role): Promise<Role[]> {
     if (!(SIGNUP_ROLES as readonly Role[]).includes(role)) {
       throw new DomainRuleError('role_not_available', 'This account type is not open for sign-up yet.');

@@ -41,7 +41,7 @@ export interface ProfileServiceDeps {
   clock: Clock;
 }
 
-/** Basic profile (O4), photo and service preferences (O5). */
+// The customer's basic profile, photo and service preferences.
 export class ProfileService {
   constructor(private readonly deps: ProfileServiceDeps) {}
 
@@ -95,7 +95,7 @@ export class ProfileService {
     });
   }
 
-  /** Preferred categories that are still active, in the order the customer picked them. */
+  // The customer's preferred categories that are still active, in the order they picked them.
   async preferredCategories(profile: CustomerProfile) {
     if (profile.preferredCategoryIds.length === 0) return [];
     const active = new Map((await this.deps.catalog.listCategories()).map((c) => [c.id, c]));

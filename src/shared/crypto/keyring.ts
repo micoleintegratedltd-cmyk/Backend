@@ -1,6 +1,6 @@
 import { CryptoError } from './errors.js';
 
-/** In-memory set of unwrapped AES-256 data keys, one of which is active for new encryptions. */
+// The unwrapped AES-256 data keys, held in memory. One of them is the active key for new encryption.
 export class Keyring {
   private readonly keys = new Map<number, Buffer>();
   private activeId: number | null = null;

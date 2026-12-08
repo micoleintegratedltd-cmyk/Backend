@@ -5,7 +5,7 @@ import type { DeviceRepository } from '../domain/repositories.js';
 import type { ContactCrypto } from '../infrastructure/encrypted-contact.js';
 import { IDENTITY_POLICY } from './policies.js';
 
-/** Tracks the devices each user signs in from and which of them skip the second step. */
+// Keeps track of the devices each user signs in from, and which of them can skip the second step.
 export class DeviceService {
   constructor(
     private readonly devices: DeviceRepository,
@@ -23,7 +23,7 @@ export class DeviceService {
     return device?.trustedUntil != null && device.trustedUntil > this.clock.now();
   }
 
-  /** Records a sign-in and reports whether it came from a device this account has not used before. */
+  // Records a sign-in and says whether the device is new to this account.
   async recordSignIn(
     userId: string,
     meta: RequestMeta,

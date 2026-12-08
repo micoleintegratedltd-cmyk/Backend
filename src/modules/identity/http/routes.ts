@@ -11,7 +11,7 @@ import * as schema from './schemas.js';
 
 const ACCEPTED = { message: 'If the details match an account, we have sent the next step.' };
 
-/** /auth routes: sign-up, sign-in, sessions, passwords, phone and two-step settings. */
+// /auth: sign-up, sign-in, sessions, passwords, phone and two-step settings.
 export function authRoutes(services: IdentityServices, guards: AuthGuards, limiter: RateLimiter): Router {
   const router = Router();
   const { authenticate } = guards;
@@ -188,7 +188,7 @@ export function authRoutes(services: IdentityServices, guards: AuthGuards, limit
   return router;
 }
 
-/** /legal routes: the current documents, what the user opened and what they accepted. */
+// /legal: the current documents, and which ones the user has opened and accepted.
 export function legalRoutes(services: IdentityServices, guards: AuthGuards): Router {
   const router = Router();
 
@@ -214,7 +214,7 @@ export function legalRoutes(services: IdentityServices, guards: AuthGuards): Rou
   return router;
 }
 
-/** /support routes: the public contact form. */
+// /support: the public contact form.
 export function supportRoutes(services: IdentityServices, guards: AuthGuards, limiter: RateLimiter): Router {
   const router = Router();
   router.post(

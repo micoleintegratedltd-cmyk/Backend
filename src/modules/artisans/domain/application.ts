@@ -24,7 +24,8 @@ export interface ApplicationSections {
 
 const section = (missing: string[]): Section => ({ complete: missing.length === 0, missing });
 
-/** The three sections of the review screen (P4): P1 profile, P2 details, P3 documents and selfie. */
+// The review screen has three parts: the public profile, the personal details, and the documents with the
+// selfie check.
 export function applicationSections(facts: ApplicationFacts): ApplicationSections {
   const verificationMissing = missingVerificationFields(facts.verification);
   if (!facts.phoneVerified) verificationMissing.push('phone');
@@ -54,7 +55,7 @@ export const allComplete = (sections: ApplicationSections): boolean =>
 
 export type StepState = 'done' | 'in_progress' | 'action_needed' | 'not_started';
 
-/** The four steps on the new-artisan home screen (H0). */
+// The four steps a new artisan sees on their home screen.
 export function onboardingSteps(facts: ApplicationFacts) {
   const sections = applicationSections(facts);
   const kyc = facts.kyc?.status;

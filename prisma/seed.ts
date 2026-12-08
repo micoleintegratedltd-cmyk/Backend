@@ -3,7 +3,7 @@ import { seedCatalog } from '../src/modules/catalog/index.js';
 import { createPrismaClient } from '../src/shared/database/index.js';
 import { newId } from '../src/shared/kernel/index.js';
 
-/** Seeds reference data. Safe to run repeatedly. */
+// Fills in the reference data the app needs. You can run it as often as you like.
 const config = toAppConfig(loadEnv());
 const prisma = createPrismaClient(config.databaseUrl);
 

@@ -1,10 +1,9 @@
 import { MasterKey, rotateKeyringSecret } from '../src/shared/crypto/index.js';
 
-/**
- * Prints the next CRYPTO_DATA_KEYS value with a new active key appended.
- * Usage: CRYPTO_MASTER_SEED=... CRYPTO_DATA_KEYS=... npm run keys:rotate
- * Then update the secret in Cloudflare Secrets Store and redeploy; existing data keeps decrypting.
- */
+// Prints a new CRYPTO_DATA_KEYS value with a fresh active key added to the end.
+// Usage: CRYPTO_MASTER_SEED=... CRYPTO_DATA_KEYS=... npm run keys:rotate
+// Then update the secret in Cloudflare Secrets Store and redeploy. Data encrypted with the older keys still
+// decrypts.
 const seed = process.env['CRYPTO_MASTER_SEED'];
 const keyring = process.env['CRYPTO_DATA_KEYS'];
 if (!seed || !keyring) {

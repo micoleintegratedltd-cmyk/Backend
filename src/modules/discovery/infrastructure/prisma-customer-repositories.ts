@@ -37,7 +37,8 @@ export class PrismaSavedProviderRepository implements SavedProviderRepository {
 export class PrismaRecentSearchRepository implements RecentSearchRepository {
   constructor(private readonly db: Database) {}
 
-  /** Adds a search and trims the history to the newest `keep` entries, dropping an identical older one. */
+  // Saves a search and keeps only the newest `keep` entries. If the same search was made before, the older
+  // one is dropped.
   async record(
     customerId: string,
     search: Omit<RecentSearch, 'id' | 'createdAt'>,

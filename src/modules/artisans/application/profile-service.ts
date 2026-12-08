@@ -54,7 +54,7 @@ export interface ProfileServiceDeps {
   events: EventBus;
 }
 
-/** The artisan's public profile (P1): trade, specialties, pricing, hours, service area, photo and portfolio. */
+// The artisan's public profile: trade, specialties, prices, working hours, service area, photo and portfolio.
 export class ArtisanProfileService {
   constructor(private readonly deps: ProfileServiceDeps) {}
 
@@ -62,7 +62,7 @@ export class ArtisanProfileService {
     return this.deps.repo.ensure(userId);
   }
 
-  /** Partial update used by the autosaving P1 form. */
+  // Saves whichever fields were sent. The profile form autosaves, so most calls change only a field or two.
   async update(userId: string, input: ProfileInput): Promise<ArtisanProfile> {
     const { fullName, ...fields } = input;
     const profile = await this.deps.db.transaction(async () => {
@@ -144,7 +144,8 @@ export class ArtisanProfileService {
     await this.listingChanged(userId);
   }
 
-  /** Validates trade and specialties together; changing trade clears specialties unless new ones are sent. */
+  // Checks the trade and its specialties together. If the trade changes and no new specialties come with it,
+  // the old ones are cleared.
   private async selection(current: ArtisanProfile, fields: ProfileInput): Promise<ProfileChanges> {
     const categoryId = fields.categoryId !== undefined ? fields.categoryId : current.categoryId;
     const tradeChanged = fields.categoryId !== undefined && fields.categoryId !== current.categoryId;
@@ -162,7 +163,7 @@ export class ArtisanProfileService {
   }
 }
 
-/** Trims entries and drops case-insensitive repeats, keeping the first spelling. */
+// Trims each entry and removes repeats regardless of case, keeping the spelling that came first.
 function unique(values: string[]): string[] {
   const seen = new Map<string, string>();
   for (const value of values) {

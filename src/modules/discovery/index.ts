@@ -6,7 +6,7 @@ import { adminDiscoveryRoutes, discoveryRoutes } from './http/routes.js';
 
 export { lagosClock, nextAvailable } from './domain/listing.js';
 
-/** What other modules may ask of discovery. */
+// What other modules can ask the discovery module for.
 export interface DiscoveryApi {
   rebuild(): Promise<{ listed: number; removed: number }>;
 }

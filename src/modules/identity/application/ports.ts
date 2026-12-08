@@ -5,7 +5,7 @@ export interface GoogleIdentity {
   fullName: string;
 }
 
-/** Verifies a Google ID token from the client and returns the identity inside it. */
+// Checks a Google ID token sent by the app and returns who it belongs to.
 export interface GoogleIdTokenVerifier {
   verify(idToken: string): Promise<GoogleIdentity>;
 }

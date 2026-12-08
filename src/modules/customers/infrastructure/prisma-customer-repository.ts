@@ -18,7 +18,7 @@ const LINE = 'customers.addresses.line';
 const LANDMARK = 'customers.addresses.landmark';
 const COORDINATES = 'customers.addresses.coordinates';
 
-/** Persists customer data, encrypting personal fields with AES-256-GCM bound to their row and column. */
+// Saves and loads customer data. Personal fields are encrypted and tied to their row and column.
 export class PrismaCustomerRepository implements CustomerRepository {
   constructor(
     private readonly db: Database,
@@ -122,7 +122,7 @@ export class PrismaCustomerRepository implements CustomerRepository {
   }
 
   async lockProfile(userId: string): Promise<void> {
-    // Prisma has no SELECT ... FOR UPDATE, so the row lock is taken with a parameterised raw query.
+    // Prisma can't do SELECT ... FOR UPDATE, so we lock the row with a parameterised raw query.
     await this.db.client
       .$executeRaw`SELECT 1 FROM customers.profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
   }

@@ -14,7 +14,7 @@ export { SmileIdKycProvider, type SmileIdConfig } from './infrastructure/smile-i
 export type { WorkingDay } from './domain/profile.js';
 export { TRAVEL_RADII_KM } from './domain/profile.js';
 
-/** Everything discovery shows about an artisan. Contact details are deliberately absent. */
+// Everything discovery shows about an artisan. Contact details are left out on purpose.
 export interface ArtisanListing {
   userId: string;
   fullName: string;
@@ -38,9 +38,9 @@ export interface ArtisanListing {
   memberSince: Date;
 }
 
-/** What other modules may ask of artisans. */
+// What other modules can ask the artisans module for.
 export interface ArtisansApi {
-  /** The public listing, or null when the artisan should not appear in search. */
+  // The artisan's public listing, or null if they shouldn't appear in search.
   getListing(userId: string): Promise<ArtisanListing | null>;
   listableIds(): Promise<string[]>;
   portfolio(userId: string): Promise<{ id: string; key: string; caption: string | null }[]>;

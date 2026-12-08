@@ -3,7 +3,7 @@ import { execSync } from 'node:child_process';
 const TEST_DATABASE_URL =
   process.env['TEST_DATABASE_URL'] ?? 'postgresql://askmico:askmico@127.0.0.1:5434/askmico_test';
 
-/** Applies all migrations to the test database once before integration tests run. */
+// Runs every migration on the test database once, before the integration tests start.
 export default function setup(): void {
   execSync('npx prisma migrate deploy', {
     stdio: 'pipe',

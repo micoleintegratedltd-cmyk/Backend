@@ -6,14 +6,14 @@ export interface PasswordHasherOptions {
   parallelism: number;
 }
 
-/** RFC 9106 second recommended argon2id profile: 64 MiB, 3 passes, 4 lanes. */
+// The second argon2id setting that RFC 9106 recommends: 64 MiB of memory, 3 passes, 4 lanes.
 export const DEFAULT_PASSWORD_OPTIONS: PasswordHasherOptions = {
   memoryCost: 65_536,
   timeCost: 3,
   parallelism: 4,
 };
 
-/** Hashes and verifies secrets with argon2id. */
+// Hashes and checks passwords and other secrets with argon2id.
 export class PasswordHasher {
   constructor(private readonly options: PasswordHasherOptions = DEFAULT_PASSWORD_OPTIONS) {}
 

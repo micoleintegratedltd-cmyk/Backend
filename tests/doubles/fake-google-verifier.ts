@@ -1,7 +1,7 @@
 import { UnauthorizedError } from '../../src/shared/kernel/index.js';
 import type { GoogleIdentity, GoogleIdTokenVerifier } from '../../src/modules/identity/index.js';
 
-/** Accepts ID tokens registered with `issue`, standing in for Google's signature check. */
+// Accepts ID tokens created with `issue`, in place of Google's real signature check.
 export class FakeGoogleVerifier implements GoogleIdTokenVerifier {
   private readonly tokens = new Map<string, GoogleIdentity>();
 

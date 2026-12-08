@@ -146,7 +146,8 @@ export interface TwoStepSettings {
 export interface TwoStepRepository {
   get(userId: string): Promise<TwoStepSettings>;
   update(userId: string, changes: Partial<TwoStepSettings>): Promise<void>;
-  /** Records the TOTP step only if it is newer than the last one, blocking code replay. */
+  // Saves the authenticator time step only if it is newer than the last one, so the same code can't be used
+  // twice.
   claimTotpStep(userId: string, step: number): Promise<boolean>;
 }
 

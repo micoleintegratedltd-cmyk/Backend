@@ -7,7 +7,7 @@ export interface MailMessage {
   tag?: string;
 }
 
-/** Outbound email port. */
+// The interface for sending email.
 export interface Mailer {
   send(message: MailMessage): Promise<void>;
 }

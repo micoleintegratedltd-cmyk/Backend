@@ -6,7 +6,7 @@ import * as schema from './schemas.js';
 
 const PUBLIC_CACHE = 'public, max-age=300';
 
-/** Public catalog reads used by search, onboarding and preferences. */
+// Public catalog reads, used by search, onboarding and preferences.
 export function catalogRoutes(catalog: CatalogService): Router {
   const router = Router();
 
@@ -23,7 +23,7 @@ export function catalogRoutes(catalog: CatalogService): Router {
   return router;
 }
 
-/** Admin curation: add, rename, reorder and retire categories and services. */
+// Admin tools to add, rename, reorder and retire categories and services.
 export function adminCatalogRoutes(catalog: CatalogService, guards: AuthGuards): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('admin'));

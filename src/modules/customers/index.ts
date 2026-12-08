@@ -7,11 +7,11 @@ import { customerRoutes } from './http/routes.js';
 export interface CustomerLocation {
   state: string;
   area: string;
-  /** Rounded to about 110 m; the exact point never leaves the customers module. */
+  // Rounded to about 110 m. The exact point never leaves the customers module.
   point: GeoPoint | null;
 }
 
-/** What other modules may ask of customers. */
+// What other modules can ask the customers module for.
 export interface CustomersApi {
   getDefaultLocation(userId: string): Promise<CustomerLocation | null>;
   isReadyToPost(userId: string): Promise<boolean>;

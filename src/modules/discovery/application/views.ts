@@ -1,7 +1,7 @@
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { SearchHit } from '../domain/listing.js';
 
-/** The provider card used in search results, nearby lists and saved providers (S1, S3, PV4). */
+// The artisan card used in search results, nearby lists and saved artisans.
 export async function toProviderCard(uploads: Uploads, { listing, distanceKm }: SearchHit) {
   return {
     id: listing.providerId,

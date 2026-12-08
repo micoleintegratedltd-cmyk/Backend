@@ -1,10 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { createKeyringSecret, MasterKey } from '../src/shared/crypto/index.js';
 
-/**
- * Prints a fresh set of crypto secrets. Put each value straight into Cloudflare Secrets Store;
- * never write production values to a file. The output is only for a local .env in development.
- */
+// Prints a new set of crypto secrets. In production, paste each value straight into Cloudflare Secrets Store
+// and never save it to a file. Saving the output is only for a local .env in development.
 const secret = () => randomBytes(32).toString('base64');
 const masterSeed = randomBytes(32);
 

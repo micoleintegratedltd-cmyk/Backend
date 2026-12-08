@@ -36,7 +36,7 @@ enum BudgetBand {
   @@schema("customers")
 }
 
-/// Customer-side profile for an identity user. Date of birth and gender are AES-256-GCM encrypted.
+// The customer side of a user account. Date of birth and gender are encrypted.
 model CustomerProfile {
   userId                String                @id @map("user_id") @db.Uuid
   dateOfBirthCipher     Bytes?                @map("date_of_birth_cipher")
@@ -59,7 +59,8 @@ model CustomerProfile {
   @@schema("customers")
 }
 
-/// Service address. The exact line, landmark and coordinates are encrypted; state, area and a ~110 m rounded point stay plain for matching.
+// A place where the customer wants work done. The street, landmark and exact coordinates are encrypted.
+// State, area and a point rounded to about 110 m stay readable so we can match nearby artisans.
 model CustomerAddress {
   id                String          @id @db.Uuid
   userId            String          @map("user_id") @db.Uuid
@@ -82,7 +83,7 @@ model CustomerAddress {
   @@schema("customers")
 }
 
-/// Channels and quiet hours for customer notifications (O6). Quiet hours are local "HH:MM" in Africa/Lagos.
+// How a customer wants to be notified, and their quiet hours. Quiet hours are "HH:MM" in Lagos time.
 model NotificationSettings {
   userId            String          @id @map("user_id") @db.Uuid
   inApp             Boolean         @default(true) @map("in_app")

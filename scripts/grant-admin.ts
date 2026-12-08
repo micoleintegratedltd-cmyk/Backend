@@ -2,11 +2,9 @@ import { grantAdmin } from '../src/modules/identity/index.js';
 import { BlindIndex } from '../src/shared/crypto/index.js';
 import { createPrismaClient } from '../src/shared/database/index.js';
 
-/**
- * Gives an existing, verified account the admin role.
- * Usage: DATABASE_URL=... CRYPTO_INDEX_KEY=... npm run admin:grant -- someone@askmico.com
- * The person then switches to the admin role from the app (PUT /auth/session/role).
- */
+// Makes an existing, verified account an admin.
+// Usage: DATABASE_URL=... CRYPTO_INDEX_KEY=... npm run admin:grant -- someone@askmico.com
+// Afterwards the person switches to the admin role in the app (PUT /auth/session/role).
 const email = process.argv[2];
 const databaseUrl = process.env['DATABASE_URL'];
 const indexKey = process.env['CRYPTO_INDEX_KEY'];

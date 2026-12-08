@@ -22,7 +22,7 @@ const problem = (status: number, code: string, detail: string, requestId: string
   requestId,
 });
 
-/** Answers unmatched routes with a 404 problem document. */
+// Answers any route we don't have with a 404 problem document.
 export const notFoundHandler: RequestHandler = (req, res) => {
   res
     .status(404)
@@ -30,7 +30,7 @@ export const notFoundHandler: RequestHandler = (req, res) => {
     .json(problem(404, 'route_not_found', `No route for ${req.method} ${req.path}.`, req.id));
 };
 
-/** Converts thrown errors into RFC 9457 problem documents without leaking internals. */
+// Turns thrown errors into RFC 9457 problem documents without exposing anything internal.
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error: unknown, req, res, _next) => {
     let body: ProblemBody;

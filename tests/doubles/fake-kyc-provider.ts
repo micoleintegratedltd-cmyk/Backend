@@ -4,7 +4,7 @@ import type { BiometricKycRequest, KycJobState, KycProvider } from '../../src/mo
 const API_KEY = 'smile-test-key';
 const PARTNER_ID = '2024';
 
-/** Records submitted jobs and signs webhooks the way Smile ID does. */
+// Keeps track of submitted jobs and signs callbacks the same way Smile ID does.
 export class FakeKycProvider implements KycProvider {
   readonly submitted: BiometricKycRequest[] = [];
   readonly states = new Map<string, KycJobState>();

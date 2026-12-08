@@ -76,7 +76,7 @@ export class PrismaArtisanProfileRepository implements ArtisanProfileRepository 
   }
 
   async lock(userId: string): Promise<void> {
-    // Prisma has no SELECT ... FOR UPDATE, so the row lock is taken with a parameterised raw query.
+    // Prisma can't do SELECT ... FOR UPDATE, so we lock the row with a parameterised raw query.
     await this.db.client
       .$executeRaw`SELECT 1 FROM artisans.profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
   }

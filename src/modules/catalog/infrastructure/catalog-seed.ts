@@ -2,7 +2,8 @@ import type { PrismaClient } from '../../../shared/database/client.js';
 import { newId } from '../../../shared/kernel/index.js';
 import { slugify } from '../domain/catalog.js';
 
-/** The categories shown on the customer preferences screen (O5), in display order, with starter services. */
+// The categories customers pick from when setting their preferences, in display order, each with a few
+// starter services.
 export const CATALOG_SEED: ReadonlyArray<{ name: string; description: string; services: string[] }> = [
   {
     name: 'Plumbing',
@@ -140,7 +141,7 @@ export const CATALOG_SEED: ReadonlyArray<{ name: string; description: string; se
   },
 ];
 
-/** Inserts the starter catalog, leaving existing rows untouched. Safe to run repeatedly. */
+// Adds the starter catalog without touching rows that already exist. You can run it as often as you like.
 export async function seedCatalog(prisma: PrismaClient): Promise<number> {
   for (const [index, entry] of CATALOG_SEED.entries()) {
     const slug = slugify(entry.name);

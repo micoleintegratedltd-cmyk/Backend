@@ -14,18 +14,19 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-/** Fixed-window rate limiter stored in platform.rate_limits, shared by every API instance. */
+// A fixed-window rate limiter. Counts live in platform.rate_limits, so every API instance shares them.
 export class RateLimiter {
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
   ) {}
 
-  /** Counts one hit for `key` and reports whether it is still within the rule. */
+  // Counts one hit for `key` and says whether it's still within the limit.
   async hit(key: string, rule: RateLimitRule): Promise<RateLimitResult> {
     const now = this.clock.now();
     const resetAt = new Date(now.getTime() + rule.windowSeconds * 1000);
-    // Raw SQL: Prisma upsert cannot reset or increment conditionally in one atomic statement.
+    // Raw SQL, because Prisma's upsert can't reset or increment depending on the window in one atomic
+    // statement.
     const [row] = await this.db.client.$queryRaw<{ points: number; expires_at: Date }[]>`
       INSERT INTO platform.rate_limits (key, points, expires_at)
       VALUES (${key}, 1, ${resetAt})
@@ -42,18 +43,18 @@ export class RateLimiter {
     };
   }
 
-  /** Like `hit`, but throws TooManyRequestsError when the limit is exceeded. */
+  // Same as `hit`, but throws TooManyRequestsError once the limit is passed.
   async consume(key: string, rule: RateLimitRule, message?: string): Promise<void> {
     const result = await this.hit(key, rule);
     if (!result.allowed) throw new TooManyRequestsError(message, result.retryAfterSeconds);
   }
 
-  /** Clears the counter for `key`, e.g. after a successful login. */
+  // Resets the counter for `key`, for example after a successful login.
   async reset(key: string): Promise<void> {
     await this.db.client.rateLimit.deleteMany({ where: { key } });
   }
 
-  /** Deletes expired counters. */
+  // Deletes counters whose window has ended.
   async purgeExpired(): Promise<number> {
     const { count } = await this.db.prisma.rateLimit.deleteMany({
       where: { expiresAt: { lte: this.clock.now() } },
@@ -61,7 +62,7 @@ export class RateLimiter {
     return count;
   }
 
-  /** Express middleware limiting by client ip under the given name. */
+  // Express middleware that limits requests per client IP under the given name.
   middleware(name: string, rule: RateLimitRule): RequestHandler {
     return async (req, _res, next) => {
       await this.consume(`${name}:ip:${req.ip ?? 'unknown'}`, rule);

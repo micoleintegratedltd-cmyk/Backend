@@ -10,7 +10,8 @@ import type { KycCheck as KycRow } from '../../../generated/prisma/client.js';
 const column = (name: string) => `artisans.verifications.${name}`;
 const NIN_MASK = 'artisans.kyc_checks.nin_mask';
 
-/** Stores P2 details with each personal field sealed under AES-256-GCM, bound to its column and user. */
+// Saves the artisan's private details. Each personal field is encrypted and tied to its column and user, so
+// it can't be copied elsewhere.
 export class PrismaVerificationRepository implements VerificationRepository {
   constructor(
     private readonly db: Database,

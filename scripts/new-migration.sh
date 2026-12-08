@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes a migration from the difference between the migrated dev database and prisma/schema, then applies it.
+# Compares prisma/schema with the dev database, writes a migration for the difference and applies it.
 set -euo pipefail
 name="${1:?usage: scripts/new-migration.sh <snake_case_name>}"
 npx prisma migrate deploy >/dev/null

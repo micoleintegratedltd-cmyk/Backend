@@ -5,7 +5,8 @@ import { CryptoError } from './errors.js';
 export const NONCE_LENGTH = 12;
 export const TAG_LENGTH = 16;
 
-/** AES-256-GCM seal: returns nonce ‖ ciphertext ‖ tag, authenticating `aad` alongside. */
+// Encrypts with AES-256-GCM and returns nonce ‖ ciphertext ‖ tag. `aad` isn't encrypted, but it's protected
+// from tampering.
 export function seal(key: Buffer, plaintext: Buffer, aad: Buffer): Bytes {
   const nonce = randomBytes(NONCE_LENGTH);
   const cipher = createCipheriv('aes-256-gcm', key, nonce, { authTagLength: TAG_LENGTH });
@@ -14,7 +15,7 @@ export function seal(key: Buffer, plaintext: Buffer, aad: Buffer): Bytes {
   return Buffer.concat([nonce, body, cipher.getAuthTag()]);
 }
 
-/** Opens a `seal` output; throws CryptoError if the key, data or aad do not match. */
+// Decrypts what `seal` produced. Throws CryptoError if the key, data or aad don't match.
 export function open(key: Buffer, sealed: Uint8Array, aad: Buffer): Bytes {
   if (sealed.length < NONCE_LENGTH + TAG_LENGTH) {
     throw new CryptoError('malformed_ciphertext', 'Ciphertext is too short.');

@@ -47,7 +47,7 @@ export interface PortfolioPhoto {
   createdAt: Date;
 }
 
-/** Sorts working days Monday first and keeps one entry per day. */
+// Puts working days in order starting from Monday and keeps one entry per day.
 export function normaliseWorkingHours(days: WorkingDay[]): WorkingDay[] {
   const byDay = new Map(days.map((day) => [day.day, day]));
   return WEEKDAYS.flatMap((day) => (byDay.has(day) ? [byDay.get(day)!] : []));
@@ -65,13 +65,13 @@ const COMPLETENESS_CHECKS: ReadonlyArray<(profile: ArtisanProfile) => boolean> =
   (p) => p.travelRadiusKm !== null || p.travelStateWide,
 ];
 
-/** Share of profile fields filled in, shown as the "finish your profile" percentage (H1). */
+// How much of the profile is filled in, shown as the "finish your profile" percentage.
 export function profileCompleteness(profile: ArtisanProfile): number {
   const done = COMPLETENESS_CHECKS.filter((check) => check(profile)).length;
   return Math.round((done / COMPLETENESS_CHECKS.length) * 100);
 }
 
-/** The fields the "Basic profile and service area" step (H0, P4) needs before an application can be submitted. */
+// The fields the "Basic profile and service area" step needs before the artisan can submit.
 export function missingBasicProfileFields(profile: ArtisanProfile): string[] {
   const missing: string[] = [];
   if ((profile.bio?.length ?? 0) < 30) missing.push('bio');
@@ -85,6 +85,6 @@ export function missingBasicProfileFields(profile: ArtisanProfile): string[] {
 
 export const LISTED_STATUSES: ArtisanStatus[] = ['draft', 'submitted', 'approved'];
 
-/** An artisan appears in search once the basic profile is complete, unless rejected or suspended. */
+// An artisan shows up in search once their basic profile is complete, unless they were rejected or suspended.
 export const isListable = (profile: ArtisanProfile): boolean =>
   LISTED_STATUSES.includes(profile.status) && missingBasicProfileFields(profile).length === 0;

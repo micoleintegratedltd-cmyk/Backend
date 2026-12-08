@@ -3,7 +3,8 @@ import { createApp } from './app.js';
 import { loadEnv, toAppConfig } from './config/index.js';
 import { buildContainer } from './container.js';
 
-/** Boots the HTTP server and closes connections cleanly on SIGINT/SIGTERM. */
+// Starts the HTTP server and shuts connections down cleanly on SIGINT or SIGTERM.
+
 function main(): void {
   if (process.env['NODE_ENV'] === 'production' && existsSync('.env')) {
     throw new Error(

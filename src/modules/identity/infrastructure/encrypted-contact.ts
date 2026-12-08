@@ -3,7 +3,7 @@ import { fieldContext } from '../../../shared/crypto/index.js';
 import type { Email } from '../domain/email.js';
 import type { PhoneNumber } from '../domain/phone-number.js';
 
-/** Encrypts and indexes the contact columns of identity tables. */
+// Encrypts the email and phone columns and builds the lookup hashes for them.
 export class ContactCrypto {
   constructor(
     private readonly cipher: FieldCipher,

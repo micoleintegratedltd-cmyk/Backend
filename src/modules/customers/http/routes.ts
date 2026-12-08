@@ -7,7 +7,7 @@ import { toAddressView, toNotificationView, toPreferencesView, toProfileView } f
 import type { CustomerProfile } from '../domain/profile.js';
 import * as schema from './schemas.js';
 
-/** /customers/me: the signed-in customer's onboarding, profile, addresses, notifications and account. */
+// /customers/me: the signed-in customer's onboarding, profile, addresses, notifications and account.
 export function customerRoutes(
   services: CustomersServices,
   guards: AuthGuards,

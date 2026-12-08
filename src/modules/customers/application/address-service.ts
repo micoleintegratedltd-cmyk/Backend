@@ -6,7 +6,7 @@ import type { CustomerRepository, NewAddress } from '../domain/repositories.js';
 
 export type AddressInput = NewAddress & { makeDefault?: boolean };
 
-/** Service addresses (O3). Exactly one address is the default whenever any exist. */
+// Manages a customer's addresses. As long as they have any, exactly one is the default.
 export class AddressService {
   constructor(
     private readonly db: Database,
@@ -56,7 +56,7 @@ export class AddressService {
     });
   }
 
-  /** Deletes an address; if it was the default, the oldest remaining address takes over. */
+  // Deletes an address. If it was the default, the oldest address left becomes the new default.
   remove(userId: string, addressId: string): Promise<void> {
     return this.db.transaction(async () => {
       await this.lock(userId);

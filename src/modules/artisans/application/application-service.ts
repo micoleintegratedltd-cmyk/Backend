@@ -29,7 +29,8 @@ export interface ApplicationServiceDeps {
   clock: Clock;
 }
 
-/** Review and submit (P4), the submitted timeline (P5) and onboarding progress (H0). */
+// Lets the artisan review and submit their application, see where it is after submitting, and track their
+// onboarding progress.
 export class ApplicationService {
   constructor(private readonly deps: ApplicationServiceDeps) {}
 
@@ -114,7 +115,8 @@ export class ApplicationService {
   }
 }
 
-/** Application received → document review → verified badge (P5). */
+// The timeline the artisan sees after submitting: application received, then document review, then the
+// verified badge.
 export function timeline(profile: ArtisanProfile) {
   const reviewed = profile.status === 'approved' || profile.status === 'rejected';
   return [

@@ -1,6 +1,7 @@
 import { ValidationError } from '../../../shared/kernel/index.js';
 
-/** A phone number normalised to E.164. Nigerian local formats (0803…, 234803…) are converted to +234. */
+// A phone number in international E.164 form. Nigerian local formats like 0803… and 234803… are turned into
+// +234….
 export class PhoneNumber {
   private constructor(readonly value: string) {}
 

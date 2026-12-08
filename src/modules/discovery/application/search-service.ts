@@ -30,14 +30,15 @@ export interface SearchInput {
 
 const RECENT_SEARCHES_KEPT = 10;
 
-/** Where results are measured from: an explicit point, else the signed-in customer's default address. */
+// Where distances are measured from: the point that was sent, or else the signed-in customer's default
+// address.
 export interface SearchOrigin {
   point: GeoPoint | null;
   state: string | null;
   area: string | null;
 }
 
-/** Provider search (S1, S3, S4): the best matches near the customer, four by default. */
+// Finds the best artisans near the customer, four by default.
 export class SearchService {
   constructor(
     private readonly listings: ListingRepository,

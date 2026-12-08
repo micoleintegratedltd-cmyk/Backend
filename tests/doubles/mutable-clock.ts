@@ -1,6 +1,6 @@
 import type { Clock } from '../../src/shared/kernel/index.js';
 
-/** A clock tests can move forward. */
+// A clock that tests can move.
 export class MutableClock implements Clock {
   private current = new Date();
 

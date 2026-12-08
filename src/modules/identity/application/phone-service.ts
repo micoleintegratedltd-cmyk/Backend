@@ -7,7 +7,7 @@ import { PhoneNumber } from '../domain/phone-number.js';
 import type { UserRepository } from '../domain/repositories.js';
 import type { VerificationCodes } from './verification-codes.js';
 
-/** Adds or changes a phone number and verifies it with an SMS code. */
+// Adds or changes a phone number and confirms it with an SMS code.
 export class PhoneService {
   constructor(
     private readonly deps: {

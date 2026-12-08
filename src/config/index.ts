@@ -25,7 +25,7 @@ export interface AppConfig {
   google: { clientIds: string[] };
 }
 
-/** Maps validated env vars into the nested config the app consumes. */
+// Turns the checked environment variables into the nested config object the app uses.
 export function toAppConfig(env: Env): AppConfig {
   const key = (value: string) => Buffer.from(value, 'base64');
   return {

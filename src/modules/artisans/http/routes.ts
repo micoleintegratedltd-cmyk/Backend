@@ -5,7 +5,7 @@ import type { ArtisanServices } from '../application/services.js';
 import { describePortfolio, describeProfile } from '../application/views.js';
 import * as schema from './schemas.js';
 
-/** /artisans/me: the signed-in artisan's public profile and portfolio. */
+// /artisans/me: the signed-in artisan's public profile and portfolio.
 export function artisanProfileRoutes(services: ArtisanServices, guards: AuthGuards): Router {
   const router = Router();
   const { profiles } = services;

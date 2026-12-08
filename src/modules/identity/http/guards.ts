@@ -13,7 +13,8 @@ const bearer = (header: string | undefined): string | null => {
   return match?.[1] ?? null;
 };
 
-/** Express guards that resolve the bearer token and enforce the session's active role. */
+// Express middleware that works out who is calling from the bearer token and checks they are using the right
+// role.
 export function createAuthGuards(sessions: SessionService): AuthGuards {
   const authenticate: RequestHandler = async (req, _res, next) => {
     const token = bearer(req.header('authorization'));

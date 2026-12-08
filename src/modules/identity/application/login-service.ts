@@ -10,7 +10,7 @@ import type { Role } from '../domain/roles.js';
 import type { AuthenticationFlow, LoginResult } from './authentication-flow.js';
 import { RATE_LIMITS } from './policies.js';
 
-/** Email and password sign-in (A2–A4) with lockout after repeated failures. */
+// Sign-in with email and password. Too many wrong attempts lock the account for a while.
 export class LoginService {
   private dummyHash: Promise<string> | null = null;
 
@@ -56,7 +56,8 @@ export class LoginService {
     return this.deps.flow.afterFirstFactor(user, input.role, meta);
   }
 
-  /** Verifies against a throwaway hash so unknown emails take as long as wrong passwords. */
+  // Checks against a dummy hash, so an unknown email takes as long as a wrong password and gives nothing
+  // away.
   private async spendEquivalentTime(password: string): Promise<void> {
     this.dummyHash ??= this.deps.passwords.hash('askmico-timing-equaliser');
     await this.deps.passwords.verify(await this.dummyHash, password);

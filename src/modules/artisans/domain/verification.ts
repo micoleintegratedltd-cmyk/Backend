@@ -21,7 +21,7 @@ export interface WorkshopAddress {
   coordinates: GeoPoint | null;
 }
 
-/** Personal details checked against official records (P2). Never shown publicly. */
+// Personal details we check against official records. These are never shown publicly.
 export interface VerificationInfo {
   firstName: string | null;
   lastName: string | null;

@@ -57,7 +57,8 @@ const CHALLENGE_PREFIX = 'amk_ch';
 const challengeExpired = () =>
   new AppError(410, 'login_challenge_expired', 'This sign-in attempt has expired. Log in again.');
 
-/** Shared tail of every sign-in: status checks, role choice, second step and session issue. */
+// The steps every sign-in ends with: account status checks, choosing a role, the second step if needed, and
+// creating the session.
 export class AuthenticationFlow {
   constructor(
     private readonly deps: {
@@ -75,7 +76,7 @@ export class AuthenticationFlow {
     },
   ) {}
 
-  /** Called after the first factor (password or Google) succeeded. */
+  // Runs once the first check (password or Google) has passed.
   async afterFirstFactor(
     user: User,
     requestedRole: Role | undefined,
@@ -114,7 +115,7 @@ export class AuthenticationFlow {
     return this.startSession(user, role, meta);
   }
 
-  /** Texts a login code for a pending challenge. */
+  // Texts a login code for a sign-in that is waiting on its second step.
   async sendChallengeSms(challengeToken: string): Promise<{ sentTo: string; resendAvailableAt: string }> {
     const challenge = await this.loadChallenge(challengeToken);
     const user = await this.deps.users.findById(challenge.userId);
@@ -148,7 +149,7 @@ export class AuthenticationFlow {
     };
   }
 
-  /** Completes a challenge with an SMS code, an authenticator code or the security answer. */
+  // Finishes the second step with an SMS code, an authenticator app code or the security question answer.
   async verifyChallenge(
     input: { challengeToken: string; method: TwoStepMethod; code: string; trustDevice: boolean },
     meta: RequestMeta,
@@ -174,7 +175,7 @@ export class AuthenticationFlow {
     return this.startSession(user, challenge.activeRole, meta);
   }
 
-  /** Issues a session, records the device and emails a login alert for unfamiliar devices. */
+  // Creates the session, remembers the device, and emails a login alert if the device is new.
   async startSession(
     user: User,
     role: Role | null,
@@ -250,5 +251,5 @@ export class AuthenticationFlow {
   }
 }
 
-/** Lower-cases and collapses whitespace so "Ikeja  " and "ikeja" match. */
+// Lower-cases the answer and squashes extra spaces, so "Ikeja " and "ikeja" count as the same.
 export const normaliseAnswer = (answer: string): string => answer.trim().toLowerCase().replace(/\s+/g, ' ');

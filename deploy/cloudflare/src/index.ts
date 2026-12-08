@@ -1,6 +1,7 @@
 import { Container, getRandom } from '@cloudflare/containers';
 
-/** Values read from Cloudflare Secrets Store at container start. They are never written to disk or to the database. */
+// These come from Cloudflare Secrets Store when the container starts. We keep them in memory only, never on
+// disk or in the database.
 const SECRETS = [
   'DATABASE_URL',
   'CRYPTO_MASTER_SEED',
@@ -15,7 +16,7 @@ const SECRETS = [
   'R2_SECRET_ACCESS_KEY',
 ] as const;
 
-/** Non-secret settings from the "vars" block of wrangler.jsonc. */
+// Settings that aren't secret, taken from the "vars" block in wrangler.jsonc.
 const VARS = [
   'APP_URL',
   'CORS_ORIGINS',
@@ -39,7 +40,7 @@ const INSTANCES = 3;
 type Env = { API: DurableObjectNamespace<AskMicoApi> } & Record<(typeof SECRETS)[number], SecretsStoreSecret> &
   Record<(typeof VARS)[number], string>;
 
-/** One AskMico API container. It starts on first request with secrets fetched from Secrets Store. */
+// A single AskMico API container. It wakes up on the first request and gets its secrets from Secrets Store.
 export class AskMicoApi extends Container<Env> {
   override defaultPort = API_PORT;
   override sleepAfter = '15m';
@@ -69,7 +70,8 @@ export class AskMicoApi extends Container<Env> {
 }
 
 export default {
-  /** Forwards each request to a container, replacing X-Forwarded-For with Cloudflare's verified client ip. */
+  // Passes each request to a container and swaps X-Forwarded-For for the client IP that Cloudflare has
+  // verified.
   async fetch(request: Request, env: Env): Promise<Response> {
     const forwarded = new Request(request);
     forwarded.headers.set('X-Forwarded-For', request.headers.get('CF-Connecting-IP') ?? '');

@@ -1,4 +1,4 @@
-/** Serialises a value with sorted object keys so the same data always yields the same bytes. */
+// Turns a value into JSON with its keys sorted, so the same data always gives the same bytes.
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(sortKeys(value));
 }

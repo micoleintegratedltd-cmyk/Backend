@@ -3,7 +3,7 @@ export interface SmsMessage {
   body: string;
 }
 
-/** Outbound SMS port. `to` is an E.164 number. */
+// The interface for sending SMS. `to` is an E.164 number.
 export interface SmsSender {
   send(message: SmsMessage): Promise<void>;
 }

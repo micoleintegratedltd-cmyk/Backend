@@ -10,13 +10,16 @@ import {
 } from '../domain/listing.js';
 import type { ListingInput, ListingRepository } from '../domain/repositories.js';
 
-/** How far a state-wide provider can be from the customer and still be in the same state. */
+// How far away an artisan who covers the whole state can be and still count as being in the same state.
 const PREFILTER_METERS = 150_000;
-/** How far a "travels anywhere in the state" provider is assumed to reach when the customer's state is unknown. */
+// How far we assume a "travels anywhere in the state" artisan will go when we don't know the customer's
+// state.
 const STATE_WIDE_FALLBACK_METERS = 50_000;
-/** The widest travel radius an artisan can pick; a constant bound lets the radius branch use the GiST index. */
+// The widest travel radius an artisan can choose. Using a fixed limit lets this part of the query use the map
+// index.
 const MAX_TRAVEL_RADIUS_METERS = Math.max(...TRAVEL_RADII_KM) * 1000;
-/** Strictly above 0.6: "plumber" still finds "plumbing" (0.625) while "woodworks" no longer finds "works" (0.6). */
+// Must be above 0.6: that way "plumber" still finds "plumbing" (0.625), but "woodworks" no longer matches
+// "works" (0.6).
 const MIN_WORD_SIMILARITY = 0.6;
 
 interface ListingRow {
@@ -98,10 +101,8 @@ const toHit = (row: ListingRow): SearchHit => ({
   distanceKm: row.distance_m === null ? null : Math.round(Number(row.distance_m) / 100) / 10,
 });
 
-/**
- * The search projection. Raw SQL throughout because Prisma's client cannot read or write PostGIS geography columns;
- * every value is a bound parameter.
- */
+// Reads and writes the search copy. It uses raw SQL because Prisma's client can't handle PostGIS geography
+// columns. Every value is passed as a bound parameter, never pasted into the SQL.
 export class PrismaListingRepository implements ListingRepository {
   constructor(private readonly db: Database) {}
 

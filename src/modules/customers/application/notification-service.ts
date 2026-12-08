@@ -4,7 +4,7 @@ import type { CustomerRepository } from '../domain/repositories.js';
 
 export type NotificationInput = Omit<NotificationSettings, 'configuredAt'>;
 
-/** Notification channels and quiet hours (O6). */
+// How the customer wants to be notified, and their quiet hours.
 export class NotificationService {
   constructor(
     private readonly repo: CustomerRepository,

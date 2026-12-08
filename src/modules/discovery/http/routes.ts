@@ -4,7 +4,7 @@ import type { AuthGuards } from '../../identity/index.js';
 import type { DiscoveryServices } from '../application/services.js';
 import * as schema from './schemas.js';
 
-/** /discovery: provider search, profiles, comparison, saved providers and recent searches. */
+// /discovery: search, artisan profiles, comparing, saved artisans and recent searches.
 export function discoveryRoutes(services: DiscoveryServices, guards: AuthGuards): Router {
   const router = Router();
   const customer = [guards.authenticate, guards.requireRole('customer')];
@@ -53,7 +53,7 @@ export function discoveryRoutes(services: DiscoveryServices, guards: AuthGuards)
   return router;
 }
 
-/** /admin/discovery: rebuild the search projection from source data. */
+// /admin/discovery: rebuild the whole search copy from the artisans' profiles.
 export function adminDiscoveryRoutes(services: DiscoveryServices, guards: AuthGuards): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('admin'));

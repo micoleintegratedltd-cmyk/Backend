@@ -20,13 +20,13 @@ export interface ServiceInput {
   sortOrder?: number;
 }
 
-/** A category with the subset of its services a caller picked. */
+// A category along with the services the caller picked from it.
 export interface ServiceSelection {
   category: Category;
   services: Service[];
 }
 
-/** Reads and curates the category and service catalog. */
+// Reads and manages the list of categories and services.
 export class CatalogService {
   constructor(
     private readonly db: Database,
@@ -47,7 +47,8 @@ export class CatalogService {
     return this.repo.findCategory({ id }, includeInactive);
   }
 
-  /** Checks a category and services are active and belong together; used when artisans pick their trade. */
+  // Makes sure a category and its services are active and actually belong together. Used when an artisan
+  // picks their trade.
   async resolveSelection(categoryId: string, serviceIds: readonly string[]): Promise<ServiceSelection> {
     const category = await this.repo.findCategory({ id: categoryId }, false);
     if (!category) throw categoryUnavailable();
@@ -58,7 +59,7 @@ export class CatalogService {
     return { category, services: unique.map((id) => active.get(id)!) };
   }
 
-  /** Checks every category is active; used for customer service preferences. */
+  // Makes sure every category is still active. Used for a customer's service preferences.
   async resolveCategories(categoryIds: readonly string[]): Promise<Pick<Category, 'id' | 'slug' | 'name'>[]> {
     const unique = [...new Set(categoryIds)];
     if (unique.length === 0) return [];

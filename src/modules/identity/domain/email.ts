@@ -2,7 +2,7 @@ import { ValidationError } from '../../../shared/kernel/index.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** A normalised (trimmed, lower-cased) email address. */
+// An email address, trimmed and lower-cased so the same address always looks the same.
 export class Email {
   private constructor(readonly value: string) {}
 

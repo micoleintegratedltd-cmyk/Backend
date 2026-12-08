@@ -1,7 +1,7 @@
 import { Resend } from 'resend';
 import type { Mailer, MailMessage } from './mailer.js';
 
-/** Sends email through the Resend API. */
+// Sends email through the Resend API.
 export class ResendMailer implements Mailer {
   private readonly client: Resend;
 

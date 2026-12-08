@@ -2,7 +2,7 @@ import { pino, type Logger } from 'pino';
 
 export type { Logger };
 
-/** Creates the app logger with secrets and personal data redacted from every log line. */
+// Creates the app logger. Secrets and personal data are blanked out of every log line.
 export function createLogger(level: string, pretty = false): Logger {
   return pino({
     level,

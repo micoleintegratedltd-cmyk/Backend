@@ -27,6 +27,6 @@ export interface CustomerRepository {
   setDefaultAddress(userId: string, addressId: string): Promise<void>;
   getNotifications(userId: string): Promise<NotificationSettings>;
   saveNotifications(userId: string, settings: NotificationSettings): Promise<NotificationSettings>;
-  /** Takes a row lock on the profile so concurrent address changes for one user run one at a time. */
+  // Locks the customer's profile row so address changes for the same person happen one at a time.
   lockProfile(userId: string): Promise<void>;
 }

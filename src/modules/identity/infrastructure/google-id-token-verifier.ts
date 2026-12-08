@@ -2,7 +2,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { UnauthorizedError } from '../../../shared/kernel/index.js';
 import type { GoogleIdentity, GoogleIdTokenVerifier } from '../application/ports.js';
 
-/** Verifies Google ID tokens (signature, audience, issuer, expiry) with Google's public keys. */
+// Checks a Google ID token's signature, audience, issuer and expiry using Google's public keys.
 export class GoogleAuthLibraryVerifier implements GoogleIdTokenVerifier {
   private readonly client = new OAuth2Client();
 

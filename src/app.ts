@@ -8,7 +8,7 @@ import { requestContext } from './shared/http/middleware/request-context.js';
 
 const DEFAULT_BODY_LIMIT = '100kb';
 
-/** Builds the Express application from a fully wired container. */
+// Builds the Express app from a container that already has everything wired up.
 export function createApp(container: Container): Express {
   const { config, logger, db } = container;
   const app = express();

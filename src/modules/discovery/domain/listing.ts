@@ -15,7 +15,7 @@ export interface WorkingDay {
   closes: string;
 }
 
-/** A provider as stored in the search projection. */
+// An artisan as stored in the search copy.
 export interface ProviderListing {
   providerId: string;
   fullName: string;
@@ -67,7 +67,7 @@ export interface SearchHit {
   distanceKm: number | null;
 }
 
-/** Lower-cased text that trigram search matches against: name, trade, specialties and areas. */
+// Lower-case text that fuzzy search matches against: name, trade, specialties and areas.
 export const searchDocument = (parts: (string | null | undefined)[]): string =>
   parts
     .filter((part): part is string => Boolean(part))
@@ -79,7 +79,7 @@ export const searchDocument = (parts: (string | null | undefined)[]): string =>
 const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
-/** Weekday and HH:MM in Africa/Lagos (UTC+1 all year, no daylight saving). */
+// The weekday and HH:MM time in Lagos. Lagos is UTC+1 all year, with no daylight saving.
 export function lagosClock(now: Date): { day: string; time: string } {
   const local = new Date(now.getTime() + LAGOS_OFFSET_MS);
   return {
@@ -88,7 +88,8 @@ export function lagosClock(now: Date): { day: string; time: string } {
   };
 }
 
-/** When the provider is next working, from their weekly hours; `openNow` when they are working at `now`. */
+// Works out when the artisan is next available from their weekly hours. `openNow` is true if they are working
+// at `now`.
 export function nextAvailable(hours: WorkingDay[], now: Date): { at: Date; openNow: boolean } | null {
   if (hours.length === 0) return null;
   const local = new Date(now.getTime() + LAGOS_OFFSET_MS);
