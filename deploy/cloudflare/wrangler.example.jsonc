@@ -44,8 +44,8 @@
     "SMILE_ID_PARTNER_ID": "REPLACE_WITH_PARTNER_ID",
     "SMILE_ID_ENVIRONMENT": "production",
     "SMILE_ID_CALLBACK_URL": "https://api.askmico.com/api/v1/webhooks/smile-id",
-    "R2_ACCOUNT_ID": "REPLACE_WITH_ACCOUNT_ID",
-    "R2_BUCKET": "askmico-uploads",
+    "R2_ACCOUNT_ID": "REPLACE_WITH_R2_ACCOUNT_ID",
+    "R2_BUCKET": "askmico",
     "GOOGLE_CLIENT_IDS": "REPLACE_WITH_GOOGLE_CLIENT_ID"
   }
 }
