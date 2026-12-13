@@ -1,7 +1,7 @@
-import { Container, getRandom } from '@cloudflare/containers';
+// Hands the AskMico API on the VPS its settings and secrets when it starts. Secrets live only in Cloudflare
+// Secrets Store; the VPS keeps them in memory. A request needs the boot token, and must come from an address
+// in ALLOWED_IPS. Change askmico-vps-boot-token in Secrets Store to revoke the token at once.
 
-// These come from Cloudflare Secrets Store when the container starts. We keep them in memory only, never on
-// disk or in the database.
 const SECRETS = [
   'DATABASE_URL',
   'CRYPTO_MASTER_SEED',
@@ -46,48 +46,41 @@ const VARS = [
   'PLATFORM_COMMISSION_PERCENT',
 ] as const;
 
-const API_PORT = 8080;
-const INSTANCES = 3;
+type Env = Record<(typeof SECRETS)[number] | 'BOOT_TOKEN', SecretsStoreSecret> &
+  Record<(typeof VARS)[number] | 'ALLOWED_IPS', string>;
 
-type Env = { API: DurableObjectNamespace<AskMicoApi> } & Record<(typeof SECRETS)[number], SecretsStoreSecret> &
-  Record<(typeof VARS)[number], string>;
+const refuse = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 
-// A single AskMico API container. It wakes up on the first request and gets its secrets from Secrets Store.
-export class AskMicoApi extends Container<Env> {
-  override defaultPort = API_PORT;
-  override sleepAfter = '15m';
-  private booting: Promise<void> | null = null;
-
-  override async fetch(request: Request): Promise<Response> {
-    if (!this.ctx.container?.running) {
-      this.booting ??= this.startWithSecrets().finally(() => {
-        this.booting = null;
-      });
-      await this.booting;
-    }
-    return super.fetch(request);
-  }
-
-  private async startWithSecrets(): Promise<void> {
-    const secrets = await Promise.all(SECRETS.map(async (name) => [name, await this.env[name].get()] as const));
-    const envVars: Record<string, string> = {
-      ...Object.fromEntries(VARS.map((name) => [name, this.env[name]])),
-      ...Object.fromEntries(secrets),
-      NODE_ENV: 'production',
-      PORT: String(API_PORT),
-      TRUST_PROXY: '1',
-    };
-    await this.startAndWaitForPorts({ startOptions: { envVars }, ports: API_PORT });
-  }
+// Compares digests so the time taken says nothing about how much of the token was right.
+async function sameToken(given: string, expected: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(given)),
+    crypto.subtle.digest('SHA-256', encoder.encode(expected)),
+  ]);
+  return crypto.subtle.timingSafeEqual(a, b);
 }
 
 export default {
-  // Passes each request to a container and swaps X-Forwarded-For for the client IP that Cloudflare has
-  // verified.
   async fetch(request: Request, env: Env): Promise<Response> {
-    const forwarded = new Request(request);
-    forwarded.headers.set('X-Forwarded-For', request.headers.get('CF-Connecting-IP') ?? '');
-    const container = await getRandom(env.API, INSTANCES);
-    return container.fetch(forwarded);
+    const url = new URL(request.url);
+    if (request.method !== 'POST' || url.pathname !== '/boot') return refuse(404);
+
+    const allowed = env.ALLOWED_IPS.split(',')
+      .map((ip) => ip.trim())
+      .filter(Boolean);
+    if (!allowed.includes(request.headers.get('CF-Connecting-IP') ?? '')) return refuse(403);
+
+    const given = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
+    const expected = await env.BOOT_TOKEN.get();
+    if (!given || !expected || !(await sameToken(given, expected))) return refuse(401);
+
+    const secrets = await Promise.all(SECRETS.map(async (name) => [name, await env[name].get()] as const));
+    const settings: Record<string, string> = {
+      ...Object.fromEntries(VARS.map((name) => [name, env[name]])),
+      ...Object.fromEntries(secrets),
+      NODE_ENV: 'production',
+    };
+    return Response.json(settings, { headers: { 'Cache-Control': 'no-store' } });
   },
 } satisfies ExportedHandler<Env>;

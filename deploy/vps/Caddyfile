@@ -1,0 +1,9 @@
+# HTTPS for the API. Caddy gets its certificate from Let's Encrypt and offers post-quantum key exchange
+# (X25519MLKEM768) by default. Only Cloudflare can reach ports 80 and 443 (see firewall.sh), so the
+# CF-Connecting-IP header can be trusted as the client's address.
+{$API_HOST} {
+	encode zstd gzip
+	reverse_proxy api:8080 {
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	}
+}

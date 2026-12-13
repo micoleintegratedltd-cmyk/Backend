@@ -1,5 +1,5 @@
-# Builds the AskMico API image that Cloudflare Containers runs. No secrets are baked in:
-# the Cloudflare Worker passes them as environment variables when it starts the container.
+# Builds the AskMico API image that runs on the VPS. No secrets are baked in: at startup the API fetches them
+# from the secrets Worker and keeps them in memory (src/boot.ts).
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -19,4 +19,4 @@ COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/prisma.config.ts ./
 USER node
 EXPOSE 8080
-CMD ["sh", "-c", "npx prisma migrate deploy && exec node dist/main.js"]
+CMD ["node", "dist/boot.js"]

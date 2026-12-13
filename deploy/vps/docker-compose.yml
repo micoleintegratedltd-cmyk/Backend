@@ -1,0 +1,69 @@
+# AskMico on the VPS: Postgres, the API, and Caddy for HTTPS behind Cloudflare.
+# Nothing secret is in this file or on the server, apart from the boot token in /etc/askmico/boot-token.
+# The secrets Worker accepts that token only from this server's IP.
+name: askmico
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: askmico
+      POSTGRES_DB: askmico
+      # Only read once, when the data folder is first created. Give it on that one command line (see README).
+      POSTGRES_PASSWORD: ${POSTGRES_INIT_PASSWORD:-}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U askmico -d askmico']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SECRETS_URL: ${SECRETS_URL:?set SECRETS_URL in deploy/vps/vps.env}
+      SECRETS_TOKEN_FILE: /run/secrets/boot_token
+      PORT: '8080'
+      # Caddy is the one proxy in front, and it passes on the client IP that Cloudflare saw.
+      TRUST_PROXY: '1'
+    secrets: [boot_token]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST in deploy/vps/vps.env}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+    networks: [internal]
+
+secrets:
+  boot_token:
+    file: /etc/askmico/boot-token
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
