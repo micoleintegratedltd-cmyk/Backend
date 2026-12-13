@@ -1,0 +1,139 @@
+enum ProjectKind {
+  // Posted to the 4 best-matched artisans.
+  posted
+  // Sent to one artisan the customer picked.
+  direct
+
+  @@schema("projects")
+}
+
+enum ProjectStatus {
+  open
+  // The customer accepted a quote and paid.
+  hired
+  completed
+  cancelled
+
+  @@schema("projects")
+}
+
+enum TimeSlot {
+  morning
+  afternoon
+  evening
+  flexible
+
+  @@schema("projects")
+}
+
+enum ProjectBudget {
+  open
+  under_20k
+  from_20k_to_50k
+  from_50k_to_100k
+  above_100k
+
+  @@schema("projects")
+}
+
+// A job a customer wants done. The address is copied in when the project is posted, so later changes to
+// the customer's saved addresses don't move it. Street, landmark and exact point are encrypted; artisans
+// only see the area and a rounded point until they are hired.
+model Project {
+  id                String        @id @db.Uuid
+  customerId        String        @map("customer_id") @db.Uuid
+  kind              ProjectKind
+  status            ProjectStatus @default(open)
+  categoryId        String        @map("category_id") @db.Uuid
+  serviceId         String?       @map("service_id") @db.Uuid
+  title             String
+  description       String
+  siteAccess        String?       @map("site_access")
+  preferredDate     DateTime?     @map("preferred_date") @db.Date
+  timeSlot          TimeSlot      @default(flexible) @map("time_slot")
+  budget            ProjectBudget @default(open)
+  state             String
+  area              String
+  approxLatitude    Float?        @map("approx_latitude")
+  approxLongitude   Float?        @map("approx_longitude")
+  lineCipher        Bytes         @map("line_cipher")
+  landmarkCipher    Bytes?        @map("landmark_cipher")
+  coordinatesCipher Bytes?        @map("coordinates_cipher")
+  matchRounds       Int           @default(0) @map("match_rounds")
+  hiredProviderId   String?       @map("hired_provider_id") @db.Uuid
+  createdAt         DateTime      @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  attachments       ProjectAttachment[]
+  requests          ProjectRequest[]
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("projects")
+  @@schema("projects")
+}
+
+enum AttachmentKind {
+  photo
+  video
+  document
+  voice_note
+
+  @@schema("projects")
+}
+
+// A photo, video, document or voice note added to a project.
+model ProjectAttachment {
+  id              String         @id @db.Uuid
+  projectId       String         @map("project_id") @db.Uuid
+  kind            AttachmentKind
+  key             String
+  contentType     String         @map("content_type")
+  size            Int
+  durationSeconds Int?           @map("duration_seconds")
+  createdAt       DateTime       @map("created_at") @db.Timestamptz(6)
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_attachments")
+  @@schema("projects")
+}
+
+enum RequestStatus {
+  pending
+  accepted
+  declined
+  // Closed because the customer hired someone else, cancelled, or asked for new matches.
+  withdrawn
+
+  @@schema("projects")
+}
+
+enum DeclineReason {
+  too_far
+  fully_booked
+  outside_skills
+  budget_too_low
+  other
+
+  @@schema("projects")
+}
+
+// A project sent to one artisan. The decline reason is never shown to the customer.
+model ProjectRequest {
+  id            String         @id @db.Uuid
+  projectId     String         @map("project_id") @db.Uuid
+  providerId    String         @map("provider_id") @db.Uuid
+  round         Int
+  status        RequestStatus  @default(pending)
+  distanceKm    Float?         @map("distance_km")
+  declineReason DeclineReason? @map("decline_reason")
+  declineNote   String?        @map("decline_note")
+  viewedAt      DateTime?      @map("viewed_at") @db.Timestamptz(6)
+  respondedAt   DateTime?      @map("responded_at") @db.Timestamptz(6)
+  createdAt     DateTime       @map("created_at") @db.Timestamptz(6)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, providerId])
+  @@index([providerId, status, createdAt(sort: Desc)])
+  @@map("requests")
+  @@schema("projects")
+}

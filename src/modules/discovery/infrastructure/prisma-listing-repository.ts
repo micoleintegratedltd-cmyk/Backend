@@ -182,6 +182,9 @@ export class PrismaListingRepository implements ListingRepository {
         OR l.search_document LIKE ${`%${escapeLike(text)}%`})`);
     }
     if (criteria.categoryId) where.push(Prisma.sql`l.category_id = ${criteria.categoryId}::uuid`);
+    if (criteria.excludeIds.length > 0) {
+      where.push(Prisma.sql`NOT (l.provider_id = ANY(${criteria.excludeIds}::uuid[]))`);
+    }
     if (criteria.serviceId) where.push(Prisma.sql`${criteria.serviceId}::uuid = ANY(l.service_ids)`);
     if (criteria.providerTypes.length > 0) {
       where.push(Prisma.sql`l.provider_type::text = ANY(${criteria.providerTypes}::text[])`);

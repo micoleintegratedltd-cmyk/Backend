@@ -30,6 +30,15 @@ export interface SearchInput {
 
 const RECENT_SEARCHES_KEPT = 10;
 
+export interface MatchInput {
+  categoryId: string;
+  serviceId: string | null;
+  point: GeoPoint | null;
+  state: string | null;
+  exclude: string[];
+  limit: number;
+}
+
 // Where distances are measured from: the point that was sent, or else the signed-in customer's default
 // address.
 export interface SearchOrigin {
@@ -81,6 +90,7 @@ export class SearchService {
       maxPrice: input.maxPrice ?? null,
       availability: input.availability ?? 'any',
       maxDistanceKm: input.distanceKm ?? null,
+      excludeIds: [],
       limit: input.limit ?? DEFAULT_RESULT_COUNT,
       now: this.clock.now(),
     };
@@ -97,6 +107,44 @@ export class SearchService {
       origin: originView,
       results: await Promise.all(hits.map((hit) => toProviderCard(this.uploads, hit))),
     };
+  }
+
+  // Picks the best artisans for a project: same trade, willing to travel to it, best first. If too few offer
+  // the exact service, it tops up with others in the same trade.
+  async match(input: MatchInput): Promise<{ providerId: string; distanceKm: number | null }[]> {
+    const criteria: SearchCriteria = {
+      text: null,
+      categoryId: input.categoryId,
+      serviceId: input.serviceId,
+      point: input.point,
+      state: input.state,
+      providerTypes: [],
+      verifiedOnly: false,
+      minRating: null,
+      minPrice: null,
+      maxPrice: null,
+      availability: 'any',
+      maxDistanceKm: null,
+      excludeIds: input.exclude,
+      limit: input.limit,
+      now: this.clock.now(),
+    };
+    const hits = await this.listings.search(criteria);
+    if (hits.length < input.limit && input.serviceId) {
+      const more = await this.listings.search({
+        ...criteria,
+        serviceId: null,
+        excludeIds: [...input.exclude, ...hits.map((hit) => hit.listing.providerId)],
+        limit: input.limit - hits.length,
+      });
+      hits.push(...more);
+    }
+    return hits.map((hit) => ({ providerId: hit.listing.providerId, distanceKm: hit.distanceKm }));
+  }
+
+  async cards(providerIds: string[], from: GeoPoint | null) {
+    const hits = await this.listings.findMany(providerIds, from);
+    return Promise.all(hits.map((hit) => toProviderCard(this.uploads, hit)));
   }
 
   async recentSearches(customerId: string) {

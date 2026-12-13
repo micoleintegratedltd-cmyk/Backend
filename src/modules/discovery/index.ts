@@ -1,14 +1,38 @@
 import type { RouteMount } from '../../container.js';
+import type { GeoPoint } from '../../shared/kernel/index.js';
+import type { MatchInput } from './application/search-service.js';
 import type { EventBus } from '../../shared/events/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import { createDiscoveryServices, type DiscoveryDependencies } from './application/services.js';
 import { adminDiscoveryRoutes, discoveryRoutes } from './http/routes.js';
 
 export { lagosClock, nextAvailable } from './domain/listing.js';
+export type { MatchInput } from './application/search-service.js';
+
+export interface ProviderCard {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  providerType: string;
+  trade: string | null;
+  category: string | null;
+  area: string | null;
+  rating: number;
+  reviewCount: number;
+  distanceKm: number | null;
+  startingPrice: number | null;
+  verified: boolean;
+  idVerified: boolean;
+  completedJobs: number;
+}
 
 // What other modules can ask the discovery module for.
 export interface DiscoveryApi {
   rebuild(): Promise<{ listed: number; removed: number }>;
+  // The best artisans for a job, best first.
+  match(input: MatchInput): Promise<{ providerId: string; distanceKm: number | null }[]>;
+  // Cards for these artisans, in the order asked. Artisans who aren't listed are left out.
+  cards(providerIds: string[], from: GeoPoint | null): Promise<ProviderCard[]>;
 }
 
 export interface DiscoveryModule {
@@ -26,7 +50,11 @@ export function createDiscoveryModule(
   deps.events.subscribe('artisans.kyc_completed', ({ userId }) => services.projection.refreshQuietly(userId));
 
   return {
-    api: { rebuild: () => services.projection.rebuild() },
+    api: {
+      rebuild: () => services.projection.rebuild(),
+      match: (input) => services.search.match(input),
+      cards: (ids, from) => services.search.cards(ids, from),
+    },
     routes: [
       { path: '/discovery', router: discoveryRoutes(services, deps.guards) },
       { path: '/admin/discovery', router: adminDiscoveryRoutes(services, deps.guards) },

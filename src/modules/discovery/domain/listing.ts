@@ -58,6 +58,8 @@ export interface SearchCriteria {
   maxPrice: number | null;
   availability: Availability;
   maxDistanceKm: number | null;
+  // Artisans to leave out, like the ones a project was already sent to.
+  excludeIds: string[];
   limit: number;
   now: Date;
 }

@@ -5,6 +5,16 @@ export function maskEmail(email: string): string {
   return `${local[0]}•••••${local[local.length - 1]}@${domain}`;
 }
 
+// Shortens a name for someone who hasn't been hired yet, like "Folake Adeyemi" → "Folake A****".
+export function maskName(fullName: string): string {
+  const [first = '', ...rest] = fullName.trim().split(/\s+/);
+  const last = rest.at(-1);
+  return last ? `${first} ${last[0]!.toUpperCase()}****` : first;
+}
+
+// Just the first name, for people already working together, like "Folake Adeyemi" → "Folake".
+export const firstName = (fullName: string): string => fullName.trim().split(/\s+/)[0] ?? '';
+
 // Hides the middle of an E.164 phone number, like "+2348030004567" → "+234 803 ••• 4567".
 export function maskPhone(phone: string): string {
   if (phone.startsWith('+234') && phone.length === 14)

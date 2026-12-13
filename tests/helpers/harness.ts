@@ -11,7 +11,16 @@ import { InMemoryObjectStorage } from '../doubles/in-memory-object-storage.js';
 import { InMemorySms } from '../doubles/in-memory-sms.js';
 import { MutableClock } from '../doubles/mutable-clock.js';
 
-const APP_SCHEMAS = ['platform', 'identity', 'catalog', 'customers', 'artisans', 'discovery', 'payments'];
+const APP_SCHEMAS = [
+  'platform',
+  'identity',
+  'catalog',
+  'customers',
+  'artisans',
+  'discovery',
+  'payments',
+  'projects',
+];
 
 export interface Harness {
   container: Container;

@@ -16,5 +16,7 @@ export async function toProviderCard(uploads: Uploads, { listing, distanceKm }: 
     distanceKm,
     startingPrice: listing.startingPrice,
     verified: listing.verified,
+    idVerified: listing.idVerified,
+    completedJobs: listing.completedJobs,
   };
 }

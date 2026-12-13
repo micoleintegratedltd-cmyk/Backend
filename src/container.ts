@@ -15,6 +15,7 @@ import {
   type PaymentGateway,
   type PaymentsModule,
 } from './modules/payments/index.js';
+import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -59,6 +60,7 @@ export interface Container {
   artisans: ArtisansModule;
   discovery: DiscoveryModule;
   payments: PaymentsModule;
+  projects: ProjectsModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -178,6 +180,19 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     commissionPercent: config.commissionPercent,
   });
 
+  const projects = createProjectsModule({
+    db,
+    crypto,
+    clock,
+    events,
+    uploads,
+    guards: identity.guards,
+    identity: identity.api,
+    catalog: catalog.api,
+    customers: customers.api,
+    discovery: discovery.api,
+  });
+
   return {
     config,
     logger,
@@ -192,6 +207,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     artisans,
     discovery,
     payments,
+    projects,
     routes: [
       ...payments.routes,
       ...artisans.routes,
@@ -199,6 +215,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...catalog.routes,
       ...customers.routes,
       ...discovery.routes,
+      ...projects.routes,
     ],
     sweep: async () => {
       await payments.sweep();
