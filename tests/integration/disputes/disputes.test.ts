@@ -81,6 +81,21 @@ describe('disputes and extra-money reports', () => {
     expect(answered.body.data).toMatchObject({ status: 'under_review', you: 'provider' });
     expect(answered.body.data.files).toHaveLength(2);
 
+    // The customer adds to their side, and AskMico sees the whole case.
+    const added = await h.http
+      .post(`/api/v1/disputes/${caseId}/updates`)
+      .set(bearer(customer.accessToken))
+      .send({ note: 'Here is the pipe again after it leaked overnight.', files: [await evidence(customer)] })
+      .expect(201);
+    expect(added.body.data.files).toHaveLength(3);
+    const seen = await h.http.get(`/api/v1/admin/disputes/${caseId}`).set(bearer(admin.accessToken)).expect(200);
+    expect(seen.body.data).toMatchObject({ id: caseId, status: 'under_review' });
+    expect(seen.body.data.timeline.map((item: { type: string }) => item.type)).toEqual([
+      'dispute_opened',
+      'provider_responded',
+      'update',
+    ]);
+
     expect((await decide(caseId, { outcome: 'upheld' })).status).toBe(422);
     expect((await decide(caseId, { outcome: 'split', providerKobo: 9_000_000 })).body.code).toBe(
       'split_too_large',
@@ -93,6 +108,7 @@ describe('disputes and extra-money reports', () => {
     expect(decided.body.data.timeline.map((item: { type: string }) => item.type)).toEqual([
       'dispute_opened',
       'provider_responded',
+      'update',
       'decided',
     ]);
     expect(await escrow(jobId)).toBe(0);

@@ -62,6 +62,12 @@ describe('phone verification, two-step verification and login alerts (O7, AC1)',
 
   it('requires a verified phone before SMS codes can be turned on', async () => {
     const user = await signUpVerified(h);
+    const settings = await h.http.get('/api/v1/auth/two-step').set(bearer(user.accessToken)).expect(200);
+    expect(settings.body.data).toMatchObject({
+      sms: { enabled: false, phone: null, available: false },
+      authenticatorApp: { enabled: false },
+      securityQuestion: { set: false },
+    });
     const res = await h.http
       .put('/api/v1/auth/two-step/sms')
       .set(bearer(user.accessToken))

@@ -1,15 +1,9 @@
 import { Router } from 'express';
-import { z } from 'zod';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Clock } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { NotificationRepository } from '../domain/repositories.js';
-
-const idParam = z.object({ id: z.uuid() });
-const listQuery = z.object({
-  before: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(30),
-});
+import * as schema from './schemas.js';
 
 // /notifications: the signed-in user's in-app notifications.
 export function notificationRoutes(repo: NotificationRepository, guards: AuthGuards, clock: Clock): Router {
@@ -18,7 +12,7 @@ export function notificationRoutes(repo: NotificationRepository, guards: AuthGua
 
   router.get('/', async (req, res) => {
     const userId = currentAuth(req).userId;
-    const { before, limit } = listQuery.parse(req.query);
+    const { before, limit } = schema.listQuery.parse(req.query);
     const [list, unread] = await Promise.all([repo.list(userId, limit, before), repo.unreadCount(userId)]);
     res.json({
       data: list.map((item) => ({
@@ -45,7 +39,7 @@ export function notificationRoutes(repo: NotificationRepository, guards: AuthGua
   });
 
   router.post('/:id/read', async (req, res) => {
-    const { id } = idParam.parse(req.params);
+    const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
     // Marking one that's already read, or someone else's, changes nothing, so it answers the same way.
     await repo.markRead(userId, id, clock.now());

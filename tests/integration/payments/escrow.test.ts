@@ -47,6 +47,12 @@ describe('escrow payments', () => {
     });
     expect(res.body.data.options.bankTransfer.transferReference).toMatch(/^PAY-[0-9A-F]{8}$/);
     await h.http.get(`/api/v1/payments/${payment.id}`).set(bearer(provider.accessToken)).expect(403);
+
+    const mine = await h.http.get('/api/v1/payments').set(bearer(customer.accessToken)).expect(200);
+    expect(mine.body.data).toMatchObject([{ id: payment.id, amountKobo: 3_200_000 }]);
+    expect((await h.http.get('/api/v1/payments').set(bearer(provider.accessToken)).expect(200)).body.data).toEqual(
+      [],
+    );
   });
 
   it('funds escrow once after checkout, however many times it is confirmed', async () => {
@@ -176,6 +182,8 @@ describe('escrow payments', () => {
     expect(waiting.body.data).toMatchObject([{ status: 'awaiting_bank_account', amountKobo: 4_000_000 }]);
     expect(h.payaza.payouts).toHaveLength(0);
 
+    const noAccount = await h.http.get('/api/v1/banking/account').set(bearer(provider.accessToken)).expect(200);
+    expect(noAccount.body.data).toBeNull();
     const banks = await h.http.get('/api/v1/banking/banks').set(bearer(provider.accessToken)).expect(200);
     expect(banks.body.data.map((b: { name: string }) => b.name)).toEqual(['GTBank', 'Zenith Bank']);
     const lookup = await h.http
@@ -195,6 +203,9 @@ describe('escrow payments', () => {
       accountName: 'SEUN BADMUS',
     });
 
+    const account = await h.http.get('/api/v1/banking/account').set(bearer(provider.accessToken)).expect(200);
+    expect(account.body.data).toMatchObject({ bankName: 'Zenith Bank', accountNumber: '•••••• 6789' });
+
     expect(h.payaza.payouts).toMatchObject([
       { amountKobo: 4_000_000, accountNumber: '0123456789', bankCode: '057' },
     ]);
@@ -207,6 +218,17 @@ describe('escrow payments', () => {
     expect(paid.body.data).toMatchObject([
       { status: 'succeeded', bankName: 'Zenith Bank', lastFour: '6789' },
     ]);
+    const admin = await signInAdmin(h);
+    const sent = await h.http
+      .get('/api/v1/admin/payments/payouts?status=succeeded')
+      .set(bearer(admin.accessToken))
+      .expect(200);
+    expect(sent.body.data).toMatchObject([{ status: 'succeeded', amountKobo: 4_000_000 }]);
+    const failed = await h.http
+      .get('/api/v1/admin/payments/payouts?status=failed')
+      .set(bearer(admin.accessToken))
+      .expect(200);
+    expect(failed.body.data).toEqual([]);
     const earnings = await api().earnings(provider.userId, new Date(Date.now() - 86_400_000));
     expect(earnings).toMatchObject({
       earnedKobo: 4_000_000,

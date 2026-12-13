@@ -107,6 +107,14 @@ describe('documents, submission and admin review (P3–P5, H0)', () => {
     expect(capped.status).toBe(422);
     expect(capped.body.code).toBe('certificate_limit');
 
+    // Removing a certificate frees its slot and deletes the file.
+    const certificates = (await h.http.get('/api/v1/artisans/me/documents').set(auth)).body.data.filter(
+      (d: { kind: string }) => d.kind === 'certificate',
+    );
+    await h.http.delete(`/api/v1/artisans/me/documents/${certificates[0].id}`).set(auth).expect(204);
+    await h.http.delete(`/api/v1/artisans/me/documents/${certificates[0].id}`).set(auth).expect(404);
+    await attachDocument(h, artisan, 'certificate');
+
     await h.http.post('/api/v1/artisans/me/application/submit').set(auth).send({ confirm: true }).expect(200);
     const locked = await h.http
       .post('/api/v1/artisans/me/documents/upload')
@@ -114,6 +122,9 @@ describe('documents, submission and admin review (P3–P5, H0)', () => {
       .send({ contentType: 'application/pdf', size: 1000 })
       .expect(409);
     expect(locked.body.code).toBe('application_locked');
+    await h.http.delete(`/api/v1/artisans/me/documents/${certificates[1].id}`).set(auth).expect(409);
+    const details = await h.http.get('/api/v1/artisans/me/verification').set(auth).expect(200);
+    expect(details.body.data).toMatchObject({ firstName: expect.any(String) });
     await h.http
       .patch('/api/v1/artisans/me/verification')
       .set(auth)

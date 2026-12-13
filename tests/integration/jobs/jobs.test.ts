@@ -447,6 +447,23 @@ describe('jobs: quotes, the site visit and the work', () => {
     ]);
   });
 
+  it('lets only whoever asked for a change withdraw it, while it is still open', async () => {
+    const customer = await readyCustomer(h);
+    const { jobId } = await workingJob(h, customer, artisan());
+    await act(h, customer, jobId, '/changes', { description: 'Also fix the kitchen tap.' }).expect(201);
+    const changeId = (await viewJob(h, customer, jobId)).changes[0].id as string;
+
+    const notTheirs = await act(h, artisan(), jobId, `/changes/${changeId}/withdraw`).expect(403);
+    expect(notTheirs.body.code).toBe('not_your_change');
+    const withdrawn = await act(h, customer, jobId, `/changes/${changeId}/withdraw`).expect(200);
+    expect(withdrawn.body.data).toMatchObject({ status: 'in_progress', changes: [{ status: 'withdrawn' }] });
+    const again = await act(h, customer, jobId, `/changes/${changeId}/withdraw`).expect(409);
+    expect(again.body.code).toBe('change_not_open');
+
+    // With nothing open, a new change can be asked for.
+    await act(h, customer, jobId, '/changes', { description: 'Fix the kitchen tap after all.' }).expect(201);
+  });
+
   it('lets the customer cancel before work starts, keeping the fare for the artisan after the visit', async () => {
     const customer = await readyCustomer(h);
     const { project } = await paidJob(h, customer, artisan());

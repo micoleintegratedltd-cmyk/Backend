@@ -120,6 +120,9 @@ describe('artisan profile (P1, H1)', () => {
       .send({ key: ticket.body.data.key })
       .expect(200);
     expect(withPhoto.body.data.photoUrl).toContain(ticket.body.data.key);
+    await h.http.delete('/api/v1/artisans/me/profile/photo').set(auth).expect(204);
+    const without = await h.http.get('/api/v1/artisans/me/profile').set(auth).expect(200);
+    expect(without.body.data.photoUrl).toBeNull();
 
     const shot = await h.http
       .post('/api/v1/artisans/me/portfolio/upload')
