@@ -29,7 +29,9 @@
     { "binding": "TERMII_API_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-termii-api-key" },
     { "binding": "SMILE_ID_API_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-smile-id-api-key" },
     { "binding": "R2_ACCESS_KEY_ID", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-r2-access-key-id" },
-    { "binding": "R2_SECRET_ACCESS_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-r2-secret-access-key" }
+    { "binding": "R2_SECRET_ACCESS_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-r2-secret-access-key" },
+    { "binding": "PAYAZA_SECRET_KEY", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-payaza-secret-key" },
+    { "binding": "PAYAZA_TRANSACTION_PIN", "store_id": "REPLACE_WITH_SECRETS_STORE_ID", "secret_name": "askmico-payaza-transaction-pin" }
   ],
   "vars": {
     "APP_URL": "https://app.askmico.com",
@@ -46,6 +48,15 @@
     "SMILE_ID_CALLBACK_URL": "https://api.askmico.com/api/v1/webhooks/smile-id",
     "R2_ACCOUNT_ID": "REPLACE_WITH_R2_ACCOUNT_ID",
     "R2_BUCKET": "askmico",
-    "GOOGLE_CLIENT_IDS": "REPLACE_WITH_GOOGLE_CLIENT_ID"
+    "GOOGLE_CLIENT_IDS": "REPLACE_WITH_GOOGLE_CLIENT_ID",
+    "PAYMENTS_PROVIDER": "payaza",
+    "PAYAZA_PUBLIC_KEY": "REPLACE_WITH_PAYAZA_LIVE_PUBLIC_KEY",
+    "PAYAZA_MODE": "live",
+    "PAYAZA_ACCOUNT_REFERENCE": "REPLACE_WITH_PAYAZA_ACCOUNT_REFERENCE",
+    "PAYAZA_AMOUNT_UNIT": "naira",
+    "ESCROW_BANK_NAME": "",
+    "ESCROW_ACCOUNT_NAME": "",
+    "ESCROW_ACCOUNT_NUMBER": "",
+    "PLATFORM_COMMISSION_PERCENT": "0"
   }
 }

@@ -26,6 +26,20 @@ function main(): void {
   );
   purge.unref();
 
+  // Sends payouts and refunds that are due, and moves on any job whose waiting time has run out.
+  let sweeping = false;
+  const sweep = setInterval(() => {
+    if (sweeping) return;
+    sweeping = true;
+    container
+      .sweep()
+      .catch((err: unknown) => container.logger.error({ err }, 'background sweep failed'))
+      .finally(() => {
+        sweeping = false;
+      });
+  }, 60 * 1000);
+  sweep.unref();
+
   const server = app.listen(config.port, () => {
     container.logger.info({ port: config.port, env: config.env }, 'askmico api listening');
   });
@@ -33,6 +47,7 @@ function main(): void {
   const stop = (signal: string) => {
     container.logger.info({ signal }, 'shutting down');
     clearInterval(purge);
+    clearInterval(sweep);
     server.close(() => {
       void container.shutdown().finally(() => process.exit(0));
     });

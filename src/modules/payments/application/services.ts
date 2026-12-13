@@ -1,0 +1,93 @@
+import type { CryptoServices } from '../../../shared/crypto/index.js';
+import type { Database } from '../../../shared/database/index.js';
+import type { EventBus } from '../../../shared/events/index.js';
+import type { Logger } from '../../../shared/http/logger.js';
+import type { Clock } from '../../../shared/kernel/index.js';
+import type { Uploads } from '../../../shared/storage/index.js';
+import type { IdentityApi } from '../../identity/index.js';
+import { PrismaLedgerRepository } from '../infrastructure/prisma-ledger-repository.js';
+import {
+  PrismaBankAccountRepository,
+  PrismaCardRefundRepository,
+  PrismaPaymentRepository,
+  PrismaPayoutRepository,
+} from '../infrastructure/prisma-payment-repositories.js';
+import { BankAccountService } from './bank-account-service.js';
+import { EarningsService } from './earnings-service.js';
+import { EscrowService } from './escrow-service.js';
+import { Ledger } from './ledger.js';
+import { PaymentService } from './payment-service.js';
+import { PayoutService } from './payout-service.js';
+import type { EscrowBankAccount, PaymentGateway } from './ports.js';
+
+export interface PaymentsDependencies {
+  db: Database;
+  crypto: CryptoServices;
+  clock: Clock;
+  events: EventBus;
+  logger: Logger;
+  uploads: Uploads;
+  identity: IdentityApi;
+  // Null when online payments are switched off. Bank transfers still work.
+  gateway: PaymentGateway | null;
+  escrowBank: EscrowBankAccount | null;
+  commissionPercent: number;
+}
+
+export interface PaymentsServices {
+  ledger: Ledger;
+  payments: PaymentService;
+  payouts: PayoutService;
+  escrow: EscrowService;
+  banking: BankAccountService;
+  earnings: EarningsService;
+}
+
+export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServices {
+  const { db, crypto, clock, events, logger, gateway } = deps;
+  const ledger = new Ledger(new PrismaLedgerRepository(db), clock);
+  const paymentRepo = new PrismaPaymentRepository(db);
+  const payoutRepo = new PrismaPayoutRepository(db, crypto.cipher);
+  const bankAccounts = new PrismaBankAccountRepository(db, crypto.cipher);
+  const payouts = new PayoutService({
+    db,
+    payouts: payoutRepo,
+    bankAccounts,
+    ledger,
+    gateway,
+    events,
+    clock,
+    logger,
+  });
+  return {
+    ledger,
+    payouts,
+    payments: new PaymentService({
+      db,
+      payments: paymentRepo,
+      ledger,
+      gateway,
+      escrowBank: deps.escrowBank,
+      uploads: deps.uploads,
+      identity: deps.identity,
+      events,
+      clock,
+      logger,
+      payouts,
+    }),
+    escrow: new EscrowService({
+      db,
+      ledger,
+      payments: paymentRepo,
+      cardRefunds: new PrismaCardRefundRepository(db),
+      payouts,
+      gateway,
+      events,
+      clock,
+      logger,
+      commissionPercent: deps.commissionPercent,
+    }),
+    banking: new BankAccountService(db, bankAccounts, payouts, gateway, events, clock),
+    earnings: new EarningsService(ledger, payoutRepo, clock),
+  };
+}

@@ -47,7 +47,15 @@ export function createApp(container: Container): Express {
 
   const api: Router = express.Router();
   for (const mount of container.routes) {
-    api.use(mount.path, express.json({ limit: mount.bodyLimit ?? DEFAULT_BODY_LIMIT }), mount.router);
+    const json = express.json({
+      limit: mount.bodyLimit ?? DEFAULT_BODY_LIMIT,
+      verify: mount.keepRawBody
+        ? (req, _res, buf) => {
+            (req as express.Request).rawBody = Buffer.from(buf);
+          }
+        : undefined,
+    });
+    api.use(mount.path, json, mount.router);
   }
   app.use('/api/v1', api);
 

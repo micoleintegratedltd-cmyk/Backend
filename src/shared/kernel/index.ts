@@ -5,3 +5,4 @@ export * from './ids.js';
 export * from './mask.js';
 export * from './nigeria.js';
 export * from './dates.js';
+export * from './money.js';

@@ -1,0 +1,208 @@
+enum LedgerAccountKind {
+  // Money held for one job. The owner is the job id.
+  escrow
+  // Money released to a provider and not yet paid out. The owner is the provider's user id.
+  provider_payable
+  // Money owed back to a customer and not yet returned. The owner is the customer's user id.
+  customer_refund
+  // AskMico's commission.
+  platform_revenue
+  // The outside world: money that came in through Payaza or a bank transfer.
+  collections
+  // The outside world: money sent out to bank accounts or back to cards.
+  disbursements
+
+  @@schema("payments")
+}
+
+// One account in the escrow ledger. Balances are never stored; they are the sum of the account's entries.
+model LedgerAccount {
+  id        String            @id @db.Uuid
+  kind      LedgerAccountKind
+  ownerId   String            @map("owner_id") @db.Uuid
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  entries   LedgerEntry[]
+
+  @@unique([kind, ownerId])
+  @@map("ledger_accounts")
+  @@schema("payments")
+}
+
+// A group of entries that move money between accounts. Its entries always add up to zero, and the
+// reference stops the same movement being recorded twice.
+model LedgerJournal {
+  id        String        @id @db.Uuid
+  kind      String
+  reference String        @unique
+  jobId     String?       @map("job_id") @db.Uuid
+  memo      String?
+  createdAt DateTime      @map("created_at") @db.Timestamptz(6)
+  entries   LedgerEntry[]
+
+  @@index([jobId])
+  @@map("ledger_journals")
+  @@schema("payments")
+}
+
+// One side of a money movement. Positive adds to the account, negative takes from it.
+model LedgerEntry {
+  id         String        @id @db.Uuid
+  journalId  String        @map("journal_id") @db.Uuid
+  accountId  String        @map("account_id") @db.Uuid
+  amountKobo BigInt        @map("amount_kobo")
+  createdAt  DateTime      @map("created_at") @db.Timestamptz(6)
+  journal    LedgerJournal @relation(fields: [journalId], references: [id])
+  account    LedgerAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, createdAt])
+  @@index([journalId])
+  @@map("ledger_entries")
+  @@schema("payments")
+}
+
+enum PaymentPurpose {
+  deposit
+  top_up
+
+  @@schema("payments")
+}
+
+enum PaymentMethod {
+  checkout
+  bank_transfer
+
+  @@schema("payments")
+}
+
+enum PaymentStatus {
+  pending
+  submitted
+  succeeded
+  failed
+  cancelled
+
+  @@schema("payments")
+}
+
+// Money a customer owes into a job's escrow: the deposit when they accept a quote, or a top-up when the
+// price goes up. They pay on Payaza's checkout or by bank transfer with a receipt.
+model Payment {
+  id                String         @id @db.Uuid
+  reference         String         @unique
+  jobId             String         @map("job_id") @db.Uuid
+  payerId           String         @map("payer_id") @db.Uuid
+  purpose           PaymentPurpose
+  description       String
+  amountKobo        BigInt         @map("amount_kobo")
+  method            PaymentMethod?
+  status            PaymentStatus  @default(pending)
+  providerReference String?        @map("provider_reference")
+  channel           String?
+  receiptKey        String?        @map("receipt_key")
+  submittedAt       DateTime?      @map("submitted_at") @db.Timestamptz(6)
+  reviewedBy        String?        @map("reviewed_by") @db.Uuid
+  rejectionReason   String?        @map("rejection_reason")
+  settledAt         DateTime?      @map("settled_at") @db.Timestamptz(6)
+  createdAt         DateTime       @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([jobId, createdAt])
+  @@index([payerId, createdAt(sort: Desc)])
+  @@index([status, method])
+  @@map("payments")
+  @@schema("payments")
+}
+
+// Where a user's payouts and bank refunds go. The account number and name are encrypted.
+model BankAccount {
+  userId              String   @id @map("user_id") @db.Uuid
+  bankCode            String   @map("bank_code")
+  bankName            String   @map("bank_name")
+  accountNumberCipher Bytes    @map("account_number_cipher")
+  accountNameCipher   Bytes    @map("account_name_cipher")
+  lastFour            String   @map("last_four")
+  verifiedAt          DateTime @map("verified_at") @db.Timestamptz(6)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("bank_accounts")
+  @@schema("payments")
+}
+
+enum PayoutPurpose {
+  earnings
+  refund
+
+  @@schema("payments")
+}
+
+enum PayoutStatus {
+  // Waiting for the user to add a bank account.
+  awaiting_bank_account
+  pending
+  processing
+  succeeded
+  failed
+
+  @@schema("payments")
+}
+
+// A transfer to a user's bank account: a provider's earnings, or a refund that can't go back to a card.
+// Each attempt gets a new reference, as Payaza requires.
+model Payout {
+  id                  String        @id @db.Uuid
+  recipientId         String        @map("recipient_id") @db.Uuid
+  purpose             PayoutPurpose
+  jobId               String?       @map("job_id") @db.Uuid
+  // For a refund, the payment it returns money from.
+  paymentId           String?       @map("payment_id") @db.Uuid
+  amountKobo          BigInt        @map("amount_kobo")
+  status              PayoutStatus
+  reference           String?       @unique
+  attempts            Int           @default(0)
+  bankCode            String?       @map("bank_code")
+  bankName            String?       @map("bank_name")
+  accountNumberCipher Bytes?        @map("account_number_cipher")
+  accountNameCipher   Bytes?        @map("account_name_cipher")
+  lastFour            String?       @map("last_four")
+  lastError           String?       @map("last_error")
+  nextAttemptAt       DateTime?     @map("next_attempt_at") @db.Timestamptz(6)
+  sentAt              DateTime?     @map("sent_at") @db.Timestamptz(6)
+  completedAt         DateTime?     @map("completed_at") @db.Timestamptz(6)
+  createdAt           DateTime      @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([recipientId, createdAt(sort: Desc)])
+  @@index([status, nextAttemptAt])
+  @@index([paymentId])
+  @@map("payouts")
+  @@schema("payments")
+}
+
+enum RefundStatus {
+  pending
+  processing
+  succeeded
+  // The card refund failed, so the money goes to the customer's bank account instead.
+  moved_to_payout
+
+  @@schema("payments")
+}
+
+// Money going back onto the card a customer paid with.
+model CardRefund {
+  id         String       @id @db.Uuid
+  paymentId  String       @map("payment_id") @db.Uuid
+  customerId String       @map("customer_id") @db.Uuid
+  jobId      String       @map("job_id") @db.Uuid
+  amountKobo BigInt       @map("amount_kobo")
+  status     RefundStatus @default(pending)
+  lastError  String?      @map("last_error")
+  createdAt  DateTime     @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status])
+  @@index([paymentId])
+  @@map("card_refunds")
+  @@schema("payments")
+}

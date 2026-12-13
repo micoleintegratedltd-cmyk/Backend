@@ -29,4 +29,8 @@ Object.assign(process.env, {
   R2_SECRET_ACCESS_KEY: 'test',
   R2_BUCKET: 'test',
   GOOGLE_CLIENT_IDS: 'test-client-id.apps.googleusercontent.com',
+  PAYMENTS_PROVIDER: 'off',
+  ESCROW_BANK_NAME: 'Providus Bank',
+  ESCROW_ACCOUNT_NAME: 'AskMico Escrow Ltd',
+  ESCROW_ACCOUNT_NUMBER: '9900482155',
 });

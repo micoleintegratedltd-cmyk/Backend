@@ -1,0 +1,209 @@
+import type { Database } from '../../../shared/database/index.js';
+import type { EventBus } from '../../../shared/events/index.js';
+import type { Logger } from '../../../shared/http/logger.js';
+import { percentOf, type Clock, type Kobo } from '../../../shared/kernel/index.js';
+import { accounts } from '../domain/ledger.js';
+import { allocateRefund } from '../domain/payment.js';
+import type { CardRefundRepository, PaymentRepository } from '../domain/repositories.js';
+import type { Ledger } from './ledger.js';
+import type { PayoutService } from './payout-service.js';
+import type { PaymentGateway } from './ports.js';
+
+export interface EscrowMovement {
+  jobId: string;
+  amountKobo: Kobo;
+  // Makes the movement safe to repeat: the same reference is only ever recorded once.
+  reference: string;
+  memo: string;
+}
+
+export interface EscrowServiceDeps {
+  db: Database;
+  ledger: Ledger;
+  payments: PaymentRepository;
+  cardRefunds: CardRefundRepository;
+  payouts: PayoutService;
+  gateway: PaymentGateway | null;
+  events: EventBus;
+  clock: Clock;
+  logger: Logger;
+  commissionPercent: number;
+}
+
+// Moves money out of a job's escrow: to the provider when work is approved, or back to the customer.
+export class EscrowService {
+  constructor(private readonly deps: EscrowServiceDeps) {}
+
+  balance(jobId: string): Promise<Kobo> {
+    return this.deps.ledger.balance(accounts.escrow(jobId));
+  }
+
+  // Pays the provider from escrow, keeping AskMico's commission, and queues the bank transfer.
+  async release(input: EscrowMovement & { providerId: string }): Promise<boolean> {
+    const { db, ledger, payouts, commissionPercent } = this.deps;
+    return db.transaction(async () => {
+      const fee = percentOf(input.amountKobo, commissionPercent);
+      const earned = input.amountKobo - fee;
+      const posted = await ledger.post({
+        kind: 'release',
+        reference: input.reference,
+        jobId: input.jobId,
+        memo: input.memo,
+        movements: [
+          {
+            from: accounts.escrow(input.jobId),
+            to: accounts.providerPayable(input.providerId),
+            amount: earned,
+          },
+          { from: accounts.escrow(input.jobId), to: accounts.platformRevenue(), amount: fee },
+        ],
+      });
+      if (posted && earned > 0) {
+        await payouts.queue({
+          recipientId: input.providerId,
+          purpose: 'earnings',
+          jobId: input.jobId,
+          paymentId: null,
+          amountKobo: earned,
+        });
+      }
+      return posted;
+    });
+  }
+
+  // Gives money back to the customer the way it came in: card payments go back to the card, bank transfers
+  // go to the customer's bank account.
+  async refund(input: EscrowMovement & { customerId: string }): Promise<boolean> {
+    const { db, ledger, payments, cardRefunds, payouts, clock } = this.deps;
+    return db.transaction(async () => {
+      const posted = await ledger.post({
+        kind: 'refund',
+        reference: input.reference,
+        jobId: input.jobId,
+        memo: input.memo,
+        movements: [
+          {
+            from: accounts.escrow(input.jobId),
+            to: accounts.customerRefund(input.customerId),
+            amount: input.amountKobo,
+          },
+        ],
+      });
+      if (!posted) return false;
+
+      const paid = (await payments.listForJob(input.jobId))
+        .filter((payment) => payment.status === 'succeeded')
+        .reverse();
+      const refunded = await payments.refundedByPayment(paid.map((payment) => payment.id));
+      const { parts, unmatched } = allocateRefund(
+        input.amountKobo,
+        paid.map((payment) => ({ ...payment, refundedKobo: refunded.get(payment.id) ?? 0 })),
+      );
+      for (const part of parts) {
+        if (part.method === 'checkout') {
+          const refund = await cardRefunds.create(
+            {
+              paymentId: part.paymentId,
+              customerId: input.customerId,
+              jobId: input.jobId,
+              amountKobo: part.amount,
+            },
+            clock.now(),
+          );
+          await db.afterCommit(() => this.sendCardRefundQuietly(refund.id));
+        } else {
+          await payouts.queue(this.refundPayout(input, part.paymentId, part.amount));
+        }
+      }
+      if (unmatched > 0) await payouts.queue(this.refundPayout(input, null, unmatched));
+      return true;
+    });
+  }
+
+  async sweep(): Promise<void> {
+    for (const id of await this.deps.cardRefunds.pending(50)) await this.sendCardRefundQuietly(id);
+  }
+
+  private refundPayout(
+    input: EscrowMovement & { customerId: string },
+    paymentId: string | null,
+    amount: Kobo,
+  ) {
+    return {
+      recipientId: input.customerId,
+      purpose: 'refund' as const,
+      jobId: input.jobId,
+      paymentId,
+      amountKobo: amount,
+    };
+  }
+
+  private async sendCardRefundQuietly(refundId: string): Promise<void> {
+    try {
+      await this.sendCardRefund(refundId);
+    } catch (err) {
+      this.deps.logger.error({ err, refundId }, 'card refund failed');
+    }
+  }
+
+  // Asks Payaza to put the money back on the card. If it can't, the money goes to the customer's bank
+  // account instead.
+  private async sendCardRefund(refundId: string): Promise<void> {
+    const { db, cardRefunds, payments, gateway, ledger, payouts, events } = this.deps;
+    if (!gateway) return;
+    const claimed = await db.transaction(async () => {
+      const refund = await cardRefunds.lock(refundId);
+      if (refund?.status !== 'pending') return null;
+      return cardRefunds.update(refundId, { status: 'processing' });
+    });
+    if (!claimed) return;
+    const payment = await payments.find(claimed.paymentId);
+    const result = payment
+      ? await gateway
+          .refundCard({
+            paymentReference: payment.reference,
+            amountKobo: claimed.amountKobo,
+            reason: 'AskMico escrow refund',
+          })
+          .catch((err: unknown) => ({ ok: false as const, reason: String(err) }))
+      : { ok: false as const, reason: 'The original payment is missing.' };
+
+    await db.transaction(async () => {
+      if (result.ok) {
+        await cardRefunds.update(refundId, { status: 'succeeded', lastError: null });
+        await ledger.post({
+          kind: 'card_refund',
+          reference: `card-refund:${refundId}`,
+          jobId: claimed.jobId,
+          memo: 'Refunded to card',
+          movements: [
+            {
+              from: accounts.customerRefund(claimed.customerId),
+              to: accounts.disbursements(),
+              amount: claimed.amountKobo,
+            },
+          ],
+        });
+        await events.publish('payments.money_sent', {
+          id: refundId,
+          channel: 'card',
+          recipientId: claimed.customerId,
+          purpose: 'refund',
+          jobId: claimed.jobId,
+          amountKobo: claimed.amountKobo,
+          bankName: null,
+          lastFour: null,
+        });
+      } else {
+        await cardRefunds.update(refundId, { status: 'moved_to_payout', lastError: result.reason });
+        await payouts.queue({
+          recipientId: claimed.customerId,
+          purpose: 'refund',
+          jobId: claimed.jobId,
+          paymentId: claimed.paymentId,
+          amountKobo: claimed.amountKobo,
+        });
+      }
+    });
+  }
+}

@@ -29,6 +29,18 @@ export interface AppConfig {
   } | null;
   storage: { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
   google: { clientIds: string[] };
+  // Null when online payments are switched off.
+  payaza: {
+    publicKey: string;
+    secretKey: string;
+    mode: 'test' | 'live';
+    baseUrl: string;
+    accountReference: string | null;
+    transactionPin: string | null;
+    amountUnit: 'naira' | 'kobo';
+  } | null;
+  escrowBank: { bankName: string; accountName: string; accountNumber: string } | null;
+  commissionPercent: number;
 }
 
 // Turns the checked environment variables into the nested config object the app uses.
@@ -68,5 +80,25 @@ export function toAppConfig(env: Env): AppConfig {
       bucket: env.R2_BUCKET,
     },
     google: { clientIds: env.GOOGLE_CLIENT_IDS },
+    payaza:
+      env.PAYMENTS_PROVIDER === 'payaza'
+        ? {
+            publicKey: env.PAYAZA_PUBLIC_KEY!,
+            secretKey: env.PAYAZA_SECRET_KEY!,
+            mode: env.PAYAZA_MODE,
+            baseUrl: env.PAYAZA_BASE_URL.replace(/\/$/, ''),
+            accountReference: env.PAYAZA_ACCOUNT_REFERENCE ?? null,
+            transactionPin: env.PAYAZA_TRANSACTION_PIN ?? null,
+            amountUnit: env.PAYAZA_AMOUNT_UNIT,
+          }
+        : null,
+    escrowBank: env.ESCROW_ACCOUNT_NUMBER
+      ? {
+          bankName: env.ESCROW_BANK_NAME!,
+          accountName: env.ESCROW_ACCOUNT_NAME!,
+          accountNumber: env.ESCROW_ACCOUNT_NUMBER,
+        }
+      : null,
+    commissionPercent: env.PLATFORM_COMMISSION_PERCENT,
   };
 }

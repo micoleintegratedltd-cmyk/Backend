@@ -10,6 +10,12 @@ import { createCatalogModule, type CatalogModule } from './modules/catalog/index
 import { createCustomersModule, type CustomersModule } from './modules/customers/index.js';
 import { createDiscoveryModule, type DiscoveryModule } from './modules/discovery/index.js';
 import {
+  createPaymentsModule,
+  PayazaGateway,
+  type PaymentGateway,
+  type PaymentsModule,
+} from './modules/payments/index.js';
+import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
   type GoogleIdTokenVerifier,
@@ -35,6 +41,8 @@ export interface RouteMount {
   // The JSON body size limit for this mount, 100kb if not set. Mounts with bigger limits have to be
   // registered first.
   bodyLimit?: string;
+  // Keeps the exact request bytes on req.rawBody, for webhooks signed over the raw body.
+  keepRawBody?: boolean;
 }
 
 export interface Container {
@@ -50,7 +58,11 @@ export interface Container {
   customers: CustomersModule;
   artisans: ArtisansModule;
   discovery: DiscoveryModule;
+  payments: PaymentsModule;
   routes: RouteMount[];
+  // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
+  // customer doesn't respond in time.
+  sweep(): Promise<void>;
   shutdown(): Promise<void>;
 }
 
@@ -65,6 +77,8 @@ export interface ContainerOverrides {
   storage?: ObjectStorage;
   // Null switches the identity check off.
   kyc?: KycProvider | null;
+  // Null switches online payments off.
+  paymentGateway?: PaymentGateway | null;
 }
 
 // Where everything gets put together: creates the infrastructure, connects the modules and returns what the
@@ -131,6 +145,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     catalog: catalog.api,
   });
+
   const discovery = createDiscoveryModule({
     db,
     clock,
@@ -141,6 +156,26 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     artisans: artisans.api,
     catalog: catalog.api,
     customers: customers.api,
+  });
+
+  const paymentGateway =
+    overrides.paymentGateway !== undefined
+      ? overrides.paymentGateway
+      : config.payaza
+        ? new PayazaGateway({ ...config.payaza, senderName: 'AskMico' })
+        : null;
+  const payments = createPaymentsModule({
+    db,
+    crypto,
+    clock,
+    events,
+    logger,
+    uploads,
+    identity: identity.api,
+    guards: identity.guards,
+    gateway: paymentGateway,
+    escrowBank: config.escrowBank,
+    commissionPercent: config.commissionPercent,
   });
 
   return {
@@ -156,13 +191,18 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     customers,
     artisans,
     discovery,
+    payments,
     routes: [
+      ...payments.routes,
       ...artisans.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,
       ...discovery.routes,
     ],
+    sweep: async () => {
+      await payments.sweep();
+    },
     shutdown: () => db.disconnect(),
   };
 }

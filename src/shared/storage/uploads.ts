@@ -1,7 +1,16 @@
 import { DomainRuleError, newId, type Clock } from '../kernel/index.js';
 import type { ObjectStorage, PresignedUpload } from './object-storage.js';
 
-export type UploadContentType = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
+export type UploadContentType =
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/webp'
+  | 'application/pdf'
+  | 'video/mp4'
+  | 'audio/mp4'
+  | 'audio/mpeg'
+  | 'audio/webm'
+  | 'audio/ogg';
 
 // What can be uploaded for one purpose, like a customer's profile photo.
 export interface UploadKind {
@@ -21,7 +30,15 @@ const EXTENSIONS: Record<UploadContentType, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
   'application/pdf': 'pdf',
+  'video/mp4': 'mp4',
+  'audio/mp4': 'm4a',
+  'audio/mpeg': 'mp3',
+  'audio/webm': 'webm',
+  'audio/ogg': 'ogg',
 };
+
+// MP4 and M4A files carry "ftyp" at byte 4.
+const isIsoMedia = (h: Buffer) => h.subarray(4, 8).toString('latin1') === 'ftyp';
 
 const SIGNATURES: Record<UploadContentType, (head: Buffer) => boolean> = {
   'image/jpeg': (h) => h.length >= 3 && h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff,
@@ -29,6 +46,13 @@ const SIGNATURES: Record<UploadContentType, (head: Buffer) => boolean> = {
   'image/webp': (h) =>
     h.subarray(0, 4).toString('latin1') === 'RIFF' && h.subarray(8, 12).toString('latin1') === 'WEBP',
   'application/pdf': (h) => h.subarray(0, 5).toString('latin1') === '%PDF-',
+  'video/mp4': isIsoMedia,
+  'audio/mp4': isIsoMedia,
+  'audio/mpeg': (h) =>
+    h.subarray(0, 3).toString('latin1') === 'ID3' ||
+    (h.length >= 2 && h[0] === 0xff && (h[1]! & 0xe0) === 0xe0),
+  'audio/webm': (h) => h.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
+  'audio/ogg': (h) => h.subarray(0, 4).toString('latin1') === 'OggS',
 };
 
 const UPLOAD_TTL_SECONDS = 10 * 60;
@@ -75,7 +99,7 @@ export class Uploads {
       throw invalidUpload('The uploaded file is too large.');
     if (!SIGNATURES[contentType](await this.storage.readStart(key, 16))) {
       await this.storage.delete(key);
-      throw invalidUpload('The uploaded file is not a valid image or document.');
+      throw invalidUpload('The uploaded file is not a valid image, document or media file.');
     }
     return { key, contentType, size: stored.size };
   }

@@ -14,6 +14,8 @@ const SECRETS = [
   'SMILE_ID_API_KEY',
   'R2_ACCESS_KEY_ID',
   'R2_SECRET_ACCESS_KEY',
+  'PAYAZA_SECRET_KEY',
+  'PAYAZA_TRANSACTION_PIN',
 ] as const;
 
 // Settings that aren't secret, taken from the "vars" block in wrangler.jsonc.
@@ -33,6 +35,15 @@ const VARS = [
   'R2_ACCOUNT_ID',
   'R2_BUCKET',
   'GOOGLE_CLIENT_IDS',
+  'PAYMENTS_PROVIDER',
+  'PAYAZA_PUBLIC_KEY',
+  'PAYAZA_MODE',
+  'PAYAZA_ACCOUNT_REFERENCE',
+  'PAYAZA_AMOUNT_UNIT',
+  'ESCROW_BANK_NAME',
+  'ESCROW_ACCOUNT_NAME',
+  'ESCROW_ACCOUNT_NUMBER',
+  'PLATFORM_COMMISSION_PERCENT',
 ] as const;
 
 const API_PORT = 8080;

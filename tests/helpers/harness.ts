@@ -5,12 +5,13 @@ import { loadEnv, toAppConfig } from '../../src/config/index.js';
 import { buildContainer, type Container } from '../../src/container.js';
 import { FakeGoogleVerifier } from '../doubles/fake-google-verifier.js';
 import { FakeKycProvider } from '../doubles/fake-kyc-provider.js';
+import { FakePaymentGateway } from '../doubles/fake-payment-gateway.js';
 import { InMemoryMailer } from '../doubles/in-memory-mailer.js';
 import { InMemoryObjectStorage } from '../doubles/in-memory-object-storage.js';
 import { InMemorySms } from '../doubles/in-memory-sms.js';
 import { MutableClock } from '../doubles/mutable-clock.js';
 
-const APP_SCHEMAS = ['platform', 'identity', 'catalog', 'customers', 'artisans', 'discovery'];
+const APP_SCHEMAS = ['platform', 'identity', 'catalog', 'customers', 'artisans', 'discovery', 'payments'];
 
 export interface Harness {
   container: Container;
@@ -19,6 +20,7 @@ export interface Harness {
   sms: InMemorySms;
   storage: InMemoryObjectStorage;
   kyc: FakeKycProvider;
+  payaza: FakePaymentGateway;
   google: FakeGoogleVerifier;
   clock: MutableClock;
   reset(): Promise<void>;
@@ -33,6 +35,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
   const google = new FakeGoogleVerifier();
   const storage = new InMemoryObjectStorage();
   const kyc = new FakeKycProvider();
+  const payaza = new FakePaymentGateway();
   const clock = new MutableClock();
   const config = toAppConfig(loadEnv());
   const container = buildContainer(config, {
@@ -44,6 +47,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
     clock,
     storage,
     kyc: options.kyc === 'off' ? null : kyc,
+    paymentGateway: payaza,
   });
   const app = createApp(container);
 
@@ -54,6 +58,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
     sms,
     storage,
     kyc,
+    payaza,
     google,
     clock,
     reset: async () => {
@@ -62,6 +67,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
       sms.clear();
       storage.clear();
       kyc.clear();
+      payaza.clear();
       clock.reset();
     },
     close: () => container.shutdown(),

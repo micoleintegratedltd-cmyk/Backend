@@ -1,0 +1,36 @@
+declare module '../../../shared/events/event-bus.js' {
+  interface EventMap {
+    // A customer's payment reached escrow.
+    'payments.payment_received': {
+      paymentId: string;
+      jobId: string;
+      payerId: string;
+      purpose: 'deposit' | 'top_up';
+      amountKobo: number;
+    };
+    // An admin turned down a bank transfer receipt.
+    'payments.transfer_rejected': { paymentId: string; jobId: string; payerId: string; reason: string };
+    // Money reached a user's bank account or went back onto their card.
+    'payments.money_sent': {
+      id: string;
+      channel: 'bank' | 'card';
+      recipientId: string;
+      purpose: 'earnings' | 'refund';
+      jobId: string | null;
+      amountKobo: number;
+      bankName: string | null;
+      lastFour: string | null;
+    };
+    // A payout failed for good and needs someone to look at it.
+    'payments.payout_failed': { payoutId: string; recipientId: string; amountKobo: number; reason: string };
+    // A user saved a new bank account for payouts.
+    'payments.bank_account_changed': {
+      userId: string;
+      bankName: string;
+      lastFour: string;
+      replaced: boolean;
+    };
+  }
+}
+
+export {};
