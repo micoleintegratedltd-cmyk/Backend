@@ -1,0 +1,81 @@
+import type { Kobo } from '../../../shared/kernel/index.js';
+
+export const JOB_STATUSES = [
+  'quoting',
+  'quoted',
+  'awaiting_payment',
+  'scheduling',
+  'visit_booked',
+  'visited',
+  'revised_quoted',
+  'awaiting_top_up',
+  'ready',
+  'in_progress',
+  'awaiting_confirmation',
+  'disputed',
+  'completed',
+  'cancelled',
+] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export type Party = 'customer' | 'provider' | 'admin' | 'system';
+
+// Jobs that are still being agreed, have money in escrow or are being worked on.
+export const ACTIVE_STATUSES: JobStatus[] = JOB_STATUSES.filter(
+  (status) => status !== 'completed' && status !== 'cancelled',
+);
+
+// Once paid, escrow holds the customer's money until the job ends.
+export const PAID_STATUSES: JobStatus[] = [
+  'scheduling',
+  'visit_booked',
+  'visited',
+  'revised_quoted',
+  'awaiting_top_up',
+  'ready',
+  'in_progress',
+  'awaiting_confirmation',
+  'disputed',
+];
+
+// The artisan can see the exact address once the customer has paid.
+export const showsExactAddress = (status: JobStatus): boolean => PAID_STATUSES.includes(status);
+
+// How long the customer has to confirm finished work before the money is released anyway.
+export const CONFIRM_WINDOW_HOURS = 24;
+
+// A change that adds more than this share of the agreed price is checked by AskMico first.
+export const CHANGE_REVIEW_PERCENT = 10;
+
+export interface Job {
+  id: string;
+  projectId: string;
+  requestId: string;
+  customerId: string;
+  providerId: string;
+  title: string;
+  categoryId: string;
+  serviceId: string | null;
+  status: JobStatus;
+  agreedTotalKobo: Kobo | null;
+  pendingTotalKobo: Kobo | null;
+  transportKobo: Kobo | null;
+  acceptedQuoteId: string | null;
+  visitStartsAt: Date | null;
+  visitEndsAt: Date | null;
+  visitCheckedInAt: Date | null;
+  visitFindings: string | null;
+  visitExtraMaterials: string | null;
+  startedAt: Date | null;
+  completionRequestedAt: Date | null;
+  completionNote: string | null;
+  confirmBy: Date | null;
+  completedAt: Date | null;
+  cancelledAt: Date | null;
+  cancelledBy: Party | null;
+  cancelReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const partyOf = (job: Pick<Job, 'customerId' | 'providerId'>, userId: string): Party | null =>
+  job.customerId === userId ? 'customer' : job.providerId === userId ? 'provider' : null;

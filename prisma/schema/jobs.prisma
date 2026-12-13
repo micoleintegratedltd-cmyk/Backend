@@ -1,0 +1,269 @@
+enum JobStatus {
+  // The artisan accepted the request and is writing the initial quote.
+  quoting
+  quoted
+  // The customer accepted the initial quote and needs to pay into escrow.
+  awaiting_payment
+  // Paid. Customer and artisan are agreeing a time for the site visit.
+  scheduling
+  visit_booked
+  // The artisan is on site or has been, and owes a revised quote or a "no changes".
+  visited
+  revised_quoted
+  awaiting_top_up
+  // Agreed and paid. The artisan writes the task list and starts.
+  ready
+  in_progress
+  // The artisan marked the work done. The customer has 24 hours to confirm or raise a dispute.
+  awaiting_confirmation
+  disputed
+  completed
+  cancelled
+
+  @@schema("jobs")
+}
+
+enum Party {
+  customer
+  provider
+  admin
+  system
+
+  @@schema("jobs")
+}
+
+// One artisan working on one project, from accepting the request to getting paid.
+model Job {
+  id                    String    @id @db.Uuid
+  projectId             String    @map("project_id") @db.Uuid
+  requestId             String    @unique @map("request_id") @db.Uuid
+  customerId            String    @map("customer_id") @db.Uuid
+  providerId            String    @map("provider_id") @db.Uuid
+  title                 String
+  categoryId            String    @map("category_id") @db.Uuid
+  serviceId             String?   @map("service_id") @db.Uuid
+  status                JobStatus @default(quoting)
+  // What the customer has agreed to pay. Escrow is topped up to this.
+  agreedTotalKobo       BigInt?   @map("agreed_total_kobo")
+  // A higher total that is waiting for the customer's top-up.
+  pendingTotalKobo      BigInt?   @map("pending_total_kobo")
+  // The artisan's transport fare from the accepted quote. It is theirs if the customer pulls out after paying.
+  transportKobo         BigInt?   @map("transport_kobo")
+  acceptedQuoteId       String?   @map("accepted_quote_id") @db.Uuid
+  visitStartsAt         DateTime? @map("visit_starts_at") @db.Timestamptz(6)
+  visitEndsAt           DateTime? @map("visit_ends_at") @db.Timestamptz(6)
+  visitCheckedInAt      DateTime? @map("visit_checked_in_at") @db.Timestamptz(6)
+  visitFindings         String?   @map("visit_findings")
+  visitExtraMaterials   String?   @map("visit_extra_materials")
+  startedAt             DateTime? @map("started_at") @db.Timestamptz(6)
+  completionRequestedAt DateTime? @map("completion_requested_at") @db.Timestamptz(6)
+  completionNote        String?   @map("completion_note")
+  confirmBy             DateTime? @map("confirm_by") @db.Timestamptz(6)
+  completedAt           DateTime? @map("completed_at") @db.Timestamptz(6)
+  cancelledAt           DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy           Party?    @map("cancelled_by")
+  cancelReason          String?   @map("cancel_reason")
+  createdAt             DateTime  @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([customerId, updatedAt(sort: Desc)])
+  @@index([providerId, updatedAt(sort: Desc)])
+  @@index([projectId])
+  @@index([status, confirmBy])
+  @@map("jobs")
+  @@schema("jobs")
+}
+
+enum QuoteKind {
+  initial
+  revised
+
+  @@schema("jobs")
+}
+
+enum QuoteStatus {
+  sent
+  changes_requested
+  accepted
+  rejected
+  superseded
+
+  @@schema("jobs")
+}
+
+// A priced offer from the artisan. Materials are listed without prices because the customer buys them.
+// Every revision is a new version, so both sides can see what changed.
+model Quote {
+  id             String      @id @db.Uuid
+  jobId          String      @map("job_id") @db.Uuid
+  version        Int
+  kind           QuoteKind
+  status         QuoteStatus @default(sent)
+  charges        Json
+  materials      Json
+  totalKobo      BigInt      @map("total_kobo")
+  transportKobo  BigInt      @map("transport_kobo")
+  durationDays   Int?        @map("duration_days")
+  warrantyMonths Int?        @map("warranty_months")
+  approach       String?
+  note           String?
+  validUntil     DateTime    @map("valid_until") @db.Date
+  sentAt         DateTime    @map("sent_at") @db.Timestamptz(6)
+  viewedAt       DateTime?   @map("viewed_at") @db.Timestamptz(6)
+  respondedAt    DateTime?   @map("responded_at") @db.Timestamptz(6)
+  responseNote   String?     @map("response_note")
+  rejectReason   String?     @map("reject_reason")
+  flaggedLines   String[]    @default([]) @map("flagged_lines")
+
+  @@unique([jobId, version])
+  @@map("quotes")
+  @@schema("jobs")
+}
+
+enum VisitStatus {
+  pending
+  accepted
+  declined
+  superseded
+
+  @@schema("jobs")
+}
+
+// A suggested time for the site visit. Either side can suggest one; the other accepts or suggests another.
+model VisitProposal {
+  id            String      @id @db.Uuid
+  jobId         String      @map("job_id") @db.Uuid
+  proposedBy    Party       @map("proposed_by")
+  startsAt      DateTime    @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime    @map("ends_at") @db.Timestamptz(6)
+  note          String?
+  status        VisitStatus @default(pending)
+  respondedAt   DateTime?   @map("responded_at") @db.Timestamptz(6)
+  createdAt     DateTime    @map("created_at") @db.Timestamptz(6)
+
+  @@index([jobId, createdAt])
+  @@map("visit_proposals")
+  @@schema("jobs")
+}
+
+// One step of the artisan's plan for the job. Each one counts the same towards progress.
+model JobTask {
+  id              String    @id @db.Uuid
+  jobId           String    @map("job_id") @db.Uuid
+  position        Int
+  title           String
+  estimateMinutes Int?      @map("estimate_minutes")
+  doneAt          DateTime? @map("done_at") @db.Timestamptz(6)
+  note            String?
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@index([jobId, position])
+  @@map("tasks")
+  @@schema("jobs")
+}
+
+// A progress note the artisan posts while working, usually with photos.
+model JobUpdate {
+  id        String   @id @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  note      String
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([jobId, createdAt])
+  @@map("updates")
+  @@schema("jobs")
+}
+
+enum JobFilePurpose {
+  visit_photo
+  progress_photo
+  task_photo
+  completion_photo
+  change_photo
+
+  @@schema("jobs")
+}
+
+// A photo or file shared on a job. Together they make up the job's evidence.
+model JobFile {
+  id              String         @id @db.Uuid
+  jobId           String         @map("job_id") @db.Uuid
+  uploadedBy      String         @map("uploaded_by") @db.Uuid
+  purpose         JobFilePurpose
+  key             String
+  contentType     String         @map("content_type")
+  size            Int
+  taskId          String?        @map("task_id") @db.Uuid
+  updateId        String?        @map("update_id") @db.Uuid
+  changeRequestId String?        @map("change_request_id") @db.Uuid
+  createdAt       DateTime       @map("created_at") @db.Timestamptz(6)
+
+  @@index([jobId, createdAt])
+  @@map("files")
+  @@schema("jobs")
+}
+
+enum ChangeStatus {
+  // The customer asked for more work and the artisan hasn't priced it yet.
+  awaiting_price
+  // More than 10% extra, so AskMico checks it before the customer sees it.
+  awaiting_review
+  awaiting_customer
+  awaiting_top_up
+  applied
+  declined
+  // AskMico turned it down after checking.
+  rejected
+  withdrawn
+
+  @@schema("jobs")
+}
+
+// A change to the agreed work and price, asked for by either side once work has started.
+model ChangeRequest {
+  id                String       @id @db.Uuid
+  jobId             String       @map("job_id") @db.Uuid
+  initiatedBy       Party        @map("initiated_by")
+  description       String
+  status            ChangeStatus
+  previousTotalKobo BigInt       @map("previous_total_kobo")
+  newTotalKobo      BigInt?      @map("new_total_kobo")
+  charges           Json?
+  materials         Json?
+  note              String?
+  needsReview       Boolean      @default(false) @map("needs_review")
+  reviewedBy        String?      @map("reviewed_by") @db.Uuid
+  reviewedAt        DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote        String?      @map("review_note")
+  declineReason     String?      @map("decline_reason")
+  declineNote       String?      @map("decline_note")
+  // When the customer declines a big change, the artisan's transport fare waits here for AskMico's decision.
+  heldKobo          BigInt?      @map("held_kobo")
+  heldOutcome       String?      @map("held_outcome")
+  settledBy         String?      @map("settled_by") @db.Uuid
+  settledAt         DateTime?    @map("settled_at") @db.Timestamptz(6)
+  respondedAt       DateTime?    @map("responded_at") @db.Timestamptz(6)
+  createdAt         DateTime     @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([jobId, createdAt])
+  @@index([status, createdAt])
+  @@map("change_requests")
+  @@schema("jobs")
+}
+
+// Everything that happened on a job, in order. It drives the timelines on both sides and the notifications.
+model JobActivity {
+  id        String   @id @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  actor     Party
+  actorId   String?  @map("actor_id") @db.Uuid
+  type      String
+  data      Json     @default("{}")
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([jobId, createdAt])
+  @@map("activities")
+  @@schema("jobs")
+}

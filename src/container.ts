@@ -15,6 +15,7 @@ import {
   type PaymentGateway,
   type PaymentsModule,
 } from './modules/payments/index.js';
+import { createJobsModule, type JobsModule } from './modules/jobs/index.js';
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import {
   createIdentityModule,
@@ -61,6 +62,7 @@ export interface Container {
   discovery: DiscoveryModule;
   payments: PaymentsModule;
   projects: ProjectsModule;
+  jobs: JobsModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -193,6 +195,19 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     discovery: discovery.api,
   });
 
+  const jobs = createJobsModule({
+    db,
+    clock,
+    events,
+    uploads,
+    guards: identity.guards,
+    identity: identity.api,
+    catalog: catalog.api,
+    discovery: discovery.api,
+    projects: projects.api,
+    payments: payments.api,
+  });
+
   return {
     config,
     logger,
@@ -208,6 +223,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     discovery,
     payments,
     projects,
+    jobs,
     routes: [
       ...payments.routes,
       ...artisans.routes,
@@ -216,8 +232,10 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...customers.routes,
       ...discovery.routes,
       ...projects.routes,
+      ...jobs.routes,
     ],
     sweep: async () => {
+      await jobs.sweep();
       await payments.sweep();
     },
     shutdown: () => db.disconnect(),

@@ -1,0 +1,113 @@
+import type { Job, JobStatus, Party } from './job.js';
+import type { Quote } from './quote.js';
+import type {
+  ChangeRequest,
+  FilePurpose,
+  JobActivity,
+  JobFile,
+  JobTask,
+  JobUpdate,
+  VisitProposal,
+  VisitStatus,
+} from './work.js';
+
+export type NewJob = Pick<
+  Job,
+  'projectId' | 'requestId' | 'customerId' | 'providerId' | 'title' | 'categoryId' | 'serviceId'
+>;
+
+export type JobChanges = Partial<Omit<Job, 'id' | 'projectId' | 'requestId' | 'customerId' | 'providerId'>>;
+
+export interface JobRepository {
+  create(job: NewJob, at: Date): Promise<Job>;
+  find(jobId: string): Promise<Job | null>;
+  lock(jobId: string): Promise<Job | null>;
+  update(jobId: string, changes: JobChanges, at: Date): Promise<Job>;
+  list(filter: {
+    customerId?: string;
+    providerId?: string;
+    projectId?: string;
+    statuses: JobStatus[];
+  }): Promise<Job[]>;
+  // Jobs whose confirmation window has run out, oldest first.
+  dueForRelease(now: Date, limit: number): Promise<string[]>;
+  addActivity(activity: Omit<JobActivity, 'id'>): Promise<void>;
+  activities(jobId: string): Promise<JobActivity[]>;
+}
+
+export type NewQuote = Omit<
+  Quote,
+  'id' | 'version' | 'status' | 'viewedAt' | 'respondedAt' | 'responseNote' | 'rejectReason' | 'flaggedLines'
+>;
+
+export interface QuoteRepository {
+  // Saves the next version of the job's quote and marks an earlier one still waiting for an answer as replaced.
+  create(quote: NewQuote): Promise<Quote>;
+  find(quoteId: string): Promise<Quote | null>;
+  lock(quoteId: string): Promise<Quote | null>;
+  list(jobId: string): Promise<Quote[]>;
+  latest(jobIds: string[]): Promise<Map<string, Quote>>;
+  update(
+    quoteId: string,
+    changes: Partial<
+      Pick<Quote, 'status' | 'viewedAt' | 'respondedAt' | 'responseNote' | 'rejectReason' | 'flaggedLines'>
+    >,
+  ): Promise<Quote>;
+}
+
+export interface VisitRepository {
+  // Saves a suggested time and closes any earlier one still waiting for an answer.
+  propose(visit: Omit<VisitProposal, 'id' | 'status' | 'respondedAt'>): Promise<VisitProposal>;
+  lock(visitId: string): Promise<VisitProposal | null>;
+  list(jobId: string): Promise<VisitProposal[]>;
+  respond(visitId: string, status: VisitStatus, at: Date): Promise<VisitProposal>;
+}
+
+export interface WorkRepository {
+  replaceTasks(
+    jobId: string,
+    tasks: { title: string; estimateMinutes: number | null }[],
+    at: Date,
+  ): Promise<JobTask[]>;
+  tasks(jobId: string): Promise<JobTask[]>;
+  taskCounts(jobIds: string[]): Promise<Map<string, { done: number; total: number }>>;
+  updateTask(taskId: string, changes: Pick<JobTask, 'doneAt' | 'note'>): Promise<JobTask>;
+  addUpdate(update: Omit<JobUpdate, 'id'>): Promise<JobUpdate>;
+  updates(jobId: string): Promise<JobUpdate[]>;
+  addFiles(files: Omit<JobFile, 'id'>[]): Promise<void>;
+  files(jobId: string, purposes?: FilePurpose[]): Promise<JobFile[]>;
+}
+
+export type NewChange = Pick<
+  ChangeRequest,
+  | 'jobId'
+  | 'initiatedBy'
+  | 'description'
+  | 'status'
+  | 'previousTotalKobo'
+  | 'newTotalKobo'
+  | 'charges'
+  | 'materials'
+  | 'note'
+  | 'needsReview'
+  | 'createdAt'
+>;
+
+export type ChangeChanges = Partial<Omit<ChangeRequest, 'id' | 'jobId' | 'initiatedBy' | 'createdAt'>>;
+
+export interface ChangeRepository {
+  create(change: NewChange): Promise<ChangeRequest>;
+  lock(changeId: string): Promise<ChangeRequest | null>;
+  list(jobId: string): Promise<ChangeRequest[]>;
+  open(jobId: string): Promise<ChangeRequest | null>;
+  update(changeId: string, changes: ChangeChanges): Promise<ChangeRequest>;
+  // Changes waiting for AskMico: big price rises to check, and held transport fares to settle.
+  forAdmin(limit: number): Promise<ChangeRequest[]>;
+}
+
+export interface ActivityInput {
+  actor: Party;
+  actorId: string | null;
+  type: string;
+  data?: Record<string, unknown>;
+}

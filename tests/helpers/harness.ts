@@ -20,6 +20,7 @@ const APP_SCHEMAS = [
   'discovery',
   'payments',
   'projects',
+  'jobs',
 ];
 
 export interface Harness {

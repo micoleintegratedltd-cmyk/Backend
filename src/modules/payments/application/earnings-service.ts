@@ -31,6 +31,16 @@ export class EarningsService {
     private readonly clock: Clock,
   ) {}
 
+  // The summary for a recent period, like '30d' for the last 30 days or '6m' for the last 6 months.
+  forPeriod(userId: string, period: `${number}${'d' | 'm'}`): Promise<EarningsSummary> {
+    const to = this.clock.now();
+    const from = new Date(to);
+    const amount = Number.parseInt(period, 10);
+    if (period.endsWith('d')) from.setUTCDate(from.getUTCDate() - amount);
+    else from.setUTCMonth(from.getUTCMonth() - amount);
+    return this.summary(userId, from, to);
+  }
+
   async summary(userId: string, from: Date, to: Date = this.clock.now()): Promise<EarningsSummary> {
     const account = accounts.providerPayable(userId);
     const repo = this.ledger.repository;

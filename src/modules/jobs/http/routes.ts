@@ -1,0 +1,267 @@
+import { Router, type Response } from 'express';
+import { currentAuth } from '../../../shared/http/auth.js';
+import type { AuthGuards } from '../../identity/index.js';
+import type { JobsServices } from '../application/services.js';
+import { toChangeView, toJobSummary, toJobView } from '../application/views.js';
+import * as schema from './schemas.js';
+
+// /jobs: the work between one customer and one artisan, from the first quote to payment.
+export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
+  const router = Router();
+  const { jobs, quotes, visits, work, changes, context } = services;
+  const customer = guards.requireRole('customer');
+  const artisan = guards.requireRole('artisan');
+  router.use(guards.authenticate);
+
+  // Most actions answer with the whole job as the caller now sees it.
+  const sendJob = async (res: Response, userId: string, jobId: string, status = 200) => {
+    const { job, party } = await jobs.get(userId, jobId);
+    res.status(status).json({ data: await toJobView(context, job, party) });
+  };
+
+  router.get('/', async (req, res) => {
+    const auth = currentAuth(req);
+    const { status, projectId } = schema.listFilter.parse(req.query);
+    const party = auth.role === 'artisan' ? 'provider' : 'customer';
+    const list = await jobs.list(auth.userId, party, status, projectId);
+    const ids = list.map((job) => job.id);
+    const [latest, tasks] = await Promise.all([context.quotes.latest(ids), context.work.taskCounts(ids)]);
+    res.json({
+      data: await Promise.all(
+        list.map((job) => toJobSummary(context, job, party, latest.get(job.id), tasks.get(job.id))),
+      ),
+    });
+  });
+
+  router.post('/', artisan, async (req, res) => {
+    const { requestId } = schema.openJobSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    const job = await jobs.open(userId, requestId);
+    await sendJob(res, userId, job.id, 201);
+  });
+
+  router.post('/:id/files/upload', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const file = schema.uploadSchema.parse(req.body);
+    res.status(201).json({ data: await work.beginUpload(currentAuth(req).userId, id, file) });
+  });
+
+  router.get('/:id', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { job, party } = await jobs.get(currentAuth(req).userId, id);
+    if (party === 'customer') await quotes.markViewed(job);
+    res.json({ data: await toJobView(context, job, party) });
+  });
+
+  router.post('/:id/cancel', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { reason } = schema.reasonSchema.parse(req.body ?? {});
+    const userId = currentAuth(req).userId;
+    await jobs.cancel(userId, id, reason);
+    await sendJob(res, userId, id);
+  });
+
+  // Quotes
+  router.post('/:id/quotes', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.quoteSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await quotes.send(userId, id, input);
+    await sendJob(res, userId, id, 201);
+  });
+
+  router.post('/:id/quotes/keep', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await quotes.keepOriginal(userId, id);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/quotes/:quoteId/accept', customer, async (req, res) => {
+    const { id, quoteId } = schema.quoteParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await quotes.accept(userId, id, quoteId);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/quotes/:quoteId/request-changes', customer, async (req, res) => {
+    const { id, quoteId } = schema.quoteParam.parse(req.params);
+    const input = schema.quoteChangesSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await quotes.requestChanges(userId, id, quoteId, input);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/quotes/:quoteId/reject', customer, async (req, res) => {
+    const { id, quoteId } = schema.quoteParam.parse(req.params);
+    const input = schema.quoteRejectSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await quotes.reject(userId, id, quoteId, input);
+    await sendJob(res, userId, id);
+  });
+
+  // The site visit
+  router.post('/:id/visits', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.visitSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await visits.propose(userId, id, input);
+    await sendJob(res, userId, id, 201);
+  });
+
+  router.post('/:id/visits/:visitId/accept', async (req, res) => {
+    const { id, visitId } = schema.visitParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await visits.accept(userId, id, visitId);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/visit/decline', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { note } = schema.noteSchema.parse(req.body ?? {});
+    const userId = currentAuth(req).userId;
+    await visits.decline(userId, id, note);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/visit/check-in', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await visits.checkIn(userId, id);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/visit/report', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.visitReportSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await visits.report(userId, id, input);
+    await sendJob(res, userId, id);
+  });
+
+  // The work
+  router.put('/:id/tasks', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { tasks } = schema.tasksSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await work.setTasks(userId, id, tasks);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/start', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await work.start(userId, id);
+    await sendJob(res, userId, id);
+  });
+
+  router.patch('/:id/tasks/:taskId', artisan, async (req, res) => {
+    const { id, taskId } = schema.taskParam.parse(req.params);
+    const input = schema.tickSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await work.tick(userId, id, taskId, input);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/updates', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.updateSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await work.postUpdate(userId, id, input);
+    await sendJob(res, userId, id, 201);
+  });
+
+  router.post('/:id/complete', artisan, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.completeSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await work.complete(userId, id, input);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/confirm', customer, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await work.confirm(userId, id);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/dispute', customer, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { reason } = schema.disputeSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await work.dispute(userId, id, reason);
+    await sendJob(res, userId, id);
+  });
+
+  // Changes once work has started
+  router.post('/:id/changes', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const auth = currentAuth(req);
+    if (auth.role === 'artisan')
+      await changes.propose(auth.userId, id, schema.proposeChangeSchema.parse(req.body));
+    else await changes.ask(auth.userId, id, schema.askChangeSchema.parse(req.body).description);
+    await sendJob(res, auth.userId, id, 201);
+  });
+
+  router.post('/:id/changes/:changeId/price', artisan, async (req, res) => {
+    const { id, changeId } = schema.changeParam.parse(req.params);
+    const input = schema.changePriceSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await changes.price(userId, id, changeId, input);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/changes/:changeId/approve', customer, async (req, res) => {
+    const { id, changeId } = schema.changeParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await changes.approve(userId, id, changeId);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/changes/:changeId/decline', customer, async (req, res) => {
+    const { id, changeId } = schema.changeParam.parse(req.params);
+    const input = schema.declineChangeSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await changes.decline(userId, id, changeId, input);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/changes/:changeId/withdraw', async (req, res) => {
+    const { id, changeId } = schema.changeParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await changes.withdraw(userId, id, changeId);
+    await sendJob(res, userId, id);
+  });
+
+  return router;
+}
+
+// /admin/jobs: big price changes to check and held transport fares to settle.
+export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Router {
+  const router = Router();
+  const { changes } = services;
+  router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.get('/changes', async (_req, res) => {
+    res.json({
+      data: (await changes.forAdmin()).map((change) => ({ ...toChangeView(change), jobId: change.jobId })),
+    });
+  });
+
+  router.post('/changes/:id/review', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.reviewChangeSchema.parse(req.body);
+    const change = await changes.review(currentAuth(req).userId, id, input);
+    res.json({ data: { ...toChangeView(change), jobId: change.jobId } });
+  });
+
+  router.post('/changes/:id/settle', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { outcome } = schema.settleHeldSchema.parse(req.body);
+    const change = await changes.settleHeld(currentAuth(req).userId, id, outcome);
+    res.json({ data: { ...toChangeView(change), jobId: change.jobId } });
+  });
+
+  return router;
+}

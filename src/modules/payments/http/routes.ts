@@ -80,6 +80,12 @@ export function bankingRoutes(services: PaymentsServices, guards: AuthGuards): R
     res.json({ data: list.map((payout) => toPayoutView(payout)) });
   });
 
+  // An artisan's earnings over a recent period, for the earnings screen.
+  router.get('/earnings', guards.requireRole('artisan'), async (req, res) => {
+    const { period } = schema.earningsQuery.parse(req.query);
+    res.json({ data: await services.earnings.forPeriod(currentAuth(req).userId, period) });
+  });
+
   return router;
 }
 
