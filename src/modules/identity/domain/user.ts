@@ -166,6 +166,14 @@ export class User {
     this.props.phoneVerifiedAt = now;
   }
 
+  // Removes the password and an unconfirmed phone number from a sign-up whose email was never verified. Used
+  // when the real owner of the email proves it another way, so whoever started that sign-up can't get in.
+  dropUnprovenCredentials(): void {
+    this.props.passwordHash = null;
+    this.props.passwordChangedAt = null;
+    if (!this.props.phoneVerifiedAt) this.props.phone = null;
+  }
+
   setMarketingOptIn(optIn: boolean): void {
     this.props.marketingOptIn = optIn;
   }

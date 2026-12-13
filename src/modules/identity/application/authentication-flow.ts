@@ -6,6 +6,7 @@ import {
   type PasswordHasher,
 } from '../../../shared/crypto/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
+import type { RateLimiter } from '../../../shared/http/rate-limiter.js';
 import type { RequestMeta } from '../../../shared/http/request-meta.js';
 import {
   AppError,
@@ -30,7 +31,7 @@ import type { Role } from '../domain/roles.js';
 import type { User } from '../domain/user.js';
 import type { DeviceService } from './device-service.js';
 import { loginAlertEmail } from './emails.js';
-import { IDENTITY_POLICY } from './policies.js';
+import { IDENTITY_POLICY, RATE_LIMITS } from './policies.js';
 import type { IssuedSession, SessionService } from './session-service.js';
 import { toUserView, type UserView } from './views.js';
 
@@ -71,6 +72,7 @@ export class AuthenticationFlow {
       otp: OtpHasher;
       mailer: Mailer;
       sms: SmsSender;
+      rateLimiter: RateLimiter;
       clock: Clock;
       logger: Logger;
     },
@@ -157,6 +159,11 @@ export class AuthenticationFlow {
     const challenge = await this.loadChallenge(input.challengeToken);
     const user = await this.deps.users.findById(challenge.userId);
     if (!user) throw challengeExpired();
+    await this.deps.rateLimiter.consume(
+      `two-step:${user.id}`,
+      RATE_LIMITS.twoStep,
+      'Too many sign-in code attempts. Try again in an hour.',
+    );
 
     if (!(await this.checkSecondFactor(challenge, user, input.method, input.code))) {
       const attempts = await this.deps.challenges.incrementAttempts(challenge.id);

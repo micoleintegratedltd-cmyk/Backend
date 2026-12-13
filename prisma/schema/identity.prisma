@@ -22,6 +22,7 @@ enum UserStatus {
 enum CodePurpose {
   email_verification
   phone_verification
+  password_setup
 
   @@schema("identity")
 }

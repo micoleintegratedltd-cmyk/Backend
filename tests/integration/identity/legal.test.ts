@@ -91,7 +91,7 @@ describe('terms acceptance (B7, O1) and support (E1)', () => {
         message: 'My code never arrived after signing up.',
       })
       .expect(202);
-    expect(res.body.data.reference).toMatch(/^[0-9A-F]{8}$/);
+    expect(res.body.data.reference).toMatch(/^AM-[0-9A-F]{8}$/);
 
     const row = await h.container.db.prisma.supportMessage.findFirstOrThrow();
     expect(Buffer.from(row.bodyCipher).toString('utf8')).not.toContain('never arrived');

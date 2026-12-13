@@ -23,7 +23,7 @@ export class SupportService {
     const email = Email.parse(input.email);
     const id = newId();
     await this.deps.support.create({ id, userId, email, topic: input.topic, body: input.message.trim() });
-    const reference = id.slice(-8).toUpperCase();
+    const reference = `AM-${id.slice(-8).toUpperCase()}`;
     this.deps.mailer
       .send(
         supportRequestEmail(

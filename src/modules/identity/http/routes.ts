@@ -107,8 +107,8 @@ export function authRoutes(services: IdentityServices, guards: AuthGuards, limit
     '/password/forgot',
     limiter.middleware('forgot', RATE_LIMITS.forgotPassword),
     async (req, res) => {
-      await services.passwords.requestReset(schema.emailOnlySchema.parse(req.body));
-      res.status(202).json({ data: ACCEPTED });
+      const answer = await services.passwords.requestReset(schema.emailOnlySchema.parse(req.body));
+      res.status(202).json({ data: { ...ACCEPTED, ...answer } });
     },
   );
 
@@ -130,14 +130,25 @@ export function authRoutes(services: IdentityServices, guards: AuthGuards, limit
     },
   );
 
+  router.post(
+    '/password/setup-code',
+    authenticate,
+    limiter.middleware('codes', RATE_LIMITS.codes),
+    async (req, res) => {
+      res.status(202).json({ data: await services.passwords.sendSetupCode(currentAuth(req)) });
+    },
+  );
+
   router.post('/password/change', authenticate, async (req, res) => {
     await services.passwords.changePassword(currentAuth(req), schema.changePasswordSchema.parse(req.body));
     res.json({ data: { message: 'Password updated. Other devices were signed out.' } });
   });
 
   router.post('/phone', authenticate, limiter.middleware('codes', RATE_LIMITS.codes), async (req, res) => {
-    const { phone } = schema.phoneSchema.parse(req.body);
-    res.status(202).json({ data: await services.phone.startVerification(currentAuth(req).userId, phone) });
+    const { phone, currentPassword } = schema.phoneSchema.parse(req.body);
+    res.status(202).json({
+      data: await services.phone.startVerification(currentAuth(req).userId, phone, currentPassword),
+    });
   });
 
   router.post(

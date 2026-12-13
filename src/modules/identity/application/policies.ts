@@ -25,4 +25,6 @@ export const RATE_LIMITS = {
   forgotPassword: { points: 10, windowSeconds: 60 * 60 },
   support: { points: 5, windowSeconds: 60 * 60 },
   refresh: { points: 60, windowSeconds: 15 * 60 },
+  // Counted per account across every sign-in attempt, so starting new logins doesn't buy more guesses.
+  twoStep: { points: 10, windowSeconds: 60 * 60 },
 } as const;

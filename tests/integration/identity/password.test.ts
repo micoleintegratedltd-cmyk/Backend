@@ -16,6 +16,11 @@ describe('forgot and change password (D1–D5, AC4)', () => {
   it('answers the same for unknown emails and sends nothing', async () => {
     const res = await forgot('ghost@askmico.test').expect(202);
     expect(res.body.data.message).toContain('If the details match');
+    const known = await forgot((await signUpVerified(h)).email).expect(202);
+    expect(Object.keys(known.body.data)).toEqual(Object.keys(res.body.data));
+    expect(res.body.data.resendAvailableAt).toBe(new Date(h.clock.now().getTime() + 60_000).toISOString());
+    h.mailer.clear();
+    await forgot('ghost@askmico.test').expect(202);
     expect(h.mailer.sent).toHaveLength(0);
   });
 

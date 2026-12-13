@@ -71,6 +71,7 @@ export class GoogleAuthService {
         });
         if (existing.status === 'pending_verification') {
           existing.verifyEmail(this.deps.clock.now());
+          existing.dropUnprovenCredentials();
           await this.deps.users.save(existing);
         }
       });

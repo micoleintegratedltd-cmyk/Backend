@@ -52,7 +52,7 @@ export interface SessionRepository {
   revokeAllForUser(userId: string, reason: string, at: Date, keepFamilyId?: string): Promise<void>;
 }
 
-export type CodePurpose = 'email_verification' | 'phone_verification';
+export type CodePurpose = 'email_verification' | 'phone_verification' | 'password_setup';
 
 export interface VerificationCodeRecord {
   id: string;

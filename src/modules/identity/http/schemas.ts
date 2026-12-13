@@ -49,9 +49,16 @@ export const roleSchema = z.object({ role: z.enum(ROLES) });
 
 export const resetCheckSchema = z.object({ token });
 export const resetSchema = z.object({ token, newPassword: password });
-export const changePasswordSchema = z.object({ currentPassword: password.optional(), newPassword: password });
+export const changePasswordSchema = z.object({
+  currentPassword: password.optional(),
+  code: code.optional(),
+  newPassword: password,
+});
 
-export const phoneSchema = z.object({ phone: z.string().trim().min(7).max(20) });
+export const phoneSchema = z.object({
+  phone: z.string().trim().min(7).max(20),
+  currentPassword: password.optional(),
+});
 export const codeSchema = z.object({ code });
 
 export const toggleWithPasswordSchema = z.object({ enabled: z.boolean(), password: password.optional() });

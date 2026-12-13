@@ -13,8 +13,8 @@ export class InMemoryMailer implements Mailer {
     return this.sent.filter((message) => message.to === address);
   }
 
-  lastCodeFor(address: string): string {
-    const message = this.to(address).findLast((m) => m.tag === 'verification');
+  lastCodeFor(address: string, tag = 'verification'): string {
+    const message = this.to(address).findLast((m) => m.tag === tag);
     const code = message?.text.match(/\b(\d{6})\b/)?.[1];
     if (!code) throw new Error(`No verification code was emailed to ${address}`);
     return code;

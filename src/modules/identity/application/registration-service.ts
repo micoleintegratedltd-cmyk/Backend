@@ -1,4 +1,4 @@
-import type { PasswordHasher } from '../../../shared/crypto/index.js';
+import type { BlindIndex, PasswordHasher } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import { isUniqueViolation } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
@@ -51,6 +51,7 @@ export class RegistrationService {
       flow: AuthenticationFlow;
       sessions: SessionService;
       passwords: PasswordHasher;
+      blindIndex: BlindIndex;
       mailer: Mailer;
       events: EventBus;
       rateLimiter: RateLimiter;
@@ -106,7 +107,8 @@ export class RegistrationService {
   // Checks the code from the sign-up email and signs the new user in.
   async verifyEmail(input: { email: string; code: string }, meta: RequestMeta): Promise<AuthenticatedResult> {
     const email = Email.parse(input.email);
-    await this.deps.rateLimiter.consume(`verify-email:${email.value}`, RATE_LIMITS.codes);
+    const emailKey = this.deps.blindIndex.compute('rate-limit', email.value).toString('hex');
+    await this.deps.rateLimiter.consume(`verify-email:${emailKey}`, RATE_LIMITS.codes);
     const user = await this.deps.users.findByEmail(email);
     if (!user || user.status !== 'pending_verification') throw codeExpired();
 

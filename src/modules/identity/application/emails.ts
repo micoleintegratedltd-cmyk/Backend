@@ -27,6 +27,18 @@ export const verificationCodeEmail = (to: string, name: string, code: string) =>
     'verification',
   );
 
+export const passwordSetupCodeEmail = (to: string, name: string, code: string) =>
+  message(
+    to,
+    `${code} is your AskMico code`,
+    'Set a password',
+    [
+      `Hi ${name}, use this code to add a password to your AskMico account: ${code}`,
+      'The code expires in 10 minutes. If you did not ask for this, someone may be using your account: sign out of all devices and contact support.',
+    ],
+    'password_setup',
+  );
+
 export const passwordResetEmail = (to: string, name: string, url: string) =>
   message(
     to,
