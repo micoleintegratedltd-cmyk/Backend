@@ -18,6 +18,7 @@ import {
 import { createDisputesModule, type DisputesModule } from './modules/disputes/index.js';
 import { createJobsModule, type JobsModule } from './modules/jobs/index.js';
 import { createMessagingModule, type MessagingModule } from './modules/messaging/index.js';
+import { createNotificationsModule, type NotificationsModule } from './modules/notifications/index.js';
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
 import {
@@ -69,6 +70,7 @@ export interface Container {
   reviews: ReviewsModule;
   disputes: DisputesModule;
   messaging: MessagingModule;
+  notifications: NotificationsModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -245,6 +247,20 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     projects: projects.api,
   });
 
+  const notifications = createNotificationsModule({
+    db,
+    clock,
+    events,
+    logger,
+    mailer,
+    sms,
+    guards: identity.guards,
+    identity: identity.api,
+    customers: customers.api,
+    jobs: jobs.api,
+    appUrl: config.appUrl,
+  });
+
   return {
     config,
     logger,
@@ -264,6 +280,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     reviews,
     disputes,
     messaging,
+    notifications,
     routes: [
       ...payments.routes,
       ...artisans.routes,
@@ -276,6 +293,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...reviews.routes,
       ...disputes.routes,
       ...messaging.routes,
+      ...notifications.routes,
     ],
     sweep: async () => {
       await jobs.sweep();

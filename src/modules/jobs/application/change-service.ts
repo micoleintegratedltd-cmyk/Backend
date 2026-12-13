@@ -273,7 +273,7 @@ export class ChangeService {
       actor,
       actorId,
       type,
-      data: { changeId: change.id, newTotalKobo: change.newTotalKobo, ...extra },
+      data: { changeId: change.id, status: change.status, newTotalKobo: change.newTotalKobo, ...extra },
     });
   }
 }
