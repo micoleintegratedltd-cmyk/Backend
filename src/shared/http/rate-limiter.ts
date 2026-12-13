@@ -49,11 +49,6 @@ export class RateLimiter {
     if (!result.allowed) throw new TooManyRequestsError(message, result.retryAfterSeconds);
   }
 
-  // Resets the counter for `key`, for example after a successful login.
-  async reset(key: string): Promise<void> {
-    await this.db.client.rateLimit.deleteMany({ where: { key } });
-  }
-
   // Deletes counters whose window has ended.
   async purgeExpired(): Promise<number> {
     const { count } = await this.db.prisma.rateLimit.deleteMany({

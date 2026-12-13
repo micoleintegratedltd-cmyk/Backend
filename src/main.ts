@@ -15,12 +15,24 @@ function main(): void {
   const container = buildContainer(config);
   const app = createApp(container);
 
+  // Clears out rate-limit counters whose window has ended, so the table doesn't grow forever.
+  const purge = setInterval(
+    () => {
+      container.rateLimiter
+        .purgeExpired()
+        .catch((err: unknown) => container.logger.warn({ err }, 'rate limit purge failed'));
+    },
+    10 * 60 * 1000,
+  );
+  purge.unref();
+
   const server = app.listen(config.port, () => {
     container.logger.info({ port: config.port, env: config.env }, 'askmico api listening');
   });
 
   const stop = (signal: string) => {
     container.logger.info({ signal }, 'shutting down');
+    clearInterval(purge);
     server.close(() => {
       void container.shutdown().finally(() => process.exit(0));
     });

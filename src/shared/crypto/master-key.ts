@@ -3,7 +3,6 @@ import { ml_kem768_x25519 as xwing } from '@noble/post-quantum/hybrid.js';
 import { open, seal } from './aes-gcm.js';
 import { toBytes, type Bytes } from './bytes.js';
 
-export const KEY_WRAP_ALGORITHM = 'x-wing+aes-256-gcm';
 const HKDF_INFO = Buffer.from('askmico/data-key-wrap/v1');
 
 export interface WrappedKey {
