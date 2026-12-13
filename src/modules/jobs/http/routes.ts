@@ -186,14 +186,6 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     await sendJob(res, userId, id);
   });
 
-  router.post('/:id/dispute', customer, async (req, res) => {
-    const { id } = schema.idParam.parse(req.params);
-    const { reason } = schema.disputeSchema.parse(req.body);
-    const userId = currentAuth(req).userId;
-    await work.dispute(userId, id, reason);
-    await sendJob(res, userId, id);
-  });
-
   // Changes once work has started
   router.post('/:id/changes', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);

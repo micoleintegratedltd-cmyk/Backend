@@ -121,8 +121,6 @@ export const completeSchema = z.object({
   photos: photoKeys.min(1, 'Add a photo of the finished work.'),
 });
 
-export const disputeSchema = z.object({ reason: text(10, 2000) });
-
 export const askChangeSchema = z.object({ description: text(5, 2000) });
 
 export const changePriceSchema = z.object({ charges, materials, note: optionalText(1000) });

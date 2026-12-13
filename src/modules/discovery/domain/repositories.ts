@@ -10,6 +10,8 @@ export interface ListingRepository {
   removeAllExcept(providerIds: string[]): Promise<number>;
   search(criteria: SearchCriteria): Promise<SearchHit[]>;
   findMany(providerIds: string[], from: SearchCriteria['point']): Promise<SearchHit[]>;
+  setRating(providerId: string, rating: number, reviewCount: number, at: Date): Promise<void>;
+  addCompletedJob(providerId: string, at: Date): Promise<void>;
 }
 
 export interface SavedProviderRepository {

@@ -73,3 +73,16 @@ model RecentSearch {
   @@map("recent_searches")
   @@schema("discovery")
 }
+
+// Ratings and completed jobs, kept apart from the listing so they survive an artisan being unlisted and
+// listed again.
+model ProviderStats {
+  providerId    String   @id @map("provider_id") @db.Uuid
+  rating        Float    @default(0)
+  reviewCount   Int      @default(0) @map("review_count")
+  completedJobs Int      @default(0) @map("completed_jobs")
+  updatedAt     DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@map("provider_stats")
+  @@schema("discovery")
+}

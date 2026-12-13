@@ -374,32 +374,6 @@ describe('jobs: quotes, the site visit and the work', () => {
     expect(released.timeline.at(-1)).toMatchObject({ type: 'auto_released', actor: 'system' });
   });
 
-  it('holds the money when the customer disputes the finished work', async () => {
-    const customer = await readyCustomer(h);
-    const { jobId } = await workingJob(h, customer, artisan());
-    const [task] = (await viewJob(h, artisan(), jobId)).tasks;
-    await h.http
-      .patch(jobUrl(jobId, `/tasks/${task.id}`))
-      .set(bearer(artisan().accessToken))
-      .send({ done: true });
-    await act(h, artisan(), jobId, '/complete', { photos: [await jobPhoto(h, artisan(), jobId)] }).expect(
-      200,
-    );
-    await act(h, customer, jobId, '/dispute', { reason: 'The sink still leaks after the repair.' }).expect(
-      200,
-    );
-    try {
-      h.clock.advance(48 * 3600);
-      await h.container.sweep();
-    } finally {
-      h.clock.reset();
-    }
-    expect(await viewJob(h, customer, jobId)).toMatchObject({
-      status: 'disputed',
-      money: { escrowKobo: 3_000_000 },
-    });
-  });
-
   it('adds small changes after a top-up, and sends big ones to AskMico first', async () => {
     const customer = await readyCustomer(h);
     const { jobId } = await workingJob(h, customer, artisan());

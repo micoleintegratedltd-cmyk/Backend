@@ -21,6 +21,8 @@ const APP_SCHEMAS = [
   'payments',
   'projects',
   'jobs',
+  'reviews',
+  'disputes',
 ];
 
 export interface Harness {

@@ -15,8 +15,10 @@ import {
   type PaymentGateway,
   type PaymentsModule,
 } from './modules/payments/index.js';
+import { createDisputesModule, type DisputesModule } from './modules/disputes/index.js';
 import { createJobsModule, type JobsModule } from './modules/jobs/index.js';
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
+import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -63,6 +65,8 @@ export interface Container {
   payments: PaymentsModule;
   projects: ProjectsModule;
   jobs: JobsModule;
+  reviews: ReviewsModule;
+  disputes: DisputesModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -208,6 +212,26 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     payments: payments.api,
   });
 
+  const reviews = createReviewsModule({
+    db,
+    clock,
+    events,
+    uploads,
+    guards: identity.guards,
+    identity: identity.api,
+    jobs: jobs.api,
+  });
+
+  const disputes = createDisputesModule({
+    db,
+    clock,
+    events,
+    uploads,
+    signer: crypto.signer,
+    guards: identity.guards,
+    jobs: jobs.api,
+  });
+
   return {
     config,
     logger,
@@ -224,6 +248,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     payments,
     projects,
     jobs,
+    reviews,
+    disputes,
     routes: [
       ...payments.routes,
       ...artisans.routes,
@@ -233,9 +259,12 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...discovery.routes,
       ...projects.routes,
       ...jobs.routes,
+      ...reviews.routes,
+      ...disputes.routes,
     ],
     sweep: async () => {
       await jobs.sweep();
+      await disputes.sweep();
       await payments.sweep();
     },
     shutdown: () => db.disconnect(),

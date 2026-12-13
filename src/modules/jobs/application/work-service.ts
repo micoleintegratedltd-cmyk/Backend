@@ -1,7 +1,14 @@
-import { NotFoundError } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Kobo } from '../../../shared/kernel/index.js';
 import type { PresignedUpload } from '../../../shared/storage/index.js';
-import { changeOpen, photosRequired, tasksRequired, tasksUnfinished } from '../domain/errors.js';
-import { CONFIRM_WINDOW_HOURS, type Job, type Party } from '../domain/job.js';
+import {
+  changeOpen,
+  photosRequired,
+  splitTooLarge,
+  tasksRequired,
+  tasksUnfinished,
+} from '../domain/errors.js';
+import type { ActivityInput } from '../domain/repositories.js';
+import { CONFIRM_WINDOW_HOURS, type DisputeOutcome, type Job, type Party } from '../domain/job.js';
 import type { JobTask, JobUpdate } from '../domain/work.js';
 import { JOB_UPLOAD, type JobSteps, type JobsContext } from './context.js';
 
@@ -151,19 +158,58 @@ export class WorkService {
     });
   }
 
-  // The customer isn't happy with the finished work. The money stays in escrow until AskMico decides.
-  async dispute(customerId: string, jobId: string, reason: string): Promise<Job> {
-    return this.ctx.db.transaction(async () => {
+  // The customer raised a dispute. The money stays in escrow, and any open change or payment request is
+  // dropped, until AskMico decides.
+  async freeze(customerId: string, jobId: string): Promise<Job> {
+    const { db, changes, payments } = this.ctx;
+    return db.transaction(async () => {
       const { job } = await this.steps.lockFor(customerId, jobId, 'customer');
-      this.steps.expect(job, 'awaiting_confirmation');
+      this.steps.expect(job, 'in_progress', 'awaiting_confirmation');
+      const open = await changes.open(jobId);
+      if (open) await changes.update(open.id, { status: 'withdrawn' });
+      await payments.cancelOpen(jobId);
       const disputed = await this.steps.update(job, { status: 'disputed', confirmBy: null });
-      await this.steps.log(job, {
-        actor: 'customer',
-        actorId: customerId,
-        type: 'dispute_raised',
-        data: { reason },
-      });
+      await this.steps.log(job, { actor: 'customer', actorId: customerId, type: 'dispute_raised' });
       return disputed;
+    });
+  }
+
+  // Carries out AskMico's decision on a dispute. Releasing or splitting the money completes the job; a
+  // refund minus the transport fare cancels it.
+  async settleDispute(
+    jobId: string,
+    decision: { outcome: DisputeOutcome; providerKobo?: Kobo; adminId: string },
+  ): Promise<{ providerKobo: Kobo; customerKobo: Kobo }> {
+    const { db, jobs } = this.ctx;
+    return db.transaction(async () => {
+      const job = await jobs.lock(jobId);
+      if (!job) throw new NotFoundError('Job');
+      this.steps.expect(job, 'disputed');
+      const held = await this.steps.escrow(job);
+      const providerKobo =
+        decision.outcome === 'release'
+          ? held
+          : decision.outcome === 'refund_minus_fare'
+            ? Math.min(job.transportKobo ?? 0, held)
+            : (decision.providerKobo ?? 0);
+      if (providerKobo < 0 || providerKobo > held) throw splitTooLarge(held);
+      const customerKobo = held - providerKobo;
+      const reference = `job:${job.id}:dispute`;
+      await this.steps.release(job, providerKobo, `${reference}:release`, 'Dispute decision');
+      await this.steps.refund(job, customerKobo, `${reference}:refund`, 'Dispute decision');
+      const data = { outcome: decision.outcome, providerKobo, customerKobo };
+      if (decision.outcome === 'refund_minus_fare') {
+        const closed = await this.steps.close(job, 'admin', 'dispute_refund');
+        await this.steps.log(closed, {
+          actor: 'admin',
+          actorId: decision.adminId,
+          type: 'dispute_settled',
+          data,
+        });
+      } else {
+        await this.close(job, { actor: 'admin', actorId: decision.adminId, type: 'dispute_settled', data });
+      }
+      return { providerKobo, customerKobo };
     });
   }
 
@@ -185,21 +231,26 @@ export class WorkService {
 
   // Releases everything left in escrow to the artisan and closes the job and the project.
   private async finish(job: Job, actor: Party, actorId: string | null): Promise<Job> {
-    const { projects, events, clock } = this.ctx;
     const held = await this.steps.escrow(job);
     await this.steps.release(job, held, `job:${job.id}:release`, 'Job completed');
+    return this.close(job, {
+      actor,
+      actorId,
+      type: actor === 'system' ? 'auto_released' : 'job_confirmed',
+      data: { releasedKobo: held },
+    });
+  }
+
+  // Marks the job and its project completed once the money has been moved.
+  private async close(job: Job, activity: ActivityInput): Promise<Job> {
+    const { projects, events, clock } = this.ctx;
     const completed = await this.steps.update(job, {
       status: 'completed',
       completedAt: clock.now(),
       confirmBy: null,
     });
     await projects.markCompleted(job.projectId);
-    await this.steps.log(job, {
-      actor,
-      actorId,
-      type: actor === 'system' ? 'auto_released' : 'job_confirmed',
-      data: { releasedKobo: held },
-    });
+    await this.steps.log(job, activity);
     await events.publish('jobs.completed', {
       jobId: job.id,
       projectId: job.projectId,

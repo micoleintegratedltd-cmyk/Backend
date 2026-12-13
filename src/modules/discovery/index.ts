@@ -48,6 +48,12 @@ export function createDiscoveryModule(
     services.projection.refreshQuietly(userId),
   );
   deps.events.subscribe('artisans.kyc_completed', ({ userId }) => services.projection.refreshQuietly(userId));
+  deps.events.subscribe('reviews.provider_rated', ({ providerId, rating, reviewCount }) =>
+    services.projection.recordRating(providerId, rating, reviewCount, deps.clock.now()),
+  );
+  deps.events.subscribe('jobs.completed', ({ providerId }) =>
+    services.projection.recordCompletedJob(providerId, deps.clock.now()),
+  );
 
   return {
     api: {

@@ -42,7 +42,9 @@ function nextActions(
       return customer ? ['cancel'] : ['set_tasks', 'start', 'cancel'];
     case 'in_progress':
       if (openChange) return ['respond_change'];
-      return customer ? ['request_change'] : ['tick_task', 'post_update', 'propose_change', 'complete'];
+      return customer
+        ? ['request_change', 'dispute']
+        : ['tick_task', 'post_update', 'propose_change', 'complete'];
     case 'awaiting_confirmation':
       return customer ? ['confirm', 'dispute'] : [];
     default:

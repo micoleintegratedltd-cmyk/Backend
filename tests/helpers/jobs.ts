@@ -95,3 +95,25 @@ export async function workingJob(h: Harness, customer: SignedInUser, artisan: Si
   await act(h, artisan, visited.jobId, '/start').expect(200);
   return visited;
 }
+
+// Takes a job to the point where the artisan has marked it done and the customer has 24 hours to answer.
+export async function finishedJob(h: Harness, customer: SignedInUser, artisan: SignedInUser) {
+  const working = await workingJob(h, customer, artisan);
+  const [task] = (await viewJob(h, artisan, working.jobId)).tasks as { id: string }[];
+  await h.http
+    .patch(jobUrl(working.jobId, `/tasks/${task!.id}`))
+    .set(bearer(artisan.accessToken))
+    .send({ done: true })
+    .expect(200);
+  await act(h, artisan, working.jobId, '/complete', {
+    photos: [await jobPhoto(h, artisan, working.jobId)],
+  }).expect(200);
+  return working;
+}
+
+// A job the customer has confirmed, so the artisan has been paid and both can leave reviews.
+export async function completedJob(h: Harness, customer: SignedInUser, artisan: SignedInUser) {
+  const finished = await finishedJob(h, customer, artisan);
+  await act(h, customer, finished.jobId, '/confirm').expect(200);
+  return finished;
+}

@@ -1,0 +1,52 @@
+import type { AuditSignature } from '../../../shared/crypto/index.js';
+import type { Case, CaseEvent, CaseFile, CaseKind, CaseStatus } from './case.js';
+
+export type NewCase = Omit<
+  Case,
+  | 'id'
+  | 'providerResponse'
+  | 'respondedAt'
+  | 'outcome'
+  | 'providerKobo'
+  | 'customerKobo'
+  | 'decisionNote'
+  | 'decidedBy'
+  | 'decidedAt'
+  | 'signed'
+  | 'updatedAt'
+>;
+
+export type CaseChanges = Partial<
+  Pick<
+    Case,
+    | 'status'
+    | 'providerResponse'
+    | 'respondedAt'
+    | 'outcome'
+    | 'providerKobo'
+    | 'customerKobo'
+    | 'decisionNote'
+    | 'decidedBy'
+    | 'decidedAt'
+  >
+> & { record?: Record<string, unknown>; signature?: AuditSignature };
+
+export interface CaseRepository {
+  create(item: NewCase): Promise<Case>;
+  find(caseId: string): Promise<Case | null>;
+  lock(caseId: string): Promise<Case | null>;
+  update(caseId: string, changes: CaseChanges, at: Date): Promise<Case>;
+  list(filter: {
+    customerId?: string;
+    providerId?: string;
+    kinds?: CaseKind[];
+    statuses?: CaseStatus[];
+  }): Promise<Case[]>;
+  openDisputeFor(jobId: string): Promise<Case | null>;
+  // Disputes whose artisan didn't respond in time.
+  overdue(now: Date, limit: number): Promise<string[]>;
+  addEvent(event: Omit<CaseEvent, 'id'>): Promise<void>;
+  events(caseId: string): Promise<CaseEvent[]>;
+  addFiles(files: Omit<CaseFile, 'id'>[]): Promise<void>;
+  files(caseId: string): Promise<CaseFile[]>;
+}

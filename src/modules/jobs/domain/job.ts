@@ -40,6 +40,9 @@ export const PAID_STATUSES: JobStatus[] = [
 // The artisan can see the exact address once the customer has paid.
 export const showsExactAddress = (status: JobStatus): boolean => PAID_STATUSES.includes(status);
 
+// What AskMico can decide on a disputed job.
+export type DisputeOutcome = 'release' | 'refund_minus_fare' | 'split';
+
 // How long the customer has to confirm finished work before the money is released anyway.
 export const CONFIRM_WINDOW_HOURS = 24;
 

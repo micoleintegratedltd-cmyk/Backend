@@ -13,6 +13,15 @@ export class ProjectionService {
     private readonly logger: Logger,
   ) {}
 
+  // A customer reviewed the artisan, so their rating changed.
+  recordRating(providerId: string, rating: number, reviewCount: number, at: Date): Promise<void> {
+    return this.listings.setRating(providerId, Math.round(rating * 10) / 10, reviewCount, at);
+  }
+
+  recordCompletedJob(providerId: string, at: Date): Promise<void> {
+    return this.listings.addCompletedJob(providerId, at);
+  }
+
   async refresh(providerId: string): Promise<void> {
     const listing = await this.artisans.getListing(providerId);
     if (!listing) {

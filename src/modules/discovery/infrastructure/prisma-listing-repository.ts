@@ -136,6 +136,34 @@ export class PrismaListingRepository implements ListingRepository {
         travel_state_wide = EXCLUDED.travel_state_wide, verified = EXCLUDED.verified,
         verified_at = EXCLUDED.verified_at, id_verified = EXCLUDED.id_verified,
         search_document = EXCLUDED.search_document, member_since = EXCLUDED.member_since, updated_at = now()`;
+    await this.syncStats(listing.providerId);
+  }
+
+  async setRating(providerId: string, rating: number, reviewCount: number, at: Date): Promise<void> {
+    await this.db.client.providerStats.upsert({
+      where: { providerId },
+      create: { providerId, rating, reviewCount, updatedAt: at },
+      update: { rating, reviewCount, updatedAt: at },
+    });
+    await this.syncStats(providerId);
+  }
+
+  async addCompletedJob(providerId: string, at: Date): Promise<void> {
+    await this.db.client.providerStats.upsert({
+      where: { providerId },
+      create: { providerId, completedJobs: 1, updatedAt: at },
+      update: { completedJobs: { increment: 1 }, updatedAt: at },
+    });
+    await this.syncStats(providerId);
+  }
+
+  // Copies the artisan's rating and job count onto their listing, if they have one.
+  private async syncStats(providerId: string): Promise<void> {
+    await this.db.client.$executeRaw`
+      UPDATE discovery.provider_listings l
+      SET rating = s.rating, review_count = s.review_count, completed_jobs = s.completed_jobs
+      FROM discovery.provider_stats s
+      WHERE s.provider_id = l.provider_id AND l.provider_id = ${providerId}::uuid`;
   }
 
   async remove(providerId: string): Promise<void> {

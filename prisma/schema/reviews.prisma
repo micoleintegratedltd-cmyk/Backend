@@ -1,0 +1,32 @@
+enum ReviewDirection {
+  customer_to_provider
+  provider_to_customer
+
+  @@schema("reviews")
+}
+
+// One side's review of the other after a job is completed. Customers rate the artisan in detail; artisans
+// give the customer an overall rating.
+model Review {
+  id               String          @id @db.Uuid
+  jobId            String          @map("job_id") @db.Uuid
+  authorId         String          @map("author_id") @db.Uuid
+  subjectId        String          @map("subject_id") @db.Uuid
+  direction        ReviewDirection
+  overall          Int
+  quality          Int?
+  punctuality      Int?
+  communication    Int?
+  value            Int?
+  tags             String[]        @default([])
+  text             String?
+  photoKeys        String[]        @default([]) @map("photo_keys")
+  voiceNoteKey     String?         @map("voice_note_key")
+  voiceNoteSeconds Int?            @map("voice_note_seconds")
+  createdAt        DateTime        @map("created_at") @db.Timestamptz(6)
+
+  @@unique([jobId, authorId])
+  @@index([subjectId, direction, createdAt(sort: Desc)])
+  @@map("reviews")
+  @@schema("reviews")
+}

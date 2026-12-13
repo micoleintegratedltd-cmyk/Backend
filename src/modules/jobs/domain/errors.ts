@@ -1,4 +1,4 @@
-import { ConflictError, DomainRuleError } from '../../../shared/kernel/index.js';
+import { ConflictError, DomainRuleError, formatNaira } from '../../../shared/kernel/index.js';
 import type { JobStatus } from './job.js';
 
 export const wrongStage = (status: JobStatus) =>
@@ -62,4 +62,11 @@ export const jobHoldsMoney = () =>
   new ConflictError(
     'job_holds_money',
     'An artisan is booked and paid for this project. Cancel the job instead, so the money is sorted out.',
+  );
+
+export const splitTooLarge = (heldKobo: number) =>
+  new DomainRuleError(
+    'split_too_large',
+    `The artisan's share can't be more than the ${formatNaira(heldKobo)} in escrow.`,
+    [{ path: 'providerKobo', message: "Lower the artisan's share." }],
   );

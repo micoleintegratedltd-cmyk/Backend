@@ -42,7 +42,6 @@ export class ProviderService {
           url: await this.uploads.downloadUrl(photo.key),
         })),
       ),
-      recentReviews: [],
       trust: {
         verified: listing.verified,
         idVerified: listing.idVerified,

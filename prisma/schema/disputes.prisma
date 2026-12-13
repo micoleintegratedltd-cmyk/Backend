@@ -1,0 +1,94 @@
+enum CaseKind {
+  // The customer isn't happy with the work. The job's money is frozen until AskMico decides.
+  dispute
+  // The customer was asked to pay extra outside AskMico. Private to the customer and AskMico.
+  extra_money
+
+  @@schema("disputes")
+}
+
+enum CaseStatus {
+  awaiting_provider
+  under_review
+  resolved
+
+  @@schema("disputes")
+}
+
+enum CaseOutcome {
+  release
+  refund_minus_fare
+  split
+  upheld
+  not_upheld
+
+  @@schema("disputes")
+}
+
+// A case AskMico looks into. The admin's decision is signed with ML-DSA-65, so any later tampering shows up.
+model DisputeCase {
+  id                 String       @id @db.Uuid
+  kind               CaseKind
+  jobId              String       @map("job_id") @db.Uuid
+  customerId         String       @map("customer_id") @db.Uuid
+  providerId         String       @map("provider_id") @db.Uuid
+  status             CaseStatus
+  reason             String
+  description        String
+  amountKobo         BigInt?      @map("amount_kobo")
+  askedBy            String?      @map("asked_by")
+  askedVia           String?      @map("asked_via")
+  respondBy          DateTime?    @map("respond_by") @db.Timestamptz(6)
+  providerResponse   String?      @map("provider_response")
+  respondedAt        DateTime?    @map("responded_at") @db.Timestamptz(6)
+  outcome            CaseOutcome?
+  providerKobo       BigInt?      @map("provider_kobo")
+  customerKobo       BigInt?      @map("customer_kobo")
+  decisionNote       String?      @map("decision_note")
+  decidedBy          String?      @map("decided_by") @db.Uuid
+  decidedAt          DateTime?    @map("decided_at") @db.Timestamptz(6)
+  record             Json?
+  signature          Bytes?
+  signatureKeyId     String?      @map("signature_key_id")
+  signatureAlgorithm String?      @map("signature_algorithm")
+  createdAt          DateTime     @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([status, respondBy])
+  @@index([jobId])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([providerId, createdAt(sort: Desc)])
+  @@map("cases")
+  @@schema("disputes")
+}
+
+// What happened on a case, in order.
+model CaseEvent {
+  id        String   @id @db.Uuid
+  caseId    String   @map("case_id") @db.Uuid
+  actor     String
+  actorId   String?  @map("actor_id") @db.Uuid
+  type      String
+  note      String?
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([caseId, createdAt])
+  @@map("events")
+  @@schema("disputes")
+}
+
+// Evidence for a case: photos, videos or documents from either side.
+model CaseFile {
+  id          String   @id @db.Uuid
+  caseId      String   @map("case_id") @db.Uuid
+  uploadedBy  String   @map("uploaded_by") @db.Uuid
+  key         String
+  contentType String   @map("content_type")
+  size        Int
+  createdAt   DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([caseId, createdAt])
+  @@map("files")
+  @@schema("disputes")
+}
