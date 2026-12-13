@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JOB_STATUSES } from '../domain/job.js';
 import { CHARGE_KINDS, QUOTE_REJECT_REASONS } from '../domain/quote.js';
 import { CHANGE_DECLINE_REASONS } from '../domain/work.js';
 
@@ -24,6 +25,17 @@ const amount = z.number().int().min(0).max(5_000_000_000);
 export const listFilter = z.object({
   status: z.enum(['active', 'completed', 'cancelled', 'all']).default('active'),
   projectId: z.uuid().optional(),
+});
+
+export const adminSearch = z.object({
+  status: z.enum(JOB_STATUSES).optional(),
+  // A booking reference like JB-7F3A91C2, or just its last eight characters.
+  reference: z
+    .string()
+    .trim()
+    .regex(/^(JB-)?[0-9a-f]{8}$/i)
+    .transform((v) => v.slice(-8).toLowerCase())
+    .optional(),
 });
 
 export const openJobSchema = z.object({ requestId: z.uuid() });

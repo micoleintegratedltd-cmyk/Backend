@@ -60,6 +60,8 @@ export interface PaymentRepository {
   listForJob(jobId: string): Promise<Payment[]>;
   listForPayer(payerId: string, limit: number): Promise<Payment[]>;
   listByStatus(status: PaymentStatus, method: PaymentMethod | null, limit: number): Promise<Payment[]>;
+  // Newest first, for the admin transaction list.
+  recent(filter: { status?: PaymentStatus; method?: PaymentMethod; limit: number }): Promise<Payment[]>;
   cancelOpen(jobId: string): Promise<number>;
   // How much has gone back to each of these payments, by card or by bank.
   refundedByPayment(paymentIds: string[]): Promise<Map<string, Kobo>>;
@@ -83,6 +85,7 @@ export interface PayoutRepository {
   attachBank(recipientId: string, bank: BankSnapshot, now: Date): Promise<string[]>;
   listForRecipient(recipientId: string, limit: number): Promise<Payout[]>;
   listByStatus(status: PayoutStatus, limit: number): Promise<Payout[]>;
+  recent(filter: { status?: PayoutStatus; limit: number }): Promise<Payout[]>;
   // Money on its way to the user right now.
   inFlight(recipientId: string): Promise<Kobo>;
 }

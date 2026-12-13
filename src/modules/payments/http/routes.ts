@@ -89,11 +89,25 @@ export function bankingRoutes(services: PaymentsServices, guards: AuthGuards): R
   return router;
 }
 
-// /admin/payments: checking bank transfer receipts and sending failed payouts again.
+// /admin/payments: every payment in and out, checking bank transfer receipts, and sending failed payouts again.
 export function adminPaymentRoutes(services: PaymentsServices, guards: AuthGuards): Router {
   const router = Router();
   const { payments, payouts } = services;
   router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.get('/transactions', async (req, res) => {
+    const list = await payments.listRecent(schema.transactionFilter.parse(req.query));
+    res.json({
+      data: await Promise.all(
+        list.map(async (payment) => ({ ...(await toPaymentView(payment, payments)), payerId: payment.payerId })),
+      ),
+    });
+  });
+
+  router.get('/payouts', async (req, res) => {
+    const { status } = schema.payoutFilter.parse(req.query);
+    res.json({ data: (await payouts.listRecent(status)).map((payout) => toPayoutView(payout, true)) });
+  });
 
   router.get('/transfers', async (_req, res) => {
     const list = await payments.listAwaitingReview();
@@ -120,7 +134,7 @@ export function adminPaymentRoutes(services: PaymentsServices, guards: AuthGuard
 
   router.post('/payouts/:id/retry', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
-    res.json({ data: toPayoutView(await payouts.retry(id), true) });
+    res.json({ data: toPayoutView(await payouts.retry(id, currentAuth(req).userId), true) });
   });
 
   return router;

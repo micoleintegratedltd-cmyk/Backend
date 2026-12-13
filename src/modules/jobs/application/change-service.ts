@@ -106,12 +106,24 @@ export class ChangeService {
     changeId: string,
     input: { approve: boolean; note: string | null },
   ): Promise<ChangeRequest> {
-    const { db, jobs, changes, clock } = this.ctx;
+    const { db, jobs, changes, clock, decisions } = this.ctx;
     return db.transaction(async () => {
       const change = await changes.lock(changeId);
       if (!change) throw new NotFoundError('Change');
       const job = (await jobs.lock(change.jobId))!;
       if (change.status !== 'awaiting_review') throw changeNotOpen();
+      await decisions.record({
+        adminId,
+        action: input.approve ? 'jobs.change_approved' : 'jobs.change_rejected',
+        subjectType: 'change',
+        subjectId: changeId,
+        details: {
+          jobId: job.id,
+          previousTotalKobo: change.previousTotalKobo,
+          newTotalKobo: change.newTotalKobo,
+          note: input.note,
+        },
+      });
       const reviewed = await changes.update(changeId, {
         status: input.approve ? 'awaiting_customer' : 'rejected',
         reviewedBy: adminId,
@@ -218,12 +230,19 @@ export class ChangeService {
     changeId: string,
     outcome: 'provider' | 'customer',
   ): Promise<ChangeRequest> {
-    const { db, jobs, changes, clock } = this.ctx;
+    const { db, jobs, changes, clock, decisions } = this.ctx;
     return db.transaction(async () => {
       const change = await changes.lock(changeId);
       if (!change) throw new NotFoundError('Change');
       if (!change.heldKobo || change.settledAt) throw changeNotOpen();
       const job = (await jobs.lock(change.jobId))!;
+      await decisions.record({
+        adminId,
+        action: 'jobs.held_fare_settled',
+        subjectType: 'change',
+        subjectId: changeId,
+        details: { jobId: job.id, heldKobo: change.heldKobo, paidTo: outcome },
+      });
       const reference = `change:${change.id}:held`;
       if (outcome === 'provider') await this.steps.release(job, change.heldKobo, reference, 'Transport fare');
       else await this.steps.refund(job, change.heldKobo, reference, 'Held fare refunded');

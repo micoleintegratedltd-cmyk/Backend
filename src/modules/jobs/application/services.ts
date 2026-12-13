@@ -1,3 +1,4 @@
+import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Clock } from '../../../shared/kernel/index.js';
@@ -32,6 +33,7 @@ export interface JobsDependencies {
   discovery: DiscoveryApi;
   projects: ProjectsApi;
   payments: PaymentsApi;
+  decisions: DecisionLog;
 }
 
 export interface JobsServices {

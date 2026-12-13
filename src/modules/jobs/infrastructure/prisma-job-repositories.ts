@@ -99,6 +99,25 @@ export class PrismaJobRepository implements JobRepository {
     return rows.map(toJob);
   }
 
+  async search(filter: { statuses?: JobStatus[]; idSuffix?: string; limit: number }): Promise<Job[]> {
+    // Prisma can't run LIKE on a uuid column, so the reference is matched in SQL first.
+    const ids = filter.idSuffix
+      ? (
+          await this.db.client.$queryRaw<{ id: string }[]>`
+            SELECT id FROM jobs.jobs WHERE id::text LIKE ${'%' + filter.idSuffix} LIMIT ${filter.limit}`
+        ).map((row) => row.id)
+      : undefined;
+    const rows = await this.db.client.job.findMany({
+      where: {
+        id: ids ? { in: ids } : undefined,
+        status: filter.statuses ? { in: filter.statuses } : undefined,
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: filter.limit,
+    });
+    return rows.map(toJob);
+  }
+
   async dueForRelease(now: Date, limit: number): Promise<string[]> {
     const rows = await this.db.client.job.findMany({
       where: { status: 'awaiting_confirmation', confirmBy: { lte: now } },

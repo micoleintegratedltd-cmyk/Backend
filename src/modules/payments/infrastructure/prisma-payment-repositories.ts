@@ -96,6 +96,15 @@ export class PrismaPaymentRepository implements PaymentRepository {
     return rows.map(toPayment);
   }
 
+  async recent(filter: { status?: PaymentStatus; method?: PaymentMethod; limit: number }) {
+    const rows = await this.db.client.payment.findMany({
+      where: { status: filter.status, method: filter.method },
+      orderBy: { createdAt: 'desc' },
+      take: filter.limit,
+    });
+    return rows.map(toPayment);
+  }
+
   async cancelOpen(jobId: string): Promise<number> {
     const { count } = await this.db.client.payment.updateMany({
       where: { jobId, status: 'pending' },
@@ -227,6 +236,15 @@ export class PrismaPayoutRepository implements PayoutRepository {
       where: { status },
       orderBy: { createdAt: 'asc' },
       take: limit,
+    });
+    return rows.map((row) => this.toPayout(row));
+  }
+
+  async recent(filter: { status?: PayoutStatus; limit: number }): Promise<Payout[]> {
+    const rows = await this.db.client.payout.findMany({
+      where: { status: filter.status },
+      orderBy: { createdAt: 'desc' },
+      take: filter.limit,
     });
     return rows.map((row) => this.toPayout(row));
   }

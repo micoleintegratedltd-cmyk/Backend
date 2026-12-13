@@ -1,3 +1,4 @@
+import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
@@ -14,7 +15,13 @@ import {
   paymentNotYours,
 } from '../domain/errors.js';
 import { accounts } from '../domain/ledger.js';
-import { isOpen, type Payment, type PaymentPurpose } from '../domain/payment.js';
+import {
+  isOpen,
+  type Payment,
+  type PaymentMethod,
+  type PaymentPurpose,
+  type PaymentStatus,
+} from '../domain/payment.js';
 import type { PaymentRepository } from '../domain/repositories.js';
 import type { Ledger } from './ledger.js';
 import type { EscrowBankAccount, PaymentGateway } from './ports.js';
@@ -46,6 +53,7 @@ export interface PaymentServiceDeps {
   clock: Clock;
   logger: Logger;
   payouts: PayoutService;
+  decisions: DecisionLog;
 }
 
 // Collects customers' money into escrow, by Payaza checkout or by bank transfer with a receipt.
@@ -156,15 +164,30 @@ export class PaymentService {
     return this.deps.payments.listByStatus('submitted', 'bank_transfer', 100);
   }
 
+  listRecent(filter: { status?: PaymentStatus; method?: PaymentMethod }): Promise<Payment[]> {
+    return this.deps.payments.recent({ ...filter, limit: 100 });
+  }
+
   async confirmTransfer(paymentId: string, adminId: string): Promise<Payment> {
-    const payment = await this.get(paymentId);
-    if (payment.status !== 'submitted') throw paymentNotSubmitted();
-    await this.settle(paymentId, { providerReference: null, channel: 'bank_transfer', reviewedBy: adminId });
+    const { db, payments, decisions } = this.deps;
+    await db.transaction(async () => {
+      const payment = await payments.lock(paymentId);
+      if (!payment) throw new NotFoundError('Payment');
+      if (payment.status !== 'submitted') throw paymentNotSubmitted();
+      await this.settle(paymentId, { providerReference: null, channel: 'bank_transfer', reviewedBy: adminId });
+      await decisions.record({
+        adminId,
+        action: 'payments.transfer_confirmed',
+        subjectType: 'payment',
+        subjectId: paymentId,
+        details: { jobId: payment.jobId, amountKobo: payment.amountKobo, receiptKey: payment.receiptKey },
+      });
+    });
     return this.get(paymentId);
   }
 
   async rejectTransfer(paymentId: string, adminId: string, reason: string): Promise<Payment> {
-    const { db, payments, events } = this.deps;
+    const { db, payments, events, decisions } = this.deps;
     return db.transaction(async () => {
       const payment = await payments.lock(paymentId);
       if (!payment) throw new NotFoundError('Payment');
@@ -173,6 +196,13 @@ export class PaymentService {
         status: 'pending',
         reviewedBy: adminId,
         rejectionReason: reason,
+      });
+      await decisions.record({
+        adminId,
+        action: 'payments.transfer_rejected',
+        subjectType: 'payment',
+        subjectId: paymentId,
+        details: { jobId: payment.jobId, amountKobo: payment.amountKobo, receiptKey: payment.receiptKey, reason },
       });
       await events.publish('payments.transfer_rejected', {
         paymentId,

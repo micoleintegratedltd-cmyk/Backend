@@ -6,6 +6,7 @@ import {
   type ArtisansModule,
   type KycProvider,
 } from './modules/artisans/index.js';
+import { createAuditModule, type AuditModule } from './modules/audit/index.js';
 import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
 import { createCustomersModule, type CustomersModule } from './modules/customers/index.js';
 import { createDiscoveryModule, type DiscoveryModule } from './modules/discovery/index.js';
@@ -27,6 +28,7 @@ import {
   type GoogleIdTokenVerifier,
   type IdentityModule,
 } from './modules/identity/index.js';
+import { DecisionLog } from './shared/audit/index.js';
 import {
   createCryptoServices,
   type CryptoServices,
@@ -71,6 +73,7 @@ export interface Container {
   disputes: DisputesModule;
   messaging: MessagingModule;
   notifications: NotificationsModule;
+  audit: AuditModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -100,6 +103,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
   const db = new Database(createPrismaClient(config.databaseUrl));
   const clock = overrides.clock ?? systemClock;
   const crypto = createCryptoServices(config.crypto, overrides.passwordOptions);
+  const decisions = new DecisionLog(db, crypto.signer, clock);
   const events = new EventBus();
   const rateLimiter = new RateLimiter(db, clock);
 
@@ -188,6 +192,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     gateway: paymentGateway,
     escrowBank: config.escrowBank,
     commissionPercent: config.commissionPercent,
+    decisions,
   });
 
   const projects = createProjectsModule({
@@ -214,6 +219,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     discovery: discovery.api,
     projects: projects.api,
     payments: payments.api,
+    decisions,
   });
 
   const reviews = createReviewsModule({
@@ -261,6 +267,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     appUrl: config.appUrl,
   });
 
+  const audit = createAuditModule({ decisions, guards: identity.guards });
+
   return {
     config,
     logger,
@@ -281,6 +289,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     disputes,
     messaging,
     notifications,
+    audit,
     routes: [
       ...payments.routes,
       ...artisans.routes,
@@ -294,6 +303,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...disputes.routes,
       ...messaging.routes,
       ...notifications.routes,
+      ...audit.routes,
     ],
     sweep: async () => {
       await jobs.sweep();

@@ -9,6 +9,15 @@ export const uploadSchema = z.object({
 
 export const transferSchema = z.object({ receiptKey: z.string().min(10).max(300) });
 
+export const transactionFilter = z.object({
+  status: z.enum(['pending', 'submitted', 'succeeded', 'failed', 'cancelled']).optional(),
+  method: z.enum(['checkout', 'bank_transfer']).optional(),
+});
+
+export const payoutFilter = z.object({
+  status: z.enum(['awaiting_bank_account', 'pending', 'processing', 'succeeded', 'failed']).optional(),
+});
+
 export const rejectSchema = z.object({ reason: z.string().trim().min(3).max(500) });
 
 export const bankAccountSchema = z.object({

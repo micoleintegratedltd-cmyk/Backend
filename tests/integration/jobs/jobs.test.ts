@@ -437,6 +437,14 @@ describe('jobs: quotes, the site visit and the work', () => {
       .send({ outcome: 'provider' })
       .expect(200);
     expect(await h.container.payments.api.escrowBalance(jobId)).toBe(0);
+    const decisions = await h.http
+      .get(`/api/v1/admin/decisions?subjectId=${big.id}`)
+      .set(bearer(admin.accessToken))
+      .expect(200);
+    expect(decisions.body.data).toMatchObject([
+      { action: 'jobs.held_fare_settled', details: { heldKobo: 500_000, paidTo: 'provider' }, intact: true },
+      { action: 'jobs.change_approved', details: { jobId }, intact: true },
+    ]);
   });
 
   it('lets the customer cancel before work starts, keeping the fare for the artisan after the visit', async () => {

@@ -1,3 +1,4 @@
+import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { CryptoServices } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
@@ -32,6 +33,7 @@ export interface PaymentsDependencies {
   gateway: PaymentGateway | null;
   escrowBank: EscrowBankAccount | null;
   commissionPercent: number;
+  decisions: DecisionLog;
 }
 
 export interface PaymentsServices {
@@ -58,6 +60,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
     events,
     clock,
     logger,
+    decisions: deps.decisions,
   });
   return {
     ledger,
@@ -74,6 +77,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
       clock,
       logger,
       payouts,
+      decisions: deps.decisions,
     }),
     escrow: new EscrowService({
       db,

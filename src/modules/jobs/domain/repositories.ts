@@ -29,6 +29,8 @@ export interface JobRepository {
     projectId?: string;
     statuses: JobStatus[];
   }): Promise<Job[]>;
+  // Every job, for admins. idSuffix is the tail of the id that a JB- reference shows.
+  search(filter: { statuses?: JobStatus[]; idSuffix?: string; limit: number }): Promise<Job[]>;
   // Jobs whose confirmation window has run out, oldest first.
   dueForRelease(now: Date, limit: number): Promise<string[]>;
   addActivity(activity: Omit<JobActivity, 'id'>): Promise<void>;

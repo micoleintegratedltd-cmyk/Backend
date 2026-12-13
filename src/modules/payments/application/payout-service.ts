@@ -1,10 +1,11 @@
+import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import { addSeconds, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import { payoutNotRetryable } from '../domain/errors.js';
 import { accounts } from '../domain/ledger.js';
-import { MAX_PAYOUT_ATTEMPTS, retryDelaySeconds, type BankSnapshot, type Payout } from '../domain/payment.js';
+import { MAX_PAYOUT_ATTEMPTS, retryDelaySeconds, type BankSnapshot, type Payout, type PayoutStatus } from '../domain/payment.js';
 import type { BankAccountRepository, NewPayout, PayoutRepository } from '../domain/repositories.js';
 import type { Ledger } from './ledger.js';
 import type { PaymentGateway } from './ports.js';
@@ -21,6 +22,7 @@ export interface PayoutServiceDeps {
   events: EventBus;
   clock: Clock;
   logger: Logger;
+  decisions: DecisionLog;
 }
 
 // Sends money to users' bank accounts and keeps trying until it lands or we give up.
@@ -117,13 +119,25 @@ export class PayoutService {
   }
 
   // An admin sends a payout again after it failed for good.
-  async retry(payoutId: string): Promise<Payout> {
-    const { db, payouts } = this.deps;
+  async retry(payoutId: string, adminId: string): Promise<Payout> {
+    const { db, payouts, decisions } = this.deps;
     const payout = await db.transaction(async () => {
       const current = await payouts.lock(payoutId);
       if (!current) throw new NotFoundError('Payout');
       if (current.status !== 'failed') throw payoutNotRetryable();
       const bank = current.bank ?? (await this.currentBank(current.recipientId));
+      await decisions.record({
+        adminId,
+        action: 'payments.payout_retried',
+        subjectType: 'payout',
+        subjectId: payoutId,
+        details: {
+          recipientId: current.recipientId,
+          amountKobo: current.amountKobo,
+          failedAttempts: current.attempts,
+          lastError: current.lastError,
+        },
+      });
       return payouts.update(payoutId, {
         status: bank ? 'pending' : 'awaiting_bank_account',
         bank,
@@ -137,6 +151,10 @@ export class PayoutService {
 
   listForRecipient(userId: string): Promise<Payout[]> {
     return this.deps.payouts.listForRecipient(userId, 50);
+  }
+
+  listRecent(status?: PayoutStatus): Promise<Payout[]> {
+    return this.deps.payouts.recent({ status, limit: 100 });
   }
 
   listFailed(): Promise<Payout[]> {

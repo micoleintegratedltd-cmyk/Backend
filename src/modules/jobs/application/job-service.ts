@@ -76,6 +76,21 @@ export class JobService {
   }
 
   // Either side can pull out before work starts. Who gets the money depends on how far things got.
+  // Admins look bookings up by the tail of their JB- reference, by status, or both.
+  search(filter: { idSuffix?: string; status?: JobStatus }): Promise<Job[]> {
+    return this.ctx.jobs.search({
+      idSuffix: filter.idSuffix,
+      statuses: filter.status ? [filter.status] : undefined,
+      limit: 50,
+    });
+  }
+
+  async forAdmin(jobId: string): Promise<Job> {
+    const job = await this.ctx.jobs.find(jobId);
+    if (!job) throw new NotFoundError('Job');
+    return job;
+  }
+
   async cancel(userId: string, jobId: string, reason: string | null): Promise<Job> {
     return this.ctx.db.transaction(async () => {
       const { job, party } = await this.steps.lockFor(userId, jobId, 'customer', 'provider');

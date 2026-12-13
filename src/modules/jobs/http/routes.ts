@@ -2,7 +2,13 @@ import { Router, type Response } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { JobsServices } from '../application/services.js';
-import { toChangeView, toJobSummary, toJobView } from '../application/views.js';
+import {
+  toAdminJobRow,
+  toAdminJobView,
+  toChangeView,
+  toJobSummary,
+  toJobView,
+} from '../application/views.js';
 import * as schema from './schemas.js';
 
 // /jobs: the work between one customer and one artisan, from the first quote to payment.
@@ -236,11 +242,17 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   return router;
 }
 
-// /admin/jobs: big price changes to check and held transport fares to settle.
+// /admin/jobs: looking up bookings, checking big price changes and settling held transport fares.
 export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Router {
   const router = Router();
-  const { changes } = services;
+  const { changes, jobs, context } = services;
   router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.get('/', async (req, res) => {
+    const { status, reference } = schema.adminSearch.parse(req.query);
+    const list = await jobs.search({ status, idSuffix: reference });
+    res.json({ data: await Promise.all(list.map((job) => toAdminJobRow(context, job))) });
+  });
 
   router.get('/changes', async (_req, res) => {
     res.json({
@@ -260,6 +272,12 @@ export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Rout
     const { outcome } = schema.settleHeldSchema.parse(req.body);
     const change = await changes.settleHeld(currentAuth(req).userId, id, outcome);
     res.json({ data: { ...toChangeView(change), jobId: change.jobId } });
+  });
+
+  // Registered after /changes so that path isn't read as a job id.
+  router.get('/:id', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await toAdminJobView(context, await jobs.forAdmin(id)) });
   });
 
   return router;

@@ -9,3 +9,24 @@ model RateLimit {
   @@map("rate_limits")
   @@schema("platform")
 }
+
+// A signed record of every admin decision that moves money or changes someone's case: confirming a bank
+// transfer, retrying a payout, checking a change, settling a held fare. Signed with ML-DSA-65, so any later
+// tampering shows up.
+model AdminDecision {
+  id                 String   @id @db.Uuid
+  adminId            String   @map("admin_id") @db.Uuid
+  action             String
+  subjectType        String   @map("subject_type")
+  subjectId          String   @map("subject_id") @db.Uuid
+  record             Json
+  signature          Bytes
+  signatureKeyId     String   @map("signature_key_id")
+  signatureAlgorithm String   @map("signature_algorithm")
+  createdAt          DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([subjectId, createdAt(sort: Desc)])
+  @@index([adminId, createdAt(sort: Desc)])
+  @@map("admin_decisions")
+  @@schema("platform")
+}

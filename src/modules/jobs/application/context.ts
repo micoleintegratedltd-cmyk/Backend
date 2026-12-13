@@ -1,3 +1,4 @@
+import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import { NotFoundError, type Clock, type Kobo } from '../../../shared/kernel/index.js';
@@ -36,6 +37,7 @@ export interface JobsContext {
   discovery: DiscoveryApi;
   projects: ProjectsApi;
   payments: PaymentsApi;
+  decisions: DecisionLog;
   jobs: JobRepository;
   quotes: QuoteRepository;
   visits: VisitRepository;
