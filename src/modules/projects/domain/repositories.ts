@@ -4,6 +4,7 @@ import type {
   Project,
   ProjectAddress,
   ProjectRequest,
+  ProjectStatus,
   RequestStatus,
 } from './project.js';
 
@@ -31,7 +32,7 @@ export interface ProjectRepository {
   find(projectId: string): Promise<Project | null>;
   lock(projectId: string): Promise<Project | null>;
   update(projectId: string, changes: ProjectChanges): Promise<Project>;
-  listForCustomer(customerId: string, limit: number): Promise<Project[]>;
+  listForCustomer(customerId: string, limit: number, statuses?: ProjectStatus[]): Promise<Project[]>;
   countForCustomer(customerId: string): Promise<number>;
   address(projectId: string): Promise<ProjectAddress | null>;
   addAttachments(

@@ -15,6 +15,7 @@ import {
   PrismaWorkRepository,
 } from '../infrastructure/prisma-job-repositories.js';
 import { ChangeService } from './change-service.js';
+import { DashboardService } from './dashboard-service.js';
 import { JobSteps, type JobsContext } from './context.js';
 import { JobService } from './job-service.js';
 import { QuoteService } from './quote-service.js';
@@ -40,6 +41,7 @@ export interface JobsServices {
   visits: VisitService;
   work: WorkService;
   changes: ChangeService;
+  dashboard: DashboardService;
 }
 
 export function createJobsServices(deps: JobsDependencies): JobsServices {
@@ -59,5 +61,6 @@ export function createJobsServices(deps: JobsDependencies): JobsServices {
     visits: new VisitService(context, steps),
     work: new WorkService(context, steps),
     changes: new ChangeService(context, steps),
+    dashboard: new DashboardService(context),
   };
 }

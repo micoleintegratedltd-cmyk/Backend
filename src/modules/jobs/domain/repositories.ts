@@ -61,6 +61,8 @@ export interface VisitRepository {
   lock(visitId: string): Promise<VisitProposal | null>;
   list(jobId: string): Promise<VisitProposal[]>;
   respond(visitId: string, status: VisitStatus, at: Date): Promise<VisitProposal>;
+  // Who suggested the visit time still waiting for an answer, for each job.
+  pendingProposers(jobIds: string[]): Promise<Map<string, Party>>;
 }
 
 export interface WorkRepository {
@@ -100,6 +102,7 @@ export interface ChangeRepository {
   lock(changeId: string): Promise<ChangeRequest | null>;
   list(jobId: string): Promise<ChangeRequest[]>;
   open(jobId: string): Promise<ChangeRequest | null>;
+  openFor(jobIds: string[]): Promise<Map<string, ChangeRequest>>;
   update(changeId: string, changes: ChangeChanges): Promise<ChangeRequest>;
   // Changes waiting for AskMico: big price rises to check, and held transport fares to settle.
   forAdmin(limit: number): Promise<ChangeRequest[]>;

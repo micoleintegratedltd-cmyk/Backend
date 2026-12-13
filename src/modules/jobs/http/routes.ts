@@ -33,6 +33,13 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     });
   });
 
+  // The home screen for whoever is signed in. Registered before /:id so it isn't read as a job id.
+  router.get('/dashboard', async (req, res) => {
+    const auth = currentAuth(req);
+    const party = auth.role === 'artisan' ? 'provider' : 'customer';
+    res.json({ data: await services.dashboard.forUser(auth.userId, party) });
+  });
+
   router.post('/', artisan, async (req, res) => {
     const { requestId } = schema.openJobSchema.parse(req.body);
     const userId = currentAuth(req).userId;

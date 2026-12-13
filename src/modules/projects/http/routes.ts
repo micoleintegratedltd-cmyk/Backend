@@ -12,7 +12,8 @@ export function projectRoutes(services: ProjectsServices, guards: AuthGuards): R
   router.use(guards.authenticate, guards.requireRole('customer'));
 
   router.get('/', async (req, res) => {
-    const list = await projects.list(currentAuth(req).userId);
+    const { tab } = schema.projectTab.parse(req.query);
+    const list = await projects.list(currentAuth(req).userId, tab);
     const counts = await views.requests.countByStatus(list.map((project) => project.id));
     res.json({
       data: await Promise.all(

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { DECLINE_REASONS, MAX_ATTACHMENTS, PROJECT_BUDGETS, TIME_SLOTS } from '../domain/project.js';
+import {
+  DECLINE_REASONS,
+  MAX_ATTACHMENTS,
+  PROJECT_BUDGETS,
+  PROJECT_TABS,
+  TIME_SLOTS,
+} from '../domain/project.js';
 
 export const idParam = z.object({ id: z.uuid() });
 
@@ -53,3 +59,9 @@ export const declineSchema = z
     message: 'Write your reason.',
     path: ['note'],
   });
+
+export const projectTab = z.object({
+  tab: z
+    .enum(Object.keys(PROJECT_TABS) as [keyof typeof PROJECT_TABS, ...(keyof typeof PROJECT_TABS)[]])
+    .default('all'),
+});

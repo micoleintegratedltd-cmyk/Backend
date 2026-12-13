@@ -17,8 +17,10 @@ import {
   attachmentKind,
   MATCH_SIZE,
   MAX_ATTACHMENTS,
+  PROJECT_TABS,
   type Project,
   type ProjectBudget,
+  type ProjectTab,
   type TimeSlot,
 } from '../domain/project.js';
 import type { ProjectRepository, RequestRepository } from '../domain/repositories.js';
@@ -168,8 +170,9 @@ export class ProjectService {
     return project;
   }
 
-  list(customerId: string): Promise<Project[]> {
-    return this.deps.projects.listForCustomer(customerId, 100);
+  list(customerId: string, tab: ProjectTab = 'all'): Promise<Project[]> {
+    const statuses = PROJECT_TABS[tab];
+    return this.deps.projects.listForCustomer(customerId, 100, statuses ? [...statuses] : undefined);
   }
 
   async update(customerId: string, projectId: string, changes: ProjectEdit): Promise<Project> {

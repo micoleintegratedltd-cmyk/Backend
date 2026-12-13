@@ -11,6 +11,7 @@ import type {
   Project,
   ProjectAddress,
   ProjectRequest,
+  ProjectStatus,
   RequestStatus,
 } from '../domain/project.js';
 import type {
@@ -101,9 +102,9 @@ export class PrismaProjectRepository implements ProjectRepository {
     return toProject(row);
   }
 
-  async listForCustomer(customerId: string, limit: number): Promise<Project[]> {
+  async listForCustomer(customerId: string, limit: number, statuses?: ProjectStatus[]): Promise<Project[]> {
     const rows = await this.db.client.project.findMany({
-      where: { customerId },
+      where: { customerId, status: statuses ? { in: statuses } : undefined },
       orderBy: { createdAt: 'desc' },
       take: limit,
     });

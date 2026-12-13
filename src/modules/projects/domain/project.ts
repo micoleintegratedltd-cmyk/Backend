@@ -23,6 +23,15 @@ export type DeclineReason = (typeof DECLINE_REASONS)[number];
 
 export type AttachmentKind = 'photo' | 'video' | 'document' | 'voice_note';
 export type ProjectStatus = 'open' | 'hired' | 'completed' | 'cancelled';
+
+// The tabs on the customer's My projects screen.
+export const PROJECT_TABS = {
+  all: undefined,
+  active: ['open', 'hired'],
+  completed: ['completed'],
+  cancelled: ['cancelled'],
+} as const satisfies Record<string, ProjectStatus[] | undefined>;
+export type ProjectTab = keyof typeof PROJECT_TABS;
 export type RequestStatus = 'pending' | 'accepted' | 'declined' | 'withdrawn';
 
 // We send each project to this many artisans at a time, so customers only compare a few good quotes.

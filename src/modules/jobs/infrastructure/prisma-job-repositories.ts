@@ -6,7 +6,7 @@ import type {
   Prisma,
   Quote as QuoteRow,
 } from '../../../generated/prisma/client.js';
-import type { Job, JobStatus } from '../domain/job.js';
+import type { Job, JobStatus, Party } from '../domain/job.js';
 import type { ChargeLine, MaterialLine, Quote, QuoteRejectReason } from '../domain/quote.js';
 import type {
   ChangeChanges,
@@ -214,6 +214,15 @@ export class PrismaVisitRepository implements VisitRepository {
     return this.db.client.visitProposal.findMany({ where: { jobId }, orderBy: { createdAt: 'asc' } });
   }
 
+  async pendingProposers(jobIds: string[]): Promise<Map<string, Party>> {
+    if (jobIds.length === 0) return new Map();
+    const rows = await this.db.client.visitProposal.findMany({
+      where: { jobId: { in: jobIds }, status: 'pending' },
+      select: { jobId: true, proposedBy: true },
+    });
+    return new Map(rows.map((row) => [row.jobId, row.proposedBy]));
+  }
+
   respond(visitId: string, status: VisitStatus, at: Date): Promise<VisitProposal> {
     return this.db.client.visitProposal.update({ where: { id: visitId }, data: { status, respondedAt: at } });
   }
@@ -339,6 +348,14 @@ export class PrismaChangeRepository implements ChangeRepository {
       },
     });
     return row ? toChange(row) : null;
+  }
+
+  async openFor(jobIds: string[]): Promise<Map<string, ChangeRequest>> {
+    if (jobIds.length === 0) return new Map();
+    const rows = await this.db.client.changeRequest.findMany({
+      where: { jobId: { in: jobIds }, status: { in: OPEN_CHANGE_STATUSES } },
+    });
+    return new Map(rows.map((row) => [row.jobId, toChange(row)]));
   }
 
   async update(changeId: string, changes: ChangeChanges): Promise<ChangeRequest> {
