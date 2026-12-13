@@ -1,4 +1,4 @@
-import { ConflictError, DomainRuleError } from '../../../shared/kernel/index.js';
+import { ConflictError, DomainRuleError, ServiceUnavailableError } from '../../../shared/kernel/index.js';
 import { MAX_PORTFOLIO_PHOTOS } from './profile.js';
 
 export const categoryRequired = () =>
@@ -37,6 +37,12 @@ export const verificationIncomplete = (missing: string[]) =>
 
 export const kycInProgress = () =>
   new ConflictError('kyc_in_progress', 'Your identity check is still running. We will update you shortly.');
+
+export const kycSwitchedOff = () =>
+  new ServiceUnavailableError(
+    'kyc_switched_off',
+    'Identity checks are switched off for now. You can submit your application without one.',
+  );
 
 export const kycAlreadyPassed = () =>
   new ConflictError('kyc_passed', 'Your identity has already been verified.');

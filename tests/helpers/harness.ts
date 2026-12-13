@@ -25,8 +25,9 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-// Starts the real app against the test database, with the outside services swapped for in-memory fakes.
-export function createHarness(): Harness {
+// Starts the real app against the test database, with the outside services swapped for in-memory fakes. Pass
+// `kyc: 'off'` to run with the Smile ID check switched off.
+export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
   const mailer = new InMemoryMailer();
   const sms = new InMemorySms();
   const google = new FakeGoogleVerifier();
@@ -42,7 +43,7 @@ export function createHarness(): Harness {
     google,
     clock,
     storage,
-    kyc,
+    kyc: options.kyc === 'off' ? null : kyc,
   });
   const app = createApp(container);
 

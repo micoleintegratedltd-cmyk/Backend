@@ -35,7 +35,8 @@ export interface ArtisansDependencies {
   logger: Logger;
   rateLimiter: RateLimiter;
   uploads: Uploads;
-  kycProvider: KycProvider;
+  // Null when the identity check is switched off.
+  kycProvider: KycProvider | null;
   mailer: Mailer;
   sms: SmsSender;
   appUrl: string;
@@ -61,6 +62,7 @@ export function createArtisanServices(deps: ArtisansDependencies): ArtisanServic
   const repo = new PrismaArtisanProfileRepository(db);
   const verifications = new PrismaVerificationRepository(db, crypto.cipher);
   const kyc = new PrismaKycRepository(db, crypto.cipher);
+  const kycRequired = kycProvider !== null;
   return {
     identity,
     catalog,
@@ -88,11 +90,13 @@ export function createArtisanServices(deps: ArtisansDependencies): ArtisanServic
       identity,
       catalog,
       clock,
+      kycRequired,
     }),
     reviews: new ReviewService({
       db,
       profiles: repo,
       kyc,
+      kycRequired,
       documents,
       reviews: new PrismaReviewRepository(db),
       identity,

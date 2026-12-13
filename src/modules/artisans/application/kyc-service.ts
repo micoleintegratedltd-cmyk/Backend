@@ -11,7 +11,13 @@ import {
   type Clock,
 } from '../../../shared/kernel/index.js';
 import type { IdentityApi } from '../../identity/index.js';
-import { invalidSelfie, kycAlreadyPassed, kycInProgress, verificationIncomplete } from '../domain/errors.js';
+import {
+  invalidSelfie,
+  kycAlreadyPassed,
+  kycInProgress,
+  kycSwitchedOff,
+  verificationIncomplete,
+} from '../domain/errors.js';
 import { isKycOutcome, isValidNin, maskNin, type KycCheck } from '../domain/kyc.js';
 import type {
   ArtisanProfileRepository,
@@ -32,7 +38,8 @@ export interface KycServiceDeps {
   profiles: ArtisanProfileRepository;
   verifications: VerificationRepository;
   kyc: KycRepository;
-  provider: KycProvider;
+  // Null when the identity check is switched off.
+  provider: KycProvider | null;
   identity: IdentityApi;
   rateLimiter: RateLimiter;
   events: EventBus;
@@ -55,6 +62,7 @@ export class KycService {
 
   async start(userId: string, input: KycInput): Promise<KycCheck> {
     const { profiles, verifications, kyc, provider, identity, clock } = this.deps;
+    if (!provider) throw kycSwitchedOff();
     await assertEditable(profiles, userId);
 
     const latest = await kyc.latest(userId);
@@ -125,7 +133,8 @@ export class KycService {
     body: unknown,
   ): Promise<void> {
     const { kyc, provider, clock, events, logger } = this.deps;
-    if (!signature || !timestamp || !provider.verifyWebhook(signature, timestamp)) throw invalidWebhook();
+    if (!provider || !signature || !timestamp || !provider.verifyWebhook(signature, timestamp))
+      throw invalidWebhook();
     const sentAt = parseTimestamp(timestamp);
     if (!sentAt || Math.abs(clock.now().getTime() - sentAt.getTime()) > WEBHOOK_MAX_SKEW_MS)
       throw invalidWebhook();

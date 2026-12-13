@@ -20,6 +20,8 @@ export interface ArtisanSetup {
   travelRadiusKm?: number | null;
   travelStateWide?: boolean;
   workingHours?: { day: string; opens: string; closes: string }[];
+  // Leave out the Smile ID check, for when it is switched off.
+  skipKyc?: boolean;
 }
 
 // Makes sure the catalog is seeded and returns the category with this slug.
@@ -57,7 +59,7 @@ export async function attachDocument(h: Harness, user: SignedInUser, kind: strin
 }
 
 // Signs up an artisan and fills in the profile, personal details and documents, ending with a passed Smile ID
-// check. It doesn't submit.
+// check unless `skipKyc` is set. It doesn't submit.
 export async function completeArtisanApplication(h: Harness, setup: ArtisanSetup = {}) {
   const trade = await category(h, setup.categorySlug ?? 'carpentry');
   const artisan = await signUpVerified(h, { role: 'artisan', fullName: setup.fullName ?? 'Seun Badmus' });
@@ -97,6 +99,7 @@ export async function completeArtisanApplication(h: Harness, setup: ArtisanSetup
   await attachDocument(h, artisan, 'id_front');
   await attachDocument(h, artisan, 'certificate', JPEG);
 
+  if (setup.skipKyc) return { artisan, auth, trade };
   const check = await h.http.post('/api/v1/artisans/me/kyc').set(auth).send(KYC_BODY).expect(202);
   const jobId = `job-${h.kyc.submitted.length}`;
   h.kyc.finish(jobId, 'clear');

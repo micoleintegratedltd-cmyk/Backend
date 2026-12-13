@@ -27,6 +27,7 @@ export interface ApplicationServiceDeps {
   identity: IdentityApi;
   catalog: CatalogApi;
   clock: Clock;
+  kycRequired: boolean;
 }
 
 // Lets the artisan review and submit their application, see where it is after submitting, and track their
@@ -48,6 +49,7 @@ export class ApplicationService {
       profile,
       verification,
       kyc: latestKyc,
+      kycRequired: this.deps.kycRequired,
       documents: docs,
       phoneVerified: user.phoneVerified,
       user: { fullName: user.fullName, phone: user.phone },
@@ -62,6 +64,7 @@ export class ApplicationService {
     return {
       status: profile.status,
       rejectionReason: profile.rejectionReason,
+      identityCheckRequired: facts.kycRequired,
       sections,
       sectionsComplete: sectionList(sections).filter((s) => s.complete).length,
       canSubmit: allComplete(sections) && (profile.status === 'draft' || profile.status === 'rejected'),
@@ -109,6 +112,7 @@ export class ApplicationService {
     const facts = await this.facts(userId);
     return {
       status: facts.profile.status,
+      identityCheckRequired: facts.kycRequired,
       profileCompleteness: profileCompleteness(facts.profile),
       ...onboardingSteps(facts),
     };

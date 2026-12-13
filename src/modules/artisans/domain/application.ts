@@ -8,6 +8,8 @@ export interface ApplicationFacts {
   verification: VerificationInfo;
   phoneVerified: boolean;
   kyc: KycCheck | null;
+  // False while the Smile ID check is switched off.
+  kycRequired: boolean;
   documents: ArtisanDocument[];
 }
 
@@ -35,7 +37,7 @@ export function applicationSections(facts: ApplicationFacts): ApplicationSection
   if (!facts.verification.idType) documentsMissing.push('idType');
   if (!kinds.has('id_front')) documentsMissing.push('id_front');
   if (needsIdBack(facts.verification.idType) && !kinds.has('id_back')) documentsMissing.push('id_back');
-  if (!kycAllowsSubmission(facts.kyc)) documentsMissing.push('selfie');
+  if (facts.kycRequired && !kycAllowsSubmission(facts.kyc)) documentsMissing.push('selfie');
 
   return {
     basicProfile: section(missingBasicProfileFields(facts.profile)),
@@ -55,12 +57,13 @@ export const allComplete = (sections: ApplicationSections): boolean =>
 
 export type StepState = 'done' | 'in_progress' | 'action_needed' | 'not_started';
 
-// The four steps a new artisan sees on their home screen.
+// The steps a new artisan sees on their home screen. The identity check step is left out while it is switched
+// off.
 export function onboardingSteps(facts: ApplicationFacts) {
   const sections = applicationSections(facts);
   const kyc = facts.kyc?.status;
   const status = facts.profile.status;
-  const steps: { key: string; label: string; state: StepState }[] = [
+  const allSteps: { key: string; label: string; state: StepState }[] = [
     { key: 'email', label: 'Email verified', state: 'done' },
     {
       key: 'basic_profile',
@@ -92,6 +95,7 @@ export function onboardingSteps(facts: ApplicationFacts) {
               : 'not_started',
     },
   ];
+  const steps = facts.kycRequired ? allSteps : allSteps.filter((step) => step.key !== 'identity_check');
   const done = steps.filter((step) => step.state === 'done').length;
   return { steps, done, total: steps.length, percent: Math.round((done / steps.length) * 100) };
 }

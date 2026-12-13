@@ -63,7 +63,8 @@ export interface ContainerOverrides {
   sms?: SmsSender;
   google?: GoogleIdTokenVerifier;
   storage?: ObjectStorage;
-  kyc?: KycProvider;
+  // Null switches the identity check off.
+  kyc?: KycProvider | null;
 }
 
 // Where everything gets put together: creates the infrastructure, connects the modules and returns what the
@@ -106,11 +107,14 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     catalog: catalog.api,
   });
   const kycProvider =
-    overrides.kyc ??
-    new SmileIdKycProvider({
-      ...config.smileId,
-      privacyPolicyUrl: `${config.appUrl}/legal/privacy-policy`,
-    });
+    overrides.kyc !== undefined
+      ? overrides.kyc
+      : config.smileId
+        ? new SmileIdKycProvider({
+            ...config.smileId,
+            privacyPolicyUrl: `${config.appUrl}/legal/privacy-policy`,
+          })
+        : null;
   const artisans = createArtisansModule({
     db,
     crypto,

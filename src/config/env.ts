@@ -40,10 +40,12 @@ const envSchema = z.object({
   TERMII_SENDER_ID: z.string().min(1).max(11),
   TERMII_BASE_URL: z.url().default('https://api.ng.termii.com'),
 
-  SMILE_ID_PARTNER_ID: z.string().min(1),
-  SMILE_ID_API_KEY: z.string().min(1),
+  // "off" lets artisans apply without the Smile ID check; an admin checks their ID documents by hand.
+  KYC_PROVIDER: z.enum(['smile_id', 'off']).default('smile_id'),
+  SMILE_ID_PARTNER_ID: z.string().min(1).optional(),
+  SMILE_ID_API_KEY: z.string().min(1).optional(),
   SMILE_ID_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
-  SMILE_ID_CALLBACK_URL: z.url(),
+  SMILE_ID_CALLBACK_URL: z.url().optional(),
 
   R2_ACCOUNT_ID: z.string().min(1),
   R2_ACCESS_KEY_ID: z.string().min(1),
@@ -53,11 +55,22 @@ const envSchema = z.object({
   GOOGLE_CLIENT_IDS: csv,
 });
 
-export type Env = z.infer<typeof envSchema>;
+const SMILE_ID_SETTINGS = ['SMILE_ID_PARTNER_ID', 'SMILE_ID_API_KEY', 'SMILE_ID_CALLBACK_URL'] as const;
+
+// The Smile ID settings are only needed while the identity check is switched on.
+const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
+  if (env.KYC_PROVIDER !== 'smile_id') return;
+  for (const name of SMILE_ID_SETTINGS) {
+    if (!env[name])
+      ctx.addIssue({ code: 'custom', path: [name], message: 'required when KYC_PROVIDER=smile_id' });
+  }
+});
+
+export type Env = z.infer<typeof checkedEnvSchema>;
 
 // Reads and checks the environment variables. If anything is wrong, it prints a clear report and exits.
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  const result = checkedEnvSchema.safeParse(source);
   if (!result.success) {
     const issues = result.error.issues
       .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`)

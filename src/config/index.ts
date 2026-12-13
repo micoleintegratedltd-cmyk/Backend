@@ -20,7 +20,13 @@ export interface AppConfig {
   };
   mail: { resendApiKey: string; from: string; supportEmail: string };
   sms: { apiKey: string; senderId: string; baseUrl: string };
-  smileId: { partnerId: string; apiKey: string; environment: 'sandbox' | 'production'; callbackUrl: string };
+  // Null when the identity check is switched off.
+  smileId: {
+    partnerId: string;
+    apiKey: string;
+    environment: 'sandbox' | 'production';
+    callbackUrl: string;
+  } | null;
   storage: { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
   google: { clientIds: string[] };
 }
@@ -46,12 +52,15 @@ export function toAppConfig(env: Env): AppConfig {
     },
     mail: { resendApiKey: env.RESEND_API_KEY, from: env.MAIL_FROM, supportEmail: env.SUPPORT_EMAIL },
     sms: { apiKey: env.TERMII_API_KEY, senderId: env.TERMII_SENDER_ID, baseUrl: env.TERMII_BASE_URL },
-    smileId: {
-      partnerId: env.SMILE_ID_PARTNER_ID,
-      apiKey: env.SMILE_ID_API_KEY,
-      environment: env.SMILE_ID_ENVIRONMENT,
-      callbackUrl: env.SMILE_ID_CALLBACK_URL,
-    },
+    smileId:
+      env.KYC_PROVIDER === 'smile_id'
+        ? {
+            partnerId: env.SMILE_ID_PARTNER_ID!,
+            apiKey: env.SMILE_ID_API_KEY!,
+            environment: env.SMILE_ID_ENVIRONMENT,
+            callbackUrl: env.SMILE_ID_CALLBACK_URL!,
+          }
+        : null,
     storage: {
       accountId: env.R2_ACCOUNT_ID,
       accessKeyId: env.R2_ACCESS_KEY_ID,

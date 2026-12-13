@@ -22,6 +22,7 @@ export interface ReviewServiceDeps {
   db: Database;
   profiles: ArtisanProfileRepository;
   kyc: KycRepository;
+  kycRequired: boolean;
   documents: DocumentRepository;
   reviews: ReviewRepository;
   identity: IdentityApi;
@@ -58,7 +59,7 @@ export class ReviewService {
     decision: ReviewDecision,
     reason: string | null,
   ): Promise<StoredReview> {
-    const { db, profiles, kyc, documents, reviews, signer, clock } = this.deps;
+    const { db, profiles, kyc, kycRequired, documents, reviews, signer, clock } = this.deps;
     const review = await db.transaction(async () => {
       const profile = await profiles.find(userId);
       if (!profile) throw new NotFoundError('Application');
@@ -67,18 +68,19 @@ export class ReviewService {
       if (current?.status !== 'submitted') throw notAwaitingReview();
 
       const check = await kyc.latest(userId);
-      if (decision === 'approved' && check?.status !== 'clear' && check?.status !== 'attention')
-        throw kycNotPassed();
+      const passed = check?.status === 'clear' || check?.status === 'attention';
+      if (decision === 'approved' && kycRequired && !passed) throw kycNotPassed();
 
       const decidedAt = clock.now();
       const record = {
         type: 'artisan_application_review',
-        version: 1,
+        version: 2,
         artisanId: userId,
         reviewerId,
         decision,
         reason,
         submittedAt: current.submittedAt?.toISOString() ?? null,
+        identityCheckRequired: kycRequired,
         kyc: check ? { id: check.id, smileJobId: check.smileJobId, status: check.status } : null,
         documents: (await documents.list(userId)).map((doc) => ({
           id: doc.id,
