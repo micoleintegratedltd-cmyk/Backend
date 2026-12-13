@@ -17,6 +17,7 @@ import {
 } from './modules/payments/index.js';
 import { createDisputesModule, type DisputesModule } from './modules/disputes/index.js';
 import { createJobsModule, type JobsModule } from './modules/jobs/index.js';
+import { createMessagingModule, type MessagingModule } from './modules/messaging/index.js';
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
 import {
@@ -67,6 +68,7 @@ export interface Container {
   jobs: JobsModule;
   reviews: ReviewsModule;
   disputes: DisputesModule;
+  messaging: MessagingModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -232,6 +234,17 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     jobs: jobs.api,
   });
 
+  const messaging = createMessagingModule({
+    db,
+    crypto,
+    clock,
+    events,
+    uploads,
+    guards: identity.guards,
+    identity: identity.api,
+    projects: projects.api,
+  });
+
   return {
     config,
     logger,
@@ -250,6 +263,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     jobs,
     reviews,
     disputes,
+    messaging,
     routes: [
       ...payments.routes,
       ...artisans.routes,
@@ -261,6 +275,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...jobs.routes,
       ...reviews.routes,
       ...disputes.routes,
+      ...messaging.routes,
     ],
     sweep: async () => {
       await jobs.sweep();

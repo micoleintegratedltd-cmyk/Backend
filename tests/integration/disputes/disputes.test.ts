@@ -38,15 +38,12 @@ describe('disputes and extra-money reports', () => {
   }
 
   const dispute = (customer: SignedInUser, jobId: string, files: string[] = []) =>
-    h.http
-      .post('/api/v1/disputes')
-      .set(bearer(customer.accessToken))
-      .send({
-        jobId,
-        reason: 'poor_quality',
-        description: 'The sink still leaks every time the tap runs.',
-        files,
-      });
+    h.http.post('/api/v1/disputes').set(bearer(customer.accessToken)).send({
+      jobId,
+      reason: 'poor_quality',
+      description: 'The sink still leaks every time the tap runs.',
+      files,
+    });
 
   const decide = (caseId: string, body: Record<string, unknown>) =>
     h.http

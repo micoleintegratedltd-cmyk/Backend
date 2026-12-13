@@ -1,0 +1,75 @@
+import { Router } from 'express';
+import { currentAuth } from '../../../shared/http/auth.js';
+import type { Uploads } from '../../../shared/storage/index.js';
+import type { AuthGuards, IdentityApi } from '../../identity/index.js';
+import type { MessagingService } from '../application/messaging-service.js';
+import { toConversationView, toMessageView } from '../application/views.js';
+import * as schema from './schemas.js';
+
+// /conversations: chats between customers and artisans. The apps fetch new messages with ?after=<id>.
+export function conversationRoutes(
+  service: MessagingService,
+  deps: { guards: AuthGuards; uploads: Uploads; identity: IdentityApi },
+): Router {
+  const router = Router();
+  const { guards, uploads, identity } = deps;
+  router.use(guards.authenticate, guards.requireRole('customer', 'artisan'));
+
+  router.get('/', async (req, res) => {
+    const userId = currentAuth(req).userId;
+    const list = await service.list(userId);
+    res.json({ data: await Promise.all(list.map((item) => toConversationView(identity, item, userId))) });
+  });
+
+  router.post('/', async (req, res) => {
+    const auth = currentAuth(req);
+    const input = schema.openSchema.parse(req.body);
+    const conversation = await service.open(
+      auth.userId,
+      auth.role === 'artisan' ? 'provider' : 'customer',
+      input,
+    );
+    const [item] = (await service.list(auth.userId)).filter(
+      (entry) => entry.conversation.id === conversation.id,
+    );
+    res.json({ data: await toConversationView(identity, item!, auth.userId) });
+  });
+
+  router.post('/uploads', async (req, res) => {
+    const file = schema.uploadSchema.parse(req.body);
+    res.status(201).json({ data: await service.beginUpload(currentAuth(req).userId, file) });
+  });
+
+  router.get('/:id/messages', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const cursor = schema.pageQuery.parse(req.query);
+    const userId = currentAuth(req).userId;
+    const { conversation, side, messages } = await service.page(userId, id, cursor);
+    const data = await Promise.all(
+      messages.map((message) => toMessageView(uploads, conversation, side, userId, message)),
+    );
+    // Older pages continue from the oldest message shown.
+    res.json({
+      data,
+      nextBefore: messages.length === cursor.limit && !cursor.after ? messages.at(-1)!.id : null,
+    });
+  });
+
+  router.post('/:id/messages', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.sendSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    const message = await service.send(userId, id, input);
+    const { conversation, side } = await service.get(userId, id);
+    res.status(201).json({ data: await toMessageView(uploads, conversation, side, userId, message) });
+  });
+
+  router.post('/:id/read', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { messageId } = schema.readSchema.parse(req.body ?? {});
+    await service.read(currentAuth(req).userId, id, messageId);
+    res.status(204).end();
+  });
+
+  return router;
+}

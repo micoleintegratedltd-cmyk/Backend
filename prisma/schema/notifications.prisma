@@ -1,0 +1,16 @@
+// An in-app notification. Email and SMS copies are sent at the same time, depending on the user's settings.
+model Notification {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String
+  title     String
+  body      String
+  data      Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId], map: "notifications_unread_idx", where: raw("read_at IS NULL"))
+  @@map("notifications")
+  @@schema("notifications")
+}

@@ -23,6 +23,8 @@ const APP_SCHEMAS = [
   'jobs',
   'reviews',
   'disputes',
+  'messaging',
+  'notifications',
 ];
 
 export interface Harness {

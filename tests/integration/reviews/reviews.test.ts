@@ -37,7 +37,10 @@ describe('reviews', () => {
   });
 
   const profile = async () =>
-    (await h.http.get(`/api/v1/discovery/providers/${artisan.userId}`).expect(200)).body.data as Record<string, unknown>;
+    (await h.http.get(`/api/v1/discovery/providers/${artisan.userId}`).expect(200)).body.data as Record<
+      string,
+      unknown
+    >;
 
   it("updates the artisan's rating, review count and completed jobs in search", async () => {
     expect(await profile()).toMatchObject({ rating: 0, reviewCount: 0, completedJobs: 0 });

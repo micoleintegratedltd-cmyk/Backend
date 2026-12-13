@@ -1,0 +1,144 @@
+import type { Database } from '../../../shared/database/index.js';
+import type { EventBus } from '../../../shared/events/index.js';
+import { NotFoundError, ValidationError, type Clock } from '../../../shared/kernel/index.js';
+import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
+import type { ProjectsApi } from '../../projects/index.js';
+import { hideContacts, sideOf, type Conversation, type Message, type Side } from '../domain/conversation.js';
+import { cannotMessage, conversationClosed } from '../domain/errors.js';
+import type { ConversationRepository, MessageRepository } from '../domain/repositories.js';
+
+export const MESSAGE_UPLOAD: UploadKind = {
+  prefix: 'messages',
+  maxBytes: 20 * 1024 * 1024,
+  contentTypes: [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/pdf',
+    'video/mp4',
+    'audio/mp4',
+    'audio/mpeg',
+    'audio/webm',
+    'audio/ogg',
+  ],
+};
+
+export interface MessagingDeps {
+  db: Database;
+  conversations: ConversationRepository;
+  messages: MessageRepository;
+  projects: ProjectsApi;
+  uploads: Uploads;
+  events: EventBus;
+  clock: Clock;
+}
+
+// The chat between a customer and an artisan about a project, from the request onwards.
+export class MessagingService {
+  constructor(private readonly deps: MessagingDeps) {}
+
+  beginUpload(userId: string, file: { contentType: string; size: number }): Promise<PresignedUpload> {
+    return this.deps.uploads.begin(MESSAGE_UPLOAD, userId, file);
+  }
+
+  // Opens the conversation about a project, starting it if it's the first time. The project must have been
+  // sent to the artisan.
+  async open(
+    userId: string,
+    side: Side,
+    input: { projectId: string; providerId?: string },
+  ): Promise<Conversation> {
+    const { projects, conversations, clock } = this.deps;
+    const project = await projects.get(input.projectId);
+    if (!project) throw new NotFoundError('Project');
+    const providerId = side === 'provider' ? userId : input.providerId;
+    if (side === 'customer' && project.customerId !== userId) throw new NotFoundError('Project');
+    if (!providerId)
+      throw new ValidationError([{ path: 'providerId', message: 'Pick the artisan to message.' }]);
+    if (!(await this.canTalk(project.id, providerId))) throw cannotMessage();
+    return conversations.findOrCreate({
+      projectId: project.id,
+      customerId: project.customerId,
+      providerId,
+      title: project.title,
+      createdAt: clock.now(),
+    });
+  }
+
+  async get(userId: string, conversationId: string): Promise<{ conversation: Conversation; side: Side }> {
+    const conversation = await this.deps.conversations.find(conversationId);
+    const side = conversation ? sideOf(conversation, userId) : null;
+    if (!conversation || !side) throw new NotFoundError('Conversation');
+    return { conversation, side };
+  }
+
+  async list(userId: string) {
+    const { conversations, messages } = this.deps;
+    const list = await conversations.listFor(userId, 100);
+    const ids = list.map((item) => item.id);
+    const [latest, unread] = await Promise.all([
+      messages.latest(ids),
+      conversations.unreadCounts(userId, ids),
+    ]);
+    return list.map((conversation) => ({
+      conversation,
+      latest: latest.get(conversation.id) ?? null,
+      unread: unread.get(conversation.id) ?? 0,
+    }));
+  }
+
+  async page(
+    userId: string,
+    conversationId: string,
+    cursor: { before?: string; after?: string; limit: number },
+  ) {
+    const { conversation, side } = await this.get(userId, conversationId);
+    return { conversation, side, messages: await this.deps.messages.page(conversationId, cursor) };
+  }
+
+  async send(
+    userId: string,
+    conversationId: string,
+    input: { body: string | null; attachmentKey: string | null },
+  ): Promise<Message> {
+    const { db, conversations, messages, uploads, events, clock } = this.deps;
+    const { conversation, side } = await this.get(userId, conversationId);
+    if (!(await this.canTalk(conversation.projectId, conversation.providerId))) throw conversationClosed();
+    const cleaned = input.body ? hideContacts(input.body) : null;
+    const attachment = input.attachmentKey
+      ? await uploads.confirm(MESSAGE_UPLOAD, userId, input.attachmentKey)
+      : null;
+
+    return db.transaction(async () => {
+      const message = await messages.add({
+        conversationId,
+        senderId: userId,
+        body: cleaned?.text ?? null,
+        contactsHidden: cleaned?.hidden ?? false,
+        attachment,
+        createdAt: clock.now(),
+      });
+      await conversations.markRead(conversationId, side, message.id);
+      await events.publish('messaging.message_sent', {
+        conversationId,
+        messageId: message.id,
+        senderId: userId,
+        recipientId: side === 'customer' ? conversation.providerId : conversation.customerId,
+        preview: message.body ? message.body.slice(0, 120) : 'Sent an attachment',
+      });
+      return message;
+    });
+  }
+
+  // Marks everything up to this message as read, or the whole conversation when no message is given.
+  async read(userId: string, conversationId: string, messageId?: string): Promise<void> {
+    const { conversation, side } = await this.get(userId, conversationId);
+    const upTo = messageId ?? (await this.deps.messages.latest([conversation.id])).get(conversation.id)?.id;
+    if (upTo) await this.deps.conversations.markRead(conversationId, side, upTo);
+  }
+
+  private async canTalk(projectId: string, providerId: string): Promise<boolean> {
+    const status = await this.deps.projects.requestStatus(projectId, providerId);
+    return status === 'pending' || status === 'accepted';
+  }
+}

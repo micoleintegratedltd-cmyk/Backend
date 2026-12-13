@@ -1,12 +1,12 @@
 import type { RouteMount } from '../../container.js';
 import type { AuthGuards } from '../identity/index.js';
 import { createProjectsServices, type ProjectsDependencies } from './application/services.js';
-import type { Project, ProjectAddress } from './domain/project.js';
+import type { Project, ProjectAddress, RequestStatus } from './domain/project.js';
 import { projectRoutes, requestRoutes } from './http/routes.js';
 import './domain/events.js';
 
 export type ProjectSummary = Project;
-export type { ProjectAddress, TimeSlot, ProjectBudget } from './domain/project.js';
+export type { ProjectAddress, TimeSlot, ProjectBudget, RequestStatus } from './domain/project.js';
 
 // What other modules can ask the projects module for.
 export interface ProjectsApi {
@@ -26,6 +26,10 @@ export interface ProjectsApi {
   // The hired artisan dropped out before work started, so the project can take other artisans again.
   reopen(projectId: string): Promise<void>;
   markCompleted(projectId: string): Promise<void>;
+  // Where the request to this artisan stands, or null if the project never went to them.
+  requestStatus(projectId: string, providerId: string): Promise<RequestStatus | null>;
+  // How many requests are waiting for this artisan's answer.
+  pendingRequests(providerId: string): Promise<number>;
 }
 
 export interface ProjectsModule {
@@ -70,6 +74,13 @@ export function createProjectsModule(deps: ProjectsDependencies & { guards: Auth
     },
     async markCompleted(projectId) {
       await repo.update(projectId, { status: 'completed' });
+    },
+    async requestStatus(projectId, providerId) {
+      const list = await requests.listForProject(projectId);
+      return list.find((request) => request.providerId === providerId)?.status ?? null;
+    },
+    async pendingRequests(providerId) {
+      return (await requests.listForProvider(providerId, ['pending'], 1000)).length;
     },
   };
 
