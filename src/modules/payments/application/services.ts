@@ -7,12 +7,10 @@ import type { Clock } from '../../../shared/kernel/index.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import { PrismaLedgerRepository } from '../infrastructure/prisma-ledger-repository.js';
-import {
-  PrismaBankAccountRepository,
-  PrismaCardRefundRepository,
-  PrismaPaymentRepository,
-  PrismaPayoutRepository,
-} from '../infrastructure/prisma-payment-repositories.js';
+import { PrismaBankAccountRepository } from '../infrastructure/prisma-bank-account-repository.js';
+import { PrismaCardRefundRepository } from '../infrastructure/prisma-card-refund-repository.js';
+import { PrismaPaymentRepository } from '../infrastructure/prisma-payment-repository.js';
+import { PrismaPayoutRepository } from '../infrastructure/prisma-payout-repository.js';
 import { BankAccountService } from './bank-account-service.js';
 import { EarningsService } from './earnings-service.js';
 import { EscrowService } from './escrow-service.js';

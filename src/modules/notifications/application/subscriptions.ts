@@ -1,0 +1,207 @@
+import type { EventBus } from '../../../shared/events/index.js';
+import { firstName, formatNaira } from '../../../shared/kernel/index.js';
+import type { IdentityApi } from '../../identity/index.js';
+import type { JobsApi } from '../../jobs/index.js';
+import type { Channel, Draft } from '../domain/notification.js';
+import { JOB_RULES } from './job-rules.js';
+import type { Notifier } from './notifier.js';
+
+// Turns events from the rest of the app into notifications.
+export function subscribeNotifications(deps: {
+  events: EventBus;
+  notifier: Notifier;
+  identity: IdentityApi;
+  jobs: JobsApi;
+}): void {
+  const { events, notifier, identity, jobs } = deps;
+  const nameOf = async (userId: string) => {
+    const user = await identity.getUser(userId);
+    return user ? firstName(user.fullName) : 'Someone';
+  };
+  const draft = (
+    userId: string,
+    as: 'customer' | 'provider',
+    type: string,
+    title: string,
+    body: string,
+    data: Record<string, unknown>,
+    channels: Channel[] = [],
+  ): Draft => ({ userId, as, type, title, body, data, channels });
+
+  events.subscribe('jobs.activity', (event) =>
+    notifier.later(async () => {
+      const rule = JOB_RULES[event.type];
+      const to = rule ? (typeof rule.to === 'function' ? rule.to(event) : rule.to) : null;
+      if (!rule || !to) return [];
+      const [job, customer, provider] = await Promise.all([
+        jobs.get(event.jobId),
+        nameOf(event.customerId),
+        nameOf(event.providerId),
+      ]);
+      const body = rule.body({ title: job?.title ?? 'your job', customer, provider, data: event.data });
+      const data = { jobId: event.jobId };
+      const list: Draft[] = [];
+      if (to !== 'provider')
+        list.push(draft(event.customerId, 'customer', event.type, rule.title, body, data, rule.channels));
+      if (to !== 'customer')
+        list.push(draft(event.providerId, 'provider', event.type, rule.title, body, data, rule.channels));
+      return list;
+    }),
+  );
+
+  events.subscribe('projects.requests_sent', (event) =>
+    notifier.later(() =>
+      event.providerIds.map((providerId) =>
+        draft(
+          providerId,
+          'provider',
+          'new_request',
+          'New job request',
+          `A customer near you needs help: "${event.title}". Open the app to accept or decline.`,
+          { projectId: event.projectId },
+          ['email', 'sms'],
+        ),
+      ),
+    ),
+  );
+
+  events.subscribe('projects.request_declined', (event) =>
+    notifier.later(() => [
+      draft(
+        event.customerId,
+        'customer',
+        'request_declined',
+        'An artisan is unavailable',
+        `One artisan can't take "${event.title}". You can send it to more artisans from the project.`,
+        { projectId: event.projectId },
+      ),
+    ]),
+  );
+
+  events.subscribe('payments.money_sent', (event) =>
+    notifier.later(() => {
+      const amount = formatNaira(event.amountKobo);
+      const body =
+        event.channel === 'card'
+          ? `${amount} has been refunded to your card.`
+          : `${amount} is on its way to your ${event.bankName ?? 'bank'} account ending ${event.lastFour ?? ''}.`.trim();
+      const as = event.purpose === 'earnings' ? 'provider' : 'customer';
+      const title = event.purpose === 'earnings' ? 'Payment sent' : 'Refund sent';
+      return [
+        draft(event.recipientId, as, `money_sent_${event.purpose}`, title, body, { jobId: event.jobId }, [
+          'email',
+          'sms',
+        ]),
+      ];
+    }),
+  );
+
+  events.subscribe('payments.payout_failed', (event) =>
+    notifier.later(() => [
+      draft(
+        event.recipientId,
+        'provider',
+        'payout_failed',
+        "We couldn't send your money",
+        `We couldn't send ${formatNaira(event.amountKobo)} to your bank. Check your bank details in the app; we'll try again.`,
+        { payoutId: event.payoutId },
+        ['email'],
+      ),
+    ]),
+  );
+
+  events.subscribe('payments.transfer_rejected', (event) =>
+    notifier.later(() => [
+      draft(
+        event.payerId,
+        'customer',
+        'transfer_rejected',
+        "We couldn't confirm your transfer",
+        `We couldn't match your bank transfer to a payment: ${event.reason}. Please upload a clearer receipt or pay by card.`,
+        { jobId: event.jobId, paymentId: event.paymentId },
+        ['email', 'sms'],
+      ),
+    ]),
+  );
+
+  events.subscribe('messaging.message_sent', (event) =>
+    notifier.later(async () => {
+      const recipient = await identity.getUser(event.recipientId);
+      const as = recipient?.roles.includes('artisan') ? 'provider' : 'customer';
+      return [
+        draft(
+          event.recipientId,
+          as,
+          'new_message',
+          `New message from ${await nameOf(event.senderId)}`,
+          event.preview,
+          {
+            conversationId: event.conversationId,
+          },
+        ),
+      ];
+    }),
+  );
+
+  events.subscribe('reviews.posted', (event) =>
+    notifier.later(async () => [
+      draft(
+        event.subjectId,
+        event.direction === 'customer_to_provider' ? 'provider' : 'customer',
+        'review_received',
+        'You have a new review',
+        `${await nameOf(event.authorId)} rated you ${event.overall} out of 5.`,
+        { jobId: event.jobId, reviewId: event.reviewId },
+      ),
+    ]),
+  );
+
+  events.subscribe('disputes.opened', (event) =>
+    notifier.later(() => {
+      const data = { jobId: event.jobId, caseId: event.caseId };
+      if (event.kind === 'extra_money')
+        return [
+          draft(
+            event.customerId,
+            'customer',
+            'report_received',
+            'Report received',
+            'Thanks for telling us. AskMico will look into it and keep it private.',
+            data,
+          ),
+        ];
+      return [
+        draft(
+          event.customerId,
+          'customer',
+          'dispute_opened',
+          'Dispute opened',
+          'Your payment is on hold while AskMico looks into it.',
+          data,
+        ),
+        draft(
+          event.providerId,
+          'provider',
+          'dispute_opened',
+          'A customer raised a dispute',
+          'The payment is on hold. Give your side within 24 hours in the app.',
+          data,
+          ['email', 'sms'],
+        ),
+      ];
+    }),
+  );
+
+  events.subscribe('disputes.decided', (event) =>
+    notifier.later(() => {
+      const data = { jobId: event.jobId, caseId: event.caseId };
+      const body = 'AskMico has made a decision on your case. Open the app to see it.';
+      const list = [
+        draft(event.customerId, 'customer', 'case_decided', 'Case decided', body, data, ['email']),
+      ];
+      if (event.kind === 'dispute')
+        list.push(draft(event.providerId, 'provider', 'case_decided', 'Case decided', body, data, ['email']));
+      return list;
+    }),
+  );
+}

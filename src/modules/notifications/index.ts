@@ -8,7 +8,7 @@ import type { CustomersApi } from '../customers/index.js';
 import type { AuthGuards, IdentityApi } from '../identity/index.js';
 import type { JobsApi } from '../jobs/index.js';
 import { Notifier, type NotifierDeps } from './application/notifier.js';
-import { subscribeNotifications } from './application/rules.js';
+import { subscribeNotifications } from './application/subscriptions.js';
 import { notificationRoutes } from './http/routes.js';
 import { PrismaNotificationRepository } from './infrastructure/prisma-notification-repository.js';
 

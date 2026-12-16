@@ -8,13 +8,11 @@ import type { DiscoveryApi } from '../../discovery/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { PaymentsApi } from '../../payments/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
-import {
-  PrismaChangeRepository,
-  PrismaJobRepository,
-  PrismaQuoteRepository,
-  PrismaVisitRepository,
-  PrismaWorkRepository,
-} from '../infrastructure/prisma-job-repositories.js';
+import { PrismaChangeRepository } from '../infrastructure/prisma-change-repository.js';
+import { PrismaJobRepository } from '../infrastructure/prisma-job-repository.js';
+import { PrismaQuoteRepository } from '../infrastructure/prisma-quote-repository.js';
+import { PrismaVisitRepository } from '../infrastructure/prisma-visit-repository.js';
+import { PrismaWorkRepository } from '../infrastructure/prisma-work-repository.js';
 import { ChangeService } from './change-service.js';
 import { DashboardService } from './dashboard-service.js';
 import { JobSteps, type JobsContext } from './context.js';

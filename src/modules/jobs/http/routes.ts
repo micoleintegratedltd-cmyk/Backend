@@ -2,13 +2,8 @@ import { Router, type Response } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { JobsServices } from '../application/services.js';
-import {
-  toAdminJobRow,
-  toAdminJobView,
-  toChangeView,
-  toJobSummary,
-  toJobView,
-} from '../application/views.js';
+import { toAdminJobRow, toAdminJobView } from '../application/admin-views.js';
+import { toChangeView, toJobSummary, toJobView } from '../application/views.js';
 import * as schema from './schemas.js';
 
 // /jobs: the work between one customer and one artisan, from the first quote to payment.
