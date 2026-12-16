@@ -66,10 +66,3 @@ export interface PaymentGateway {
     reason: string;
   }): Promise<{ ok: true } | { ok: false; reason: string }>;
 }
-
-// AskMico's own bank account that customers can transfer into.
-export interface EscrowBankAccount {
-  bankName: string;
-  accountName: string;
-  accountNumber: string;
-}

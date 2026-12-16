@@ -131,15 +131,15 @@ enum VisitStatus {
 
 // A suggested time for the site visit. Either side can suggest one; the other accepts or suggests another.
 model VisitProposal {
-  id            String      @id @db.Uuid
-  jobId         String      @map("job_id") @db.Uuid
-  proposedBy    Party       @map("proposed_by")
-  startsAt      DateTime    @map("starts_at") @db.Timestamptz(6)
-  endsAt        DateTime    @map("ends_at") @db.Timestamptz(6)
-  note          String?
-  status        VisitStatus @default(pending)
-  respondedAt   DateTime?   @map("responded_at") @db.Timestamptz(6)
-  createdAt     DateTime    @map("created_at") @db.Timestamptz(6)
+  id          String      @id @db.Uuid
+  jobId       String      @map("job_id") @db.Uuid
+  proposedBy  Party       @map("proposed_by")
+  startsAt    DateTime    @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime    @map("ends_at") @db.Timestamptz(6)
+  note        String?
+  status      VisitStatus @default(pending)
+  respondedAt DateTime?   @map("responded_at") @db.Timestamptz(6)
+  createdAt   DateTime    @map("created_at") @db.Timestamptz(6)
 
   @@index([jobId, createdAt])
   @@map("visit_proposals")

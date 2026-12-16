@@ -190,7 +190,6 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     guards: identity.guards,
     gateway: paymentGateway,
-    escrowBank: config.escrowBank,
     commissionPercent: config.commissionPercent,
     decisions,
   });

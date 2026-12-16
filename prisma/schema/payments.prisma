@@ -206,3 +206,18 @@ model CardRefund {
   @@map("card_refunds")
   @@schema("payments")
 }
+
+// AskMico's own bank account that customers pay into by transfer. There is only one row, set by an admin.
+model EscrowAccount {
+  id                  String   @id
+  bankCode            String   @map("bank_code")
+  bankName            String   @map("bank_name")
+  accountNumberCipher Bytes    @map("account_number_cipher")
+  accountNameCipher   Bytes    @map("account_name_cipher")
+  lastFour            String   @map("last_four")
+  updatedBy           String   @map("updated_by") @db.Uuid
+  updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@map("escrow_account")
+  @@schema("payments")
+}

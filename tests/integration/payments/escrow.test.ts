@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, signInAdmin, signUpVerified, type SignedInUser } from '../../helpers/identity.js';
-import { addBankAccount, payByCheckout, payazaWebhook, submitTransfer } from '../../helpers/payments.js';
+import {
+  addBankAccount,
+  payByCheckout,
+  payazaWebhook,
+  setEscrowAccount,
+  submitTransfer,
+} from '../../helpers/payments.js';
 
 describe('escrow payments', () => {
   let h: Harness;
@@ -18,6 +24,7 @@ describe('escrow payments', () => {
     customer = await signUpVerified(h, { fullName: 'Amaka Eze' });
     provider = await signUpVerified(h, { role: 'artisan', fullName: 'Seun Badmus' });
     jobId = randomUUID();
+    await setEscrowAccount(h, await signInAdmin(h));
   });
   afterAll(() => h.close());
 
@@ -42,7 +49,11 @@ describe('escrow payments', () => {
       amountKobo: 3_200_000,
       options: {
         checkout: true,
-        bankTransfer: { bankName: 'Providus Bank', accountNumber: '9900482155' },
+        bankTransfer: {
+          bankName: 'GTBank',
+          accountName: 'ASKMICO ESCROW LTD',
+          accountNumber: '9900482155',
+        },
       },
     });
     expect(res.body.data.options.bankTransfer.transferReference).toMatch(/^PAY-[0-9A-F]{8}$/);

@@ -40,29 +40,29 @@ enum ProjectBudget {
 // the customer's saved addresses don't move it. Street, landmark and exact point are encrypted; artisans
 // only see the area and a rounded point until they are hired.
 model Project {
-  id                String        @id @db.Uuid
-  customerId        String        @map("customer_id") @db.Uuid
+  id                String              @id @db.Uuid
+  customerId        String              @map("customer_id") @db.Uuid
   kind              ProjectKind
-  status            ProjectStatus @default(open)
-  categoryId        String        @map("category_id") @db.Uuid
-  serviceId         String?       @map("service_id") @db.Uuid
+  status            ProjectStatus       @default(open)
+  categoryId        String              @map("category_id") @db.Uuid
+  serviceId         String?             @map("service_id") @db.Uuid
   title             String
   description       String
-  siteAccess        String?       @map("site_access")
-  preferredDate     DateTime?     @map("preferred_date") @db.Date
-  timeSlot          TimeSlot      @default(flexible) @map("time_slot")
-  budget            ProjectBudget @default(open)
+  siteAccess        String?             @map("site_access")
+  preferredDate     DateTime?           @map("preferred_date") @db.Date
+  timeSlot          TimeSlot            @default(flexible) @map("time_slot")
+  budget            ProjectBudget       @default(open)
   state             String
   area              String
-  approxLatitude    Float?        @map("approx_latitude")
-  approxLongitude   Float?        @map("approx_longitude")
-  lineCipher        Bytes         @map("line_cipher")
-  landmarkCipher    Bytes?        @map("landmark_cipher")
-  coordinatesCipher Bytes?        @map("coordinates_cipher")
-  matchRounds       Int           @default(0) @map("match_rounds")
-  hiredProviderId   String?       @map("hired_provider_id") @db.Uuid
-  createdAt         DateTime      @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  approxLatitude    Float?              @map("approx_latitude")
+  approxLongitude   Float?              @map("approx_longitude")
+  lineCipher        Bytes               @map("line_cipher")
+  landmarkCipher    Bytes?              @map("landmark_cipher")
+  coordinatesCipher Bytes?              @map("coordinates_cipher")
+  matchRounds       Int                 @default(0) @map("match_rounds")
+  hiredProviderId   String?             @map("hired_provider_id") @db.Uuid
+  createdAt         DateTime            @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   attachments       ProjectAttachment[]
   requests          ProjectRequest[]
 

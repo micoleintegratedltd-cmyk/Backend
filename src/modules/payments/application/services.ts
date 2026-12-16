@@ -9,15 +9,17 @@ import type { IdentityApi } from '../../identity/index.js';
 import { PrismaLedgerRepository } from '../infrastructure/prisma-ledger-repository.js';
 import { PrismaBankAccountRepository } from '../infrastructure/prisma-bank-account-repository.js';
 import { PrismaCardRefundRepository } from '../infrastructure/prisma-card-refund-repository.js';
+import { PrismaEscrowAccountRepository } from '../infrastructure/prisma-escrow-account-repository.js';
 import { PrismaPaymentRepository } from '../infrastructure/prisma-payment-repository.js';
 import { PrismaPayoutRepository } from '../infrastructure/prisma-payout-repository.js';
 import { BankAccountService } from './bank-account-service.js';
 import { EarningsService } from './earnings-service.js';
+import { EscrowAccountService } from './escrow-account-service.js';
 import { EscrowService } from './escrow-service.js';
 import { Ledger } from './ledger.js';
 import { PaymentService } from './payment-service.js';
 import { PayoutService } from './payout-service.js';
-import type { EscrowBankAccount, PaymentGateway } from './ports.js';
+import type { PaymentGateway } from './ports.js';
 
 export interface PaymentsDependencies {
   db: Database;
@@ -29,7 +31,6 @@ export interface PaymentsDependencies {
   identity: IdentityApi;
   // Null when online payments are switched off. Bank transfers still work.
   gateway: PaymentGateway | null;
-  escrowBank: EscrowBankAccount | null;
   commissionPercent: number;
   decisions: DecisionLog;
 }
@@ -40,6 +41,7 @@ export interface PaymentsServices {
   payouts: PayoutService;
   escrow: EscrowService;
   banking: BankAccountService;
+  escrowAccount: EscrowAccountService;
   earnings: EarningsService;
 }
 
@@ -49,6 +51,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
   const paymentRepo = new PrismaPaymentRepository(db);
   const payoutRepo = new PrismaPayoutRepository(db, crypto.cipher);
   const bankAccounts = new PrismaBankAccountRepository(db, crypto.cipher);
+  const escrowAccounts = new PrismaEscrowAccountRepository(db, crypto.cipher);
   const payouts = new PayoutService({
     db,
     payouts: payoutRepo,
@@ -60,6 +63,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
     logger,
     decisions: deps.decisions,
   });
+  const banking = new BankAccountService(db, bankAccounts, payouts, gateway, events, clock);
   return {
     ledger,
     payouts,
@@ -68,7 +72,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
       payments: paymentRepo,
       ledger,
       gateway,
-      escrowBank: deps.escrowBank,
+      escrowAccounts,
       uploads: deps.uploads,
       identity: deps.identity,
       events,
@@ -89,7 +93,8 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
       logger,
       commissionPercent: deps.commissionPercent,
     }),
-    banking: new BankAccountService(db, bankAccounts, payouts, gateway, events, clock),
+    banking,
+    escrowAccount: new EscrowAccountService(db, escrowAccounts, banking, deps.decisions, clock),
     earnings: new EarningsService(ledger, payoutRepo, clock),
   };
 }

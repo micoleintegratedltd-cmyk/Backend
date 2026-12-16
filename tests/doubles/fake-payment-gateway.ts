@@ -32,6 +32,7 @@ export class FakePaymentGateway implements PaymentGateway {
     this.accounts.clear();
     this.accounts.set('057:0123456789', 'SEUN BADMUS');
     this.accounts.set('058:0987654321', 'AMAKA EZE');
+    this.accounts.set('058:9900482155', 'ASKMICO ESCROW LTD');
     this.payouts.length = 0;
     this.payoutStatuses.clear();
     this.refunds.length = 0;

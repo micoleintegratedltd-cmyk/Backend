@@ -11,7 +11,6 @@ import './domain/events.js';
 
 export type {
   PaymentGateway,
-  EscrowBankAccount,
   Bank,
   PayoutRequest,
   PayoutResult,

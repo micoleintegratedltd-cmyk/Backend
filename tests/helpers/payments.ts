@@ -23,6 +23,15 @@ export async function payByCheckout(h: Harness, user: SignedInUser, paymentId: s
   return h.http.post(`/api/v1/payments/${paymentId}/verify`).set(bearer(user.accessToken)).expect(200);
 }
 
+// Has an admin set AskMico's escrow account (GTBank 9900482155), which switches bank transfer on.
+export async function setEscrowAccount(h: Harness, admin: SignedInUser) {
+  await h.http
+    .put('/api/v1/admin/payments/escrow-account')
+    .set(bearer(admin.accessToken))
+    .send({ bankCode: '058', accountNumber: '9900482155' })
+    .expect(200);
+}
+
 // Uploads a receipt and submits it for a bank transfer payment.
 export async function submitTransfer(h: Harness, user: SignedInUser, paymentId: string) {
   const ticket = await h.http

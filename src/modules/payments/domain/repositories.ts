@@ -4,6 +4,7 @@ import type {
   BankAccount,
   BankSnapshot,
   CardRefund,
+  EscrowAccount,
   Payment,
   PaymentMethod,
   PaymentStatus,
@@ -103,6 +104,11 @@ export interface CardRefundRepository {
 export interface BankAccountRepository {
   find(userId: string): Promise<BankAccount | null>;
   save(account: BankAccount): Promise<BankAccount>;
+}
+
+export interface EscrowAccountRepository {
+  find(): Promise<EscrowAccount | null>;
+  save(account: EscrowAccount): Promise<EscrowAccount>;
 }
 
 export type { PaymentMethod };

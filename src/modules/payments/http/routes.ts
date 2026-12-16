@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { PaymentsServices } from '../application/services.js';
-import { toBankAccountView, toPaymentView, toPayoutView } from '../application/views.js';
+import { toBankAccountView, toEscrowAccountView, toPaymentView, toPayoutView } from '../application/views.js';
 import * as schema from './schemas.js';
 
 // /payments: a customer paying into escrow, by Payaza checkout or by bank transfer.
@@ -89,11 +89,22 @@ export function bankingRoutes(services: PaymentsServices, guards: AuthGuards): R
   return router;
 }
 
-// /admin/payments: every payment in and out, checking bank transfer receipts, and sending failed payouts again.
+// /admin/payments: every payment in and out, checking bank transfer receipts, sending failed payouts again,
+// and AskMico's escrow account for transfers.
 export function adminPaymentRoutes(services: PaymentsServices, guards: AuthGuards): Router {
   const router = Router();
-  const { payments, payouts } = services;
+  const { payments, payouts, escrowAccount } = services;
   router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.get('/escrow-account', async (_req, res) => {
+    res.json({ data: toEscrowAccountView(await escrowAccount.get()) });
+  });
+
+  router.put('/escrow-account', async (req, res) => {
+    const { bankCode, accountNumber } = schema.bankAccountSchema.parse(req.body);
+    const account = await escrowAccount.set(currentAuth(req).userId, bankCode, accountNumber);
+    res.json({ data: toEscrowAccountView(account) });
+  });
 
   router.get('/transactions', async (req, res) => {
     const list = await payments.listRecent(schema.transactionFilter.parse(req.query));

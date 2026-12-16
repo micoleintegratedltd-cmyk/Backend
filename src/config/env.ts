@@ -67,20 +67,11 @@ const envSchema = z.object({
     .optional(),
   PAYAZA_AMOUNT_UNIT: z.enum(['naira', 'kobo']).default('naira'),
 
-  // AskMico's escrow bank account for customers who pay by transfer. Leave all three empty to hide the option.
-  ESCROW_BANK_NAME: z.string().min(2).optional(),
-  ESCROW_ACCOUNT_NAME: z.string().min(2).optional(),
-  ESCROW_ACCOUNT_NUMBER: z
-    .string()
-    .regex(/^\d{10}$/, 'must be 10 digits')
-    .optional(),
-
   PLATFORM_COMMISSION_PERCENT: z.coerce.number().min(0).max(50).default(0),
 });
 
 const SMILE_ID_SETTINGS = ['SMILE_ID_PARTNER_ID', 'SMILE_ID_API_KEY', 'SMILE_ID_CALLBACK_URL'] as const;
 const PAYAZA_SETTINGS = ['PAYAZA_PUBLIC_KEY', 'PAYAZA_SECRET_KEY'] as const;
-const ESCROW_BANK_SETTINGS = ['ESCROW_BANK_NAME', 'ESCROW_ACCOUNT_NAME', 'ESCROW_ACCOUNT_NUMBER'] as const;
 
 // Vendor settings are only needed while that vendor is switched on.
 const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
@@ -91,14 +82,13 @@ const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
   };
   if (env.KYC_PROVIDER === 'smile_id') require(SMILE_ID_SETTINGS, 'KYC_PROVIDER=smile_id');
   if (env.PAYMENTS_PROVIDER === 'payaza') require(PAYAZA_SETTINGS, 'PAYMENTS_PROVIDER=payaza');
-  if (ESCROW_BANK_SETTINGS.some((name) => env[name])) require(ESCROW_BANK_SETTINGS, 'any ESCROW_* is set');
 });
 
 export type Env = z.infer<typeof checkedEnvSchema>;
 
 // Reads and checks the environment variables. If anything is wrong, it prints a clear report and exits.
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  // An empty line like `ESCROW_BANK_NAME=` means "not set".
+  // An empty line like `SMILE_ID_API_KEY=` means "not set".
   const present = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''));
   const result = checkedEnvSchema.safeParse(present);
   if (!result.success) {

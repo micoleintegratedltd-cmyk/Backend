@@ -79,6 +79,15 @@ export interface BankAccount extends BankSnapshot {
   verifiedAt: Date;
 }
 
+// AskMico's own bank account that customers can transfer into, set by an admin. There is only one, and this
+// fixed id names it in the database and in the decision log.
+export const ESCROW_ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
+
+export interface EscrowAccount extends BankSnapshot {
+  updatedBy: string;
+  updatedAt: Date;
+}
+
 // Splits a refund across the job's payments, newest first, so each part goes back the way it came in.
 // Anything that can't be matched to a payment is returned as `unmatched` and goes out by bank transfer.
 export function allocateRefund(

@@ -39,7 +39,6 @@ export interface AppConfig {
     transactionPin: string | null;
     amountUnit: 'naira' | 'kobo';
   } | null;
-  escrowBank: { bankName: string; accountName: string; accountNumber: string } | null;
   commissionPercent: number;
 }
 
@@ -92,13 +91,6 @@ export function toAppConfig(env: Env): AppConfig {
             amountUnit: env.PAYAZA_AMOUNT_UNIT,
           }
         : null,
-    escrowBank: env.ESCROW_ACCOUNT_NUMBER
-      ? {
-          bankName: env.ESCROW_BANK_NAME!,
-          accountName: env.ESCROW_ACCOUNT_NAME!,
-          accountNumber: env.ESCROW_ACCOUNT_NUMBER,
-        }
-      : null,
     commissionPercent: env.PLATFORM_COMMISSION_PERCENT,
   };
 }

@@ -4,7 +4,7 @@ import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, signInAdmin, type SignedInUser } from '../../helpers/identity.js';
 import { act, openJob, paidJob, quoteBody } from '../../helpers/jobs.js';
 import { NEAR, nextPhone, readyCustomer } from '../../helpers/marketplace.js';
-import { submitTransfer } from '../../helpers/payments.js';
+import { setEscrowAccount, submitTransfer } from '../../helpers/payments.js';
 
 describe('admin back office', () => {
   let h: Harness;
@@ -20,6 +20,7 @@ describe('admin back office', () => {
       { categorySlug: 'plumbing', fullName: 'Tunde Plumber', point: NEAR[0], phone: nextPhone() },
       admin,
     ));
+    await setEscrowAccount(h, admin);
   });
   afterAll(() => h.close());
 

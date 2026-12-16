@@ -17,14 +17,15 @@ import {
 import { accounts } from '../domain/ledger.js';
 import {
   isOpen,
+  type EscrowAccount,
   type Payment,
   type PaymentMethod,
   type PaymentPurpose,
   type PaymentStatus,
 } from '../domain/payment.js';
-import type { PaymentRepository } from '../domain/repositories.js';
+import type { EscrowAccountRepository, PaymentRepository } from '../domain/repositories.js';
 import type { Ledger } from './ledger.js';
-import type { EscrowBankAccount, PaymentGateway } from './ports.js';
+import type { PaymentGateway } from './ports.js';
 import type { PayoutService } from './payout-service.js';
 
 export const RECEIPT_UPLOAD: UploadKind = {
@@ -46,7 +47,7 @@ export interface PaymentServiceDeps {
   payments: PaymentRepository;
   ledger: Ledger;
   gateway: PaymentGateway | null;
-  escrowBank: EscrowBankAccount | null;
+  escrowAccounts: EscrowAccountRepository;
   uploads: Uploads;
   identity: IdentityApi;
   events: EventBus;
@@ -88,8 +89,9 @@ export class PaymentService {
     return this.deps.payments.listForPayer(payerId, 100);
   }
 
-  get escrowBank(): EscrowBankAccount | null {
-    return this.deps.escrowBank;
+  // AskMico's account for bank transfers. Null until an admin sets it, and bank transfer is off until then.
+  escrowBank(): Promise<EscrowAccount | null> {
+    return this.deps.escrowAccounts.find();
   }
 
   get checkoutAvailable(): boolean {
@@ -138,15 +140,18 @@ export class PaymentService {
     return this.get(paymentId);
   }
 
-  beginReceiptUpload(payerId: string, file: { contentType: string; size: number }): Promise<PresignedUpload> {
-    if (!this.deps.escrowBank) throw bankTransferOff();
+  async beginReceiptUpload(
+    payerId: string,
+    file: { contentType: string; size: number },
+  ): Promise<PresignedUpload> {
+    if (!(await this.escrowBank())) throw bankTransferOff();
     return this.deps.uploads.begin(RECEIPT_UPLOAD, payerId, file);
   }
 
   // The customer says they've transferred the money and sends the receipt. An admin checks it.
   async submitTransfer(paymentId: string, payerId: string, receiptKey: string): Promise<Payment> {
     const { db, payments, uploads, clock } = this.deps;
-    if (!this.deps.escrowBank) throw bankTransferOff();
+    if (!(await this.escrowBank())) throw bankTransferOff();
     const receipt = await uploads.confirm(RECEIPT_UPLOAD, payerId, receiptKey);
     return db.transaction(async () => {
       const payment = await this.payable(paymentId, payerId, true);
