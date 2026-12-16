@@ -7,7 +7,6 @@ export const PROVIDER_TAGS = [
   'good_communication',
   'would_hire_again',
 ] as const;
-export type ProviderTag = (typeof PROVIDER_TAGS)[number];
 
 export const CUSTOMER_TAGS = [
   'clear_instructions',
@@ -16,7 +15,6 @@ export const CUSTOMER_TAGS = [
   'quick_responses',
   'would_work_again',
 ] as const;
-export type CustomerTag = (typeof CUSTOMER_TAGS)[number];
 
 export type ReviewDirection = 'customer_to_provider' | 'provider_to_customer';
 

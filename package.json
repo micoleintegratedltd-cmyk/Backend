@@ -25,7 +25,7 @@
     "keys:generate": "tsx scripts/generate-keys.ts",
     "keys:rotate": "tsx scripts/rotate-data-key.ts",
     "db:migration": "scripts/new-migration.sh",
-    "admin:grant": "tsx --env-file-if-exists=.env scripts/grant-admin.ts",
+    "accounts": "tsx --env-file-if-exists=.env src/cli/accounts.ts",
     "payaza:smoke": "tsx --env-file-if-exists=.env scripts/payaza-smoke.ts",
     "docs:api": "rm -rf .api-record && API_RECORD_DIR=.api-record vitest run && tsx scripts/openapi/generate.ts .api-record"
   },
