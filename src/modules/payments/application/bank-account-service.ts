@@ -5,9 +5,11 @@ import { bankLookupFailed, gatewayOff, unknownBank } from '../domain/errors.js';
 import type { BankAccount } from '../domain/payment.js';
 import type { BankAccountRepository } from '../domain/repositories.js';
 import type { PayoutService } from './payout-service.js';
-import type { Bank, PaymentGateway } from './ports.js';
+import type { Bank, BankDirectory, PaymentGateway } from './ports.js';
 
 const BANK_LIST_TTL_MS = 6 * 60 * 60 * 1000;
+
+const byName = (banks: Bank[]) => [...banks].sort((a, b) => a.name.localeCompare(b.name));
 
 // The bank account a user is paid into. We check the name with the bank before saving it.
 export class BankAccountService {
@@ -20,16 +22,23 @@ export class BankAccountService {
     private readonly gateway: PaymentGateway | null,
     private readonly events: EventBus,
     private readonly clock: Clock,
+    // Only set while Payaza is in test mode. In live mode the codes must be Payaza's own.
+    private readonly fallbackBanks: BankDirectory | null,
   ) {}
 
+  // Payaza's list is kept for a few hours. The backup list is not kept, so Payaza is tried again next time.
   async listBanks(): Promise<Bank[]> {
     if (!this.gateway) throw gatewayOff();
     const now = this.clock.now().getTime();
-    if (!this.banks || now - this.banks.loadedAt > BANK_LIST_TTL_MS) {
-      const list = (await this.gateway.listBanks()).sort((a, b) => a.name.localeCompare(b.name));
+    if (this.banks && now - this.banks.loadedAt <= BANK_LIST_TTL_MS) return this.banks.list;
+    try {
+      const list = byName(await this.gateway.listBanks());
       this.banks = { list, loadedAt: now };
+      return list;
+    } catch (err) {
+      if (!this.fallbackBanks) throw err;
+      return byName(await this.fallbackBanks.listBanks());
     }
-    return this.banks.list;
   }
 
   // Looks up the name on the account so the user can confirm it's theirs.

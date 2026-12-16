@@ -19,7 +19,7 @@ import { EscrowService } from './escrow-service.js';
 import { Ledger } from './ledger.js';
 import { PaymentService } from './payment-service.js';
 import { PayoutService } from './payout-service.js';
-import type { PaymentGateway } from './ports.js';
+import type { BankDirectory, PaymentGateway } from './ports.js';
 
 export interface PaymentsDependencies {
   db: Database;
@@ -31,6 +31,8 @@ export interface PaymentsDependencies {
   identity: IdentityApi;
   // Null when online payments are switched off. Bank transfers still work.
   gateway: PaymentGateway | null;
+  // A backup bank list for when Payaza's own list fails. Null in live mode.
+  fallbackBanks: BankDirectory | null;
   commissionPercent: number;
   decisions: DecisionLog;
   appUrl: string;
@@ -64,7 +66,15 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
     logger,
     decisions: deps.decisions,
   });
-  const banking = new BankAccountService(db, bankAccounts, payouts, gateway, events, clock);
+  const banking = new BankAccountService(
+    db,
+    bankAccounts,
+    payouts,
+    gateway,
+    events,
+    clock,
+    deps.fallbackBanks,
+  );
   return {
     ledger,
     payouts,

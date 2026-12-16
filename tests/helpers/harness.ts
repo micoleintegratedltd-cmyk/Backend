@@ -6,6 +6,7 @@ import { buildContainer, type Container } from '../../src/container.js';
 import { FakeGoogleVerifier } from '../doubles/fake-google-verifier.js';
 import { FakeKycProvider } from '../doubles/fake-kyc-provider.js';
 import { FakePaymentGateway } from '../doubles/fake-payment-gateway.js';
+import { FixedBankList } from '../doubles/fixed-bank-list.js';
 import { InMemoryMailer } from '../doubles/in-memory-mailer.js';
 import { InMemoryObjectStorage } from '../doubles/in-memory-object-storage.js';
 import { InMemorySms } from '../doubles/in-memory-sms.js';
@@ -62,6 +63,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
     storage,
     kyc: options.kyc === 'off' ? null : kyc,
     paymentGateway: payaza,
+    fallbackBanks: new FixedBankList(),
   });
   const app = createApp(container);
 

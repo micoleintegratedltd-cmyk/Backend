@@ -5,6 +5,11 @@ export interface Bank {
   name: string;
 }
 
+// Another source of the bank list, used when the payment partner's own list fails.
+export interface BankDirectory {
+  listBanks(): Promise<Bank[]>;
+}
+
 // What Payaza says about a payment we asked it to collect.
 export interface CollectionResult {
   status: 'succeeded' | 'failed' | 'pending' | 'not_found';

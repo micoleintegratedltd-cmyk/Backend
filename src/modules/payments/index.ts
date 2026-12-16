@@ -12,6 +12,7 @@ import './domain/events.js';
 export type {
   PaymentGateway,
   Bank,
+  BankDirectory,
   CheckoutRequest,
   PayoutRequest,
   PayoutResult,
@@ -19,6 +20,7 @@ export type {
 } from './application/ports.js';
 export { RECEIPT_UPLOAD } from './application/payment-service.js';
 export { PayazaGateway, type PayazaConfig } from './infrastructure/payaza-gateway.js';
+export { PublicBankList } from './infrastructure/public-bank-list.js';
 export type { EarningsSummary } from './application/earnings-service.js';
 export { accounts, outgoingByAccount, toPostingLines, type JournalDraft } from './domain/ledger.js';
 export { allocateRefund } from './domain/payment.js';

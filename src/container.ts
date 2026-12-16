@@ -14,6 +14,8 @@ import { createDiscoveryModule, type DiscoveryModule } from './modules/discovery
 import {
   createPaymentsModule,
   PayazaGateway,
+  PublicBankList,
+  type BankDirectory,
   type PaymentGateway,
   type PaymentsModule,
 } from './modules/payments/index.js';
@@ -98,6 +100,7 @@ export interface ContainerOverrides {
   kyc?: KycProvider | null;
   // Null switches online payments off.
   paymentGateway?: PaymentGateway | null;
+  fallbackBanks?: BankDirectory | null;
 }
 
 // Where everything gets put together: creates the infrastructure, connects the modules and returns what the
@@ -184,6 +187,13 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       : config.payaza
         ? new PayazaGateway({ ...config.payaza, senderName: 'AskMico' })
         : null;
+  // Payaza won't give its bank list to test keys, so test mode falls back to the public list.
+  const fallbackBanks =
+    overrides.fallbackBanks !== undefined
+      ? overrides.fallbackBanks
+      : config.payaza?.mode === 'test'
+        ? new PublicBankList()
+        : null;
   const payments = createPaymentsModule({
     db,
     crypto,
@@ -194,6 +204,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     guards: identity.guards,
     gateway: paymentGateway,
+    fallbackBanks,
     commissionPercent: config.commissionPercent,
     decisions,
     appUrl: config.appUrl,

@@ -7,6 +7,7 @@ import type {
   PayoutRequest,
   PayoutResult,
 } from '../../src/modules/payments/index.js';
+import { ServiceUnavailableError } from '../../src/shared/kernel/index.js';
 
 const SECRET = 'payaza-test-secret';
 
@@ -19,6 +20,7 @@ export class FakePaymentGateway implements PaymentGateway {
   readonly refunds: { transactionReference: string; amountKobo: number }[] = [];
   nextPayoutResults: PayoutResult[] = [];
   refundsWork = true;
+  banksWork = true;
 
   constructor() {
     this.clear();
@@ -34,11 +36,13 @@ export class FakePaymentGateway implements PaymentGateway {
     this.accounts.set('057:0123456789', 'SEUN BADMUS');
     this.accounts.set('058:0987654321', 'AMAKA EZE');
     this.accounts.set('058:9900482155', 'ASKMICO ESCROW LTD');
+    this.accounts.set('044:0690000031', 'TOLU ADE');
     this.payouts.length = 0;
     this.payoutStatuses.clear();
     this.refunds.length = 0;
     this.nextPayoutResults = [];
     this.refundsWork = true;
+    this.banksWork = true;
   }
 
   // Marks a checkout as paid, as if the customer finished it on Payaza.
@@ -99,6 +103,9 @@ export class FakePaymentGateway implements PaymentGateway {
   }
 
   listBanks(): Promise<Bank[]> {
+    if (!this.banksWork) {
+      return Promise.reject(new ServiceUnavailableError('payment_partner_unavailable', 'Payaza is down.'));
+    }
     return Promise.resolve([
       { code: '058', name: 'GTBank' },
       { code: '057', name: 'Zenith Bank' },
