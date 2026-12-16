@@ -69,8 +69,8 @@ describe('admin back office', () => {
     const customer = await readyCustomer(h, 'Bola Ade');
     const { job } = await openJob(h, customer, artisan);
     const quoted = (await act(h, artisan, job.id, '/quotes', quoteBody(h)).expect(201)).body.data;
-    const accepted = (await act(h, customer, job.id, `/quotes/${quoted.quotes[0].id}/accept`).expect(200)).body
-      .data;
+    const accepted = (await act(h, customer, job.id, `/quotes/${quoted.quotes[0].id}/accept`).expect(200))
+      .body.data;
     const paymentId: string = accepted.money.payment.id;
     expect((await submitTransfer(h, customer, paymentId)).status).toBe(200);
 
@@ -115,7 +115,9 @@ describe('admin back office', () => {
     ]);
 
     // Changing a stored record breaks its signature, and the list says so.
-    const stored = await h.container.db.prisma.adminDecision.findUniqueOrThrow({ where: { id: decisions[1].id } });
+    const stored = await h.container.db.prisma.adminDecision.findUniqueOrThrow({
+      where: { id: decisions[1].id },
+    });
     await h.container.db.prisma.adminDecision.update({
       where: { id: stored.id },
       data: { record: { ...(stored.record as Record<string, unknown>), adminId: customer.userId } },

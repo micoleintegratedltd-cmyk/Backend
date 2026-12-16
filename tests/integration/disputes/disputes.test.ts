@@ -88,7 +88,10 @@ describe('disputes and extra-money reports', () => {
       .send({ note: 'Here is the pipe again after it leaked overnight.', files: [await evidence(customer)] })
       .expect(201);
     expect(added.body.data.files).toHaveLength(3);
-    const seen = await h.http.get(`/api/v1/admin/disputes/${caseId}`).set(bearer(admin.accessToken)).expect(200);
+    const seen = await h.http
+      .get(`/api/v1/admin/disputes/${caseId}`)
+      .set(bearer(admin.accessToken))
+      .expect(200);
     expect(seen.body.data).toMatchObject({ id: caseId, status: 'under_review' });
     expect(seen.body.data.timeline.map((item: { type: string }) => item.type)).toEqual([
       'dispute_opened',

@@ -308,8 +308,13 @@ export async function toJobView(ctx: JobsContext, job: Job, party: Party) {
   };
 }
 
-const person = (user: { id: string; fullName: string; email: string; phone: string | null } | null, id: string) =>
-  user ? { id, name: user.fullName, email: user.email, phone: user.phone } : { id, name: null, email: null, phone: null };
+const person = (
+  user: { id: string; fullName: string; email: string; phone: string | null } | null,
+  id: string,
+) =>
+  user
+    ? { id, name: user.fullName, email: user.email, phone: user.phone }
+    : { id, name: null, email: null, phone: null };
 
 // One row in the admin booking list, with both people named.
 export async function toAdminJobRow(ctx: JobsContext, job: Job) {

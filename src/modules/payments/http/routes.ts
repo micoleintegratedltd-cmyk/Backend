@@ -99,7 +99,10 @@ export function adminPaymentRoutes(services: PaymentsServices, guards: AuthGuard
     const list = await payments.listRecent(schema.transactionFilter.parse(req.query));
     res.json({
       data: await Promise.all(
-        list.map(async (payment) => ({ ...(await toPaymentView(payment, payments)), payerId: payment.payerId })),
+        list.map(async (payment) => ({
+          ...(await toPaymentView(payment, payments)),
+          payerId: payment.payerId,
+        })),
       ),
     });
   });

@@ -50,9 +50,9 @@ describe('escrow payments', () => {
 
     const mine = await h.http.get('/api/v1/payments').set(bearer(customer.accessToken)).expect(200);
     expect(mine.body.data).toMatchObject([{ id: payment.id, amountKobo: 3_200_000 }]);
-    expect((await h.http.get('/api/v1/payments').set(bearer(provider.accessToken)).expect(200)).body.data).toEqual(
-      [],
-    );
+    expect(
+      (await h.http.get('/api/v1/payments').set(bearer(provider.accessToken)).expect(200)).body.data,
+    ).toEqual([]);
   });
 
   it('funds escrow once after checkout, however many times it is confirmed', async () => {
@@ -182,7 +182,10 @@ describe('escrow payments', () => {
     expect(waiting.body.data).toMatchObject([{ status: 'awaiting_bank_account', amountKobo: 4_000_000 }]);
     expect(h.payaza.payouts).toHaveLength(0);
 
-    const noAccount = await h.http.get('/api/v1/banking/account').set(bearer(provider.accessToken)).expect(200);
+    const noAccount = await h.http
+      .get('/api/v1/banking/account')
+      .set(bearer(provider.accessToken))
+      .expect(200);
     expect(noAccount.body.data).toBeNull();
     const banks = await h.http.get('/api/v1/banking/banks').set(bearer(provider.accessToken)).expect(200);
     expect(banks.body.data.map((b: { name: string }) => b.name)).toEqual(['GTBank', 'Zenith Bank']);
@@ -310,7 +313,11 @@ describe('escrow payments', () => {
       .set(bearer(admin.accessToken))
       .expect(200);
     expect(decisions.body.data).toMatchObject([
-      { action: 'payments.payout_retried', details: { failedAttempts: 5, lastError: 'Bank offline' }, intact: true },
+      {
+        action: 'payments.payout_retried',
+        details: { failedAttempts: 5, lastError: 'Bank offline' },
+        intact: true,
+      },
     ]);
   });
 

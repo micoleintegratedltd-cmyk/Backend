@@ -174,7 +174,11 @@ export class PaymentService {
       const payment = await payments.lock(paymentId);
       if (!payment) throw new NotFoundError('Payment');
       if (payment.status !== 'submitted') throw paymentNotSubmitted();
-      await this.settle(paymentId, { providerReference: null, channel: 'bank_transfer', reviewedBy: adminId });
+      await this.settle(paymentId, {
+        providerReference: null,
+        channel: 'bank_transfer',
+        reviewedBy: adminId,
+      });
       await decisions.record({
         adminId,
         action: 'payments.transfer_confirmed',
@@ -202,7 +206,12 @@ export class PaymentService {
         action: 'payments.transfer_rejected',
         subjectType: 'payment',
         subjectId: paymentId,
-        details: { jobId: payment.jobId, amountKobo: payment.amountKobo, receiptKey: payment.receiptKey, reason },
+        details: {
+          jobId: payment.jobId,
+          amountKobo: payment.amountKobo,
+          receiptKey: payment.receiptKey,
+          reason,
+        },
       });
       await events.publish('payments.transfer_rejected', {
         paymentId,
