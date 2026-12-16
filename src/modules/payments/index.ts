@@ -12,6 +12,7 @@ import './domain/events.js';
 export type {
   PaymentGateway,
   Bank,
+  CheckoutRequest,
   PayoutRequest,
   PayoutResult,
   GatewayNotice,

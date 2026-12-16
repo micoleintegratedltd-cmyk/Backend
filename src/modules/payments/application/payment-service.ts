@@ -55,6 +55,8 @@ export interface PaymentServiceDeps {
   logger: Logger;
   payouts: PayoutService;
   decisions: DecisionLog;
+  // The frontend's address. Payaza sends the customer back to its payment page after checkout.
+  appUrl: string;
 }
 
 // Collects customers' money into escrow, by Payaza checkout or by bank transfer with a receipt.
@@ -106,15 +108,22 @@ export class PaymentService {
     await payments.update(payment.id, { method: 'checkout', rejectionReason: null });
     const payer = await identity.getUser(payerId);
     const [firstName = '', ...rest] = (payer?.fullName ?? '').split(' ');
+    const customer = {
+      email: payer?.email ?? null,
+      firstName,
+      lastName: rest.join(' '),
+      phone: payer?.phone ?? null,
+    };
+    const returnUrl = `${this.deps.appUrl.replace(/\/$/, '')}/payments/${payment.id}`;
     return {
-      ...gateway.checkout(payment.amountKobo),
+      ...gateway.checkout({
+        amountKobo: payment.amountKobo,
+        reference: payment.reference,
+        customer,
+        returnUrl,
+      }),
       reference: payment.reference,
-      customer: {
-        email: payer?.email ?? null,
-        firstName,
-        lastName: rest.join(' '),
-        phone: payer?.phone ?? null,
-      },
+      customer,
     };
   }
 

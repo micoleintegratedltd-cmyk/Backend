@@ -79,6 +79,9 @@ describe('escrow payments', () => {
       reference: payment.reference,
       customer: { firstName: 'Amaka', lastName: 'Eze' },
     });
+    const link = new URL(checkout.body.data.checkoutUrl);
+    expect(link.searchParams.get('transaction_reference')).toBe(payment.reference);
+    expect(link.searchParams.get('redirect_url')).toMatch(new RegExp(`/payments/${payment.id}$`));
 
     const early = await h.http
       .post(`/api/v1/payments/${payment.id}/verify`)

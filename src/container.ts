@@ -196,6 +196,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     gateway: paymentGateway,
     commissionPercent: config.commissionPercent,
     decisions,
+    appUrl: config.appUrl,
   });
 
   const projects = createProjectsModule({

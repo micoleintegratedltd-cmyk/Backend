@@ -33,6 +33,7 @@ export interface PaymentsDependencies {
   gateway: PaymentGateway | null;
   commissionPercent: number;
   decisions: DecisionLog;
+  appUrl: string;
 }
 
 export interface PaymentsServices {
@@ -80,6 +81,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
       logger,
       payouts,
       decisions: deps.decisions,
+      appUrl: deps.appUrl,
     }),
     escrow: new EscrowService({
       db,

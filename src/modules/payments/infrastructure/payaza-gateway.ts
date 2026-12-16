@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { KOBO_PER_NAIRA, ServiceUnavailableError, type Kobo } from '../../../shared/kernel/index.js';
 import type {
   Bank,
+  CheckoutRequest,
   CheckoutSettings,
   CollectionResult,
   GatewayNotice,
@@ -9,7 +10,6 @@ import type {
   PayoutRequest,
   PayoutResult,
 } from '../application/ports.js';
-import { NIGERIAN_BANKS } from './nigerian-banks.js';
 
 export interface PayazaConfig {
   publicKey: string;
@@ -25,6 +25,13 @@ export interface PayazaConfig {
 }
 
 const TIMEOUT_MS = 15_000;
+const PAYMENT_PAGE = 'https://payment.payaza.africa/';
+
+const partnerUnavailable = () =>
+  new ServiceUnavailableError(
+    'payment_partner_unavailable',
+    'Our payment partner is not accepting requests right now. Try again later.',
+  );
 
 type Json = Record<string, unknown>;
 const record = (value: unknown): Json => (value && typeof value === 'object' ? (value as Json) : {});
@@ -38,13 +45,31 @@ const number = (value: unknown): number | null => {
 export class PayazaGateway implements PaymentGateway {
   constructor(private readonly config: PayazaConfig) {}
 
-  checkout(amountKobo: Kobo): CheckoutSettings {
+  // Payaza's payment page takes everything in the link. redirect_url has to be the last parameter.
+  checkout(request: CheckoutRequest): CheckoutSettings {
+    const connectionMode = this.config.mode === 'live' ? 'Live' : 'Test';
+    const amount = this.toPayaza(request.amountKobo);
+    const { customer } = request;
+    const query = new URLSearchParams({
+      merchant_key: this.config.publicKey,
+      connection_mode: connectionMode,
+      checkout_amount: String(amount),
+      currency_code: 'NGN',
+      country_code: 'NGA',
+      email_address: customer.email ?? '',
+      first_name: customer.firstName,
+      last_name: customer.lastName,
+      phone_number: (customer.phone ?? '').replace(/^\+/, ''),
+      transaction_reference: request.reference,
+      redirect_url: request.returnUrl,
+    });
     return {
       provider: 'payaza',
+      checkoutUrl: `${PAYMENT_PAGE}?${query.toString()}`,
       merchantKey: this.config.publicKey,
-      connectionMode: this.config.mode === 'live' ? 'Live' : 'Test',
+      connectionMode,
       currency: 'NGN',
-      amount: this.toPayaza(amountKobo),
+      amount,
     };
   }
 
@@ -103,18 +128,21 @@ export class PayazaGateway implements PaymentGateway {
     };
   }
 
+  // Payaza's own list of banks it can pay into. Payaza only answers this for live keys.
   async listBanks(): Promise<Bank[]> {
-    const reply = await this.request('GET', '/payaza-account/api/v1/mainaccounts/merchant/banks/NGN').catch(
-      () => null,
+    const { status, body } = await this.request(
+      'GET',
+      '/payaza-account/api/v1/mainaccounts/merchant/banks/NGN',
     );
-    const list = reply?.status === 200 && Array.isArray(reply.body['data']) ? reply.body['data'] : [];
+    const list = status === 200 && Array.isArray(body['data']) ? body['data'] : [];
     const banks = list.flatMap((item) => {
       const bank = record(item);
       const code = text(bank['code']);
       const name = text(bank['name']);
       return code && name && bank['active'] !== false ? [{ code, name }] : [];
     });
-    return banks.length > 0 ? banks : NIGERIAN_BANKS;
+    if (banks.length === 0) throw partnerUnavailable();
+    return banks;
   }
 
   async lookupAccount(bankCode: string, accountNumber: string): Promise<{ accountName: string } | null> {
@@ -212,12 +240,7 @@ export class PayazaGateway implements PaymentGateway {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     // A refused key means our Payaza setup is wrong, not the request, so nothing should be retried.
-    if (response.status === 401 || response.status === 403) {
-      throw new ServiceUnavailableError(
-        'payment_partner_unavailable',
-        'Our payment partner is not accepting requests right now. Try again later.',
-      );
-    }
+    if (response.status === 401 || response.status === 403) throw partnerUnavailable();
     const body = record(await response.json().catch(() => ({})));
     return { status: response.status, body };
   }

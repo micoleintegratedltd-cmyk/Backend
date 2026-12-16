@@ -40,9 +40,19 @@ export type PayoutResult =
   // We couldn't tell whether the transfer was accepted, so we check its status later.
   | { status: 'unknown'; reason: string };
 
-// What the checkout screen needs to open Payaza's payment window.
+export interface CheckoutRequest {
+  amountKobo: Kobo;
+  reference: string;
+  customer: { email: string | null; firstName: string; lastName: string; phone: string | null };
+  // Where Payaza sends the customer back to after paying.
+  returnUrl: string;
+}
+
+// How the customer pays: checkoutUrl is Payaza's own payment page to send them to. The other fields open the
+// same checkout as a popup with Payaza's web SDK instead.
 export interface CheckoutSettings {
   provider: 'payaza';
+  checkoutUrl: string;
   merchantKey: string;
   connectionMode: 'Test' | 'Live';
   currency: 'NGN';
@@ -51,7 +61,7 @@ export interface CheckoutSettings {
 
 // The payment partner. Payaza is the real one; tests use a fake.
 export interface PaymentGateway {
-  checkout(amountKobo: Kobo): CheckoutSettings;
+  checkout(request: CheckoutRequest): CheckoutSettings;
   findCollection(reference: string): Promise<CollectionResult>;
   // Checks the webhook signature against the exact bytes we received.
   verifyNotice(rawBody: Buffer, signature: string | undefined): boolean;

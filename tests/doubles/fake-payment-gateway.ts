@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import type {
   Bank,
+  CheckoutRequest,
   GatewayNotice,
   PaymentGateway,
   PayoutRequest,
@@ -45,13 +46,14 @@ export class FakePaymentGateway implements PaymentGateway {
     this.paid.set(reference, amountKobo);
   }
 
-  checkout(amountKobo: number) {
+  checkout(request: CheckoutRequest) {
     return {
       provider: 'payaza' as const,
+      checkoutUrl: `https://payment.payaza.test/?${new URLSearchParams({ transaction_reference: request.reference, redirect_url: request.returnUrl }).toString()}`,
       merchantKey: 'PZ78-PKTEST-FAKE',
       connectionMode: 'Test' as const,
       currency: 'NGN' as const,
-      amount: amountKobo / 100,
+      amount: request.amountKobo / 100,
     };
   }
 

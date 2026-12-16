@@ -61,9 +61,35 @@ describe('Payaza adapter', () => {
     expect(gateway().readNotice({ hello: 'world' })).toEqual({ kind: 'unknown' });
   });
 
+  const checkoutRequest = {
+    amountKobo: 3_200_050,
+    reference: 'PAY-ABC123',
+    customer: { email: 'amaka@gmail.com', firstName: 'Amaka', lastName: 'Eze', phone: '+2348034567890' },
+    returnUrl: 'https://app.askmico.com/payments/0193',
+  };
+
   it('converts kobo to the unit Payaza expects', () => {
-    expect(gateway().checkout(3_200_050).amount).toBe(32_000.5);
-    expect(gateway({ amountUnit: 'kobo' }).checkout(3_200_050).amount).toBe(3_200_050);
+    expect(gateway().checkout(checkoutRequest).amount).toBe(32_000.5);
+    expect(gateway({ amountUnit: 'kobo' }).checkout(checkoutRequest).amount).toBe(3_200_050);
+  });
+
+  it("links to Payaza's payment page with the payment's reference, ending with the return address", () => {
+    const url = new URL(gateway().checkout(checkoutRequest).checkoutUrl);
+    expect(url.origin + url.pathname).toBe('https://payment.payaza.africa/');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      merchant_key: 'PZ78-PKTEST-ABC',
+      connection_mode: 'Test',
+      checkout_amount: '32000.5',
+      currency_code: 'NGN',
+      country_code: 'NGA',
+      email_address: 'amaka@gmail.com',
+      first_name: 'Amaka',
+      last_name: 'Eze',
+      phone_number: '2348034567890',
+      transaction_reference: 'PAY-ABC123',
+      redirect_url: 'https://app.askmico.com/payments/0193',
+    });
+    expect([...url.searchParams.keys()].at(-1)).toBe('redirect_url');
   });
 
   it('sends payouts with the public key, tenant header, PIN and a single beneficiary', async () => {
@@ -117,9 +143,20 @@ describe('Payaza adapter', () => {
     await expect(gateway().findCollection('ASK1')).rejects.toMatchObject({ status: 503 });
   });
 
-  it('falls back to the built-in bank list when Payaza cannot list banks', async () => {
+  it("lists banks from Payaza only, leaving out inactive ones, and says so when Payaza can't", async () => {
+    vi.stubGlobal(
+      'fetch',
+      reply(200, {
+        data: [
+          { code: '000013', name: 'GTBank', active: true },
+          { code: '000099', name: 'Closed Bank', active: false },
+        ],
+      }),
+    );
+    expect(await gateway().listBanks()).toEqual([{ code: '000013', name: 'GTBank' }]);
+    vi.stubGlobal('fetch', reply(403, { message: 'Forbidden' }));
+    await expect(gateway().listBanks()).rejects.toMatchObject({ status: 503 });
     vi.stubGlobal('fetch', reply(500, { error: 'Internal Server Error' }));
-    const banks = await gateway().listBanks();
-    expect(banks.find((bank) => bank.name === 'GTBank')?.code).toBe('000013');
+    await expect(gateway().listBanks()).rejects.toMatchObject({ status: 503 });
   });
 });
