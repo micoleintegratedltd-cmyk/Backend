@@ -10,7 +10,6 @@ import { InMemoryMailer } from '../doubles/in-memory-mailer.js';
 import { InMemoryObjectStorage } from '../doubles/in-memory-object-storage.js';
 import { InMemorySms } from '../doubles/in-memory-sms.js';
 import { MutableClock } from '../doubles/mutable-clock.js';
-import { recordApi } from './api-recorder.js';
 
 const APP_SCHEMAS = [
   'platform',
@@ -64,7 +63,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
     kyc: options.kyc === 'off' ? null : kyc,
     paymentGateway: payaza,
   });
-  const app = recordApi(createApp(container));
+  const app = createApp(container);
 
   return {
     container,
