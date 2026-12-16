@@ -7,7 +7,8 @@ RUN npm ci
 COPY tsconfig.json tsconfig.build.json prisma.config.ts ./
 COPY prisma ./prisma
 COPY src ./src
-RUN npx prisma generate && npx tsc -p tsconfig.build.json && npm prune --omit=dev
+COPY scripts/api-docs ./scripts/api-docs
+RUN npx prisma generate && npx tsc -p tsconfig.build.json && npx tsx scripts/api-docs/build.ts && npm prune --omit=dev
 
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production PORT=8080

@@ -1,4 +1,5 @@
 import type { Router } from 'express';
+import { apiDocsRoutes } from './api-docs.js';
 import type { AppConfig } from './config/index.js';
 import {
   createArtisansModule,
@@ -318,6 +319,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...audit.routes,
       ...users.routes,
       { path: '/config', router: publicConfigRoutes(config, payments.api) },
+      { path: '/docs', router: apiDocsRoutes() },
     ],
     sweep: async () => {
       await jobs.sweep();
