@@ -11,6 +11,9 @@ export interface UserRepository {
   create(user: User): Promise<void>;
   save(user: User): Promise<void>;
   addRole(userId: string, role: Role): Promise<void>;
+  removeRole(userId: string, role: Role): Promise<void>;
+  // Deletes the account. Its sessions, codes, roles and other identity rows go with it.
+  delete(userId: string): Promise<void>;
 }
 
 export interface SessionRecord {

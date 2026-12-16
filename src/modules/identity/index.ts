@@ -1,6 +1,8 @@
 import type { RouteMount } from '../../container.js';
 import { createIdentityServices, type IdentityDependencies } from './application/services.js';
 import { NotFoundError } from '../../shared/kernel/index.js';
+import { Email } from './domain/email.js';
+import type { User } from './domain/user.js';
 import { createAuthGuards, type AuthGuards } from './http/guards.js';
 import { authRoutes, legalRoutes, supportRoutes } from './http/routes.js';
 import './domain/events.js';
@@ -17,6 +19,8 @@ export interface UserSummary {
   phone: string | null;
   phoneVerified: boolean;
   roles: string[];
+  status: 'pending_verification' | 'active' | 'suspended' | 'deleted';
+  emailVerified: boolean;
   createdAt: Date;
 }
 
@@ -34,6 +38,11 @@ export interface IdentityApi {
   hasAcceptedRequiredTerms(userId: string): Promise<boolean>;
   renameUser(userId: string, fullName: string): Promise<void>;
   getSecuritySummary(userId: string): Promise<SecuritySummary>;
+  // For admins: finding an account and changing its admin role or status, or deleting it.
+  findUserByEmail(email: string): Promise<UserSummary | null>;
+  setAdmin(userId: string, admin: boolean): Promise<void>;
+  setSuspended(userId: string, suspended: boolean): Promise<void>;
+  deleteUser(userId: string): Promise<void>;
 }
 
 export interface IdentityModule {
@@ -42,24 +51,25 @@ export interface IdentityModule {
   api: IdentityApi;
 }
 
+const toSummary = (user: User | null): UserSummary | null =>
+  user && {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email.value,
+    phone: user.phone?.value ?? null,
+    phoneVerified: user.isPhoneVerified,
+    roles: [...user.roles],
+    status: user.status,
+    emailVerified: user.emailVerifiedAt !== null,
+    createdAt: user.createdAt,
+  };
+
 export function createIdentityModule(deps: IdentityDependencies): IdentityModule {
   const services = createIdentityServices(deps);
   const guards = createAuthGuards(services.sessions);
 
   const api: IdentityApi = {
-    async getUser(userId) {
-      const user = await services.users.findById(userId);
-      if (!user) return null;
-      return {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email.value,
-        phone: user.phone?.value ?? null,
-        phoneVerified: user.isPhoneVerified,
-        roles: [...user.roles],
-        createdAt: user.createdAt,
-      };
-    },
+    getUser: async (userId) => toSummary(await services.users.findById(userId)),
     hasAcceptedRequiredTerms: (userId) => services.legal.hasAcceptedRequired(userId),
     async renameUser(userId, fullName) {
       const user = await services.users.findById(userId);
@@ -77,6 +87,10 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
         loginAlerts: view.loginAlerts,
       };
     },
+    findUserByEmail: async (email) => toSummary(await services.users.findByEmail(Email.parse(email))),
+    setAdmin: (userId, admin) => services.accountAdmin.setAdmin(userId, admin),
+    setSuspended: (userId, suspended) => services.accountAdmin.setSuspended(userId, suspended),
+    deleteUser: (userId) => services.accountAdmin.delete(userId),
   };
 
   return {

@@ -34,6 +34,7 @@ export function createNotificationsModule(deps: {
   const notifications = new PrismaNotificationRepository(deps.db);
   const notifier = new Notifier({ ...deps, notifications });
   subscribeNotifications({ events: deps.events, notifier, identity: deps.identity, jobs: deps.jobs });
+  deps.events.subscribe('identity.user_deleted', ({ userId }) => notifications.deleteForUser(userId));
   return {
     routes: [{ path: '/notifications', router: notificationRoutes(notifications, deps.guards, deps.clock) }],
   };

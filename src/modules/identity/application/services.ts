@@ -23,6 +23,7 @@ import {
   PrismaVerificationCodeRepository,
 } from '../infrastructure/prisma-token-repositories.js';
 import { PrismaUserRepository } from '../infrastructure/prisma-user-repository.js';
+import { AccountAdminService } from './account-admin-service.js';
 import { AuthenticationFlow } from './authentication-flow.js';
 import { DeviceService } from './device-service.js';
 import { GoogleAuthService } from './google-auth-service.js';
@@ -63,6 +64,7 @@ export interface IdentityServices {
   twoStep: TwoStepService;
   legal: LegalService;
   support: SupportService;
+  accountAdmin: AccountAdminService;
 }
 
 // Connects the identity repositories and services to each other.
@@ -165,5 +167,6 @@ export function createIdentityServices(deps: IdentityDependencies): IdentityServ
       supportEmail: deps.supportEmail,
       logger,
     }),
+    accountAdmin: new AccountAdminService({ users, sessions, events }),
   };
 }

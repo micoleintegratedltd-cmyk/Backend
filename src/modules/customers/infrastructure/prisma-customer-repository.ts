@@ -30,6 +30,10 @@ export class PrismaCustomerRepository implements CustomerRepository {
     return this.toProfile(await this.db.client.customerProfile.findUniqueOrThrow({ where: { userId } }));
   }
 
+  async hasProfile(userId: string): Promise<boolean> {
+    return (await this.db.client.customerProfile.count({ where: { userId } })) > 0;
+  }
+
   async updateProfile(userId: string, changes: ProfileChanges): Promise<CustomerProfile> {
     const { dateOfBirth, gender, ...plain } = changes;
     const data = {

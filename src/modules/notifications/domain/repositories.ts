@@ -6,4 +6,5 @@ export interface NotificationRepository {
   unreadCount(userId: string): Promise<number>;
   markRead(userId: string, notificationId: string, at: Date): Promise<boolean>;
   markAllRead(userId: string, at: Date): Promise<number>;
+  deleteForUser(userId: string): Promise<void>;
 }

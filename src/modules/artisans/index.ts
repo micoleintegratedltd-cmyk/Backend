@@ -43,10 +43,11 @@ export interface ArtisanListing {
 
 // What other modules can ask the artisans module for.
 export interface ArtisansApi {
-  // The artisan's public listing, or null if they shouldn't appear in search.
+  // The artisan's public listing, or null if they shouldn't appear in search (like a suspended account).
   getListing(userId: string): Promise<ArtisanListing | null>;
   listableIds(): Promise<string[]>;
   portfolio(userId: string): Promise<{ id: string; key: string; caption: string | null }[]>;
+  hasProfile(userId: string): Promise<boolean>;
 }
 
 export interface ArtisansModule {
@@ -62,7 +63,7 @@ export function createArtisansModule(deps: ArtisansDependencies & { guards: Auth
       const profile = await services.repo.find(userId);
       if (!profile || !isListable(profile)) return null;
       const [user, kyc] = await Promise.all([deps.identity.getUser(userId), services.kyc.latest(userId)]);
-      if (!user) return null;
+      if (user?.status !== 'active') return null;
       return {
         userId,
         fullName: user.fullName,
@@ -87,6 +88,7 @@ export function createArtisansModule(deps: ArtisansDependencies & { guards: Auth
       };
     },
     listableIds: () => services.repo.listIdsWithStatus(LISTED_STATUSES),
+    hasProfile: async (userId) => (await services.repo.find(userId)) !== null,
     portfolio: async (userId) =>
       (await services.profiles.listPortfolio(userId)).map(({ id, key, caption }) => ({ id, key, caption })),
   };

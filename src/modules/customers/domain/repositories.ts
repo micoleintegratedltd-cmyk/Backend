@@ -16,6 +16,7 @@ export interface NewAddress {
 
 export interface CustomerRepository {
   ensureProfile(userId: string): Promise<CustomerProfile>;
+  hasProfile(userId: string): Promise<boolean>;
   updateProfile(userId: string, changes: ProfileChanges): Promise<CustomerProfile>;
   listAddresses(userId: string): Promise<Address[]>;
   findAddress(userId: string, addressId: string): Promise<Address | null>;

@@ -38,6 +38,7 @@ export interface CustomersApi {
   // The address with this id, or the default one when no id is given.
   getAddress(userId: string, addressId: string | null): Promise<CustomerAddressDetails | null>;
   getContactSettings(userId: string): Promise<CustomerContactSettings>;
+  hasProfile(userId: string): Promise<boolean>;
 }
 
 export interface CustomersModule {
@@ -71,6 +72,7 @@ export function createCustomersModule(deps: CustomersDependencies & { guards: Au
       const { inApp, email, sms, quietHours } = await services.repo.getNotifications(userId);
       return { inApp, email, sms, quietHours };
     },
+    hasProfile: (userId) => services.repo.hasProfile(userId),
   };
 
   return {

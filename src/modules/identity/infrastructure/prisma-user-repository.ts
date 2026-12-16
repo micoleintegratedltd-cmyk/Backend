@@ -62,6 +62,14 @@ export class PrismaUserRepository implements UserRepository {
     await this.db.client.userRole.createMany({ data: [{ userId, role }], skipDuplicates: true });
   }
 
+  async removeRole(userId: string, role: Role): Promise<void> {
+    await this.db.client.userRole.deleteMany({ where: { userId, role } });
+  }
+
+  async delete(userId: string): Promise<void> {
+    await this.db.client.user.delete({ where: { id: userId } });
+  }
+
   private columns(user: User) {
     return {
       fullName: user.fullName,

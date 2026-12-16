@@ -119,6 +119,20 @@ export class User {
     if (!this.hasRole(role)) this.props.roles.push(role);
   }
 
+  removeRole(role: Role): void {
+    this.props.roles = this.props.roles.filter((held) => held !== role);
+  }
+
+  // Stops the account from signing in. Its sessions are ended separately.
+  suspend(): void {
+    this.props.status = 'suspended';
+  }
+
+  // Lets a suspended account sign in again. One whose email was never verified goes back to waiting for that.
+  reactivate(): void {
+    this.props.status = this.props.emailVerifiedAt ? 'active' : 'pending_verification';
+  }
+
   isLocked(now: Date): boolean {
     return this.props.lockedUntil !== null && this.props.lockedUntil > now;
   }

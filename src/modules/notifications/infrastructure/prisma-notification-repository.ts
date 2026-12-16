@@ -44,4 +44,8 @@ export class PrismaNotificationRepository implements NotificationRepository {
     });
     return count;
   }
+
+  async deleteForUser(userId: string): Promise<void> {
+    await this.db.client.notification.deleteMany({ where: { userId } });
+  }
 }

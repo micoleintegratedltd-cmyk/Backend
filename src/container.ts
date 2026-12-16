@@ -22,6 +22,7 @@ import { createMessagingModule, type MessagingModule } from './modules/messaging
 import { createNotificationsModule, type NotificationsModule } from './modules/notifications/index.js';
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
+import { createUsersModule, type UsersModule } from './modules/users/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -75,6 +76,7 @@ export interface Container {
   messaging: MessagingModule;
   notifications: NotificationsModule;
   audit: AuditModule;
+  users: UsersModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -269,6 +271,15 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
 
   const audit = createAuditModule({ decisions, guards: identity.guards });
 
+  const users = createUsersModule({
+    db,
+    decisions,
+    guards: identity.guards,
+    identity: identity.api,
+    customers: customers.api,
+    artisans: artisans.api,
+  });
+
   return {
     config,
     logger,
@@ -290,6 +301,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     messaging,
     notifications,
     audit,
+    users,
     routes: [
       ...payments.routes,
       ...artisans.routes,
@@ -304,6 +316,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...messaging.routes,
       ...notifications.routes,
       ...audit.routes,
+      ...users.routes,
       { path: '/config', router: publicConfigRoutes(config, payments.api) },
     ],
     sweep: async () => {
