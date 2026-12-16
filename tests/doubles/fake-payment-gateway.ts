@@ -16,7 +16,7 @@ export class FakePaymentGateway implements PaymentGateway {
   readonly accounts = new Map<string, string>();
   readonly payouts: PayoutRequest[] = [];
   readonly payoutStatuses = new Map<string, 'processing' | 'succeeded' | 'failed' | 'not_found'>();
-  readonly refunds: { paymentReference: string; amountKobo: number }[] = [];
+  readonly refunds: { transactionReference: string; amountKobo: number }[] = [];
   nextPayoutResults: PayoutResult[] = [];
   refundsWork = true;
 
@@ -119,8 +119,8 @@ export class FakePaymentGateway implements PaymentGateway {
     return Promise.resolve(this.payoutStatuses.get(reference) ?? ('processing' as const));
   }
 
-  refundCard(request: { paymentReference: string; amountKobo: number; reason: string }) {
-    this.refunds.push({ paymentReference: request.paymentReference, amountKobo: request.amountKobo });
+  refundCard(request: { transactionReference: string; amountKobo: number; reason: string }) {
+    this.refunds.push({ transactionReference: request.transactionReference, amountKobo: request.amountKobo });
     return Promise.resolve(
       this.refundsWork ? { ok: true as const } : { ok: false as const, reason: 'Not a card payment.' },
     );

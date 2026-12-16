@@ -161,7 +161,8 @@ export class EscrowService {
     const result = payment
       ? await gateway
           .refundCard({
-            paymentReference: payment.reference,
+            // Payaza's refund API only knows the payment by its own reference, not ours.
+            transactionReference: payment.providerReference ?? payment.reference,
             amountKobo: claimed.amountKobo,
             reason: 'AskMico escrow refund',
           })

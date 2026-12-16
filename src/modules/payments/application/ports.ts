@@ -71,7 +71,7 @@ export interface PaymentGateway {
   sendPayout(request: PayoutRequest): Promise<PayoutResult>;
   payoutStatus(reference: string): Promise<'processing' | 'succeeded' | 'failed' | 'not_found'>;
   refundCard(request: {
-    paymentReference: string;
+    transactionReference: string;
     amountKobo: Kobo;
     reason: string;
   }): Promise<{ ok: true } | { ok: false; reason: string }>;

@@ -128,7 +128,7 @@ export class PayazaGateway implements PaymentGateway {
     };
   }
 
-  // Payaza's own list of banks it can pay into. Payaza only answers this for live keys.
+  // Payaza's own list of banks it can pay into.
   async listBanks(): Promise<Bank[]> {
     const { status, body } = await this.request(
       'GET',
@@ -204,9 +204,9 @@ export class PayazaGateway implements PaymentGateway {
     return 'processing' as const;
   }
 
-  async refundCard(request: { paymentReference: string; amountKobo: Kobo; reason: string }) {
+  async refundCard(request: { transactionReference: string; amountKobo: Kobo; reason: string }) {
     const { body } = await this.request('POST', '/refund-chargeback/refund/merchant/api/refund', {
-      transaction_reference: request.paymentReference,
+      transaction_reference: request.transactionReference,
       refund_amount: this.toPayaza(request.amountKobo),
       refund_reason: request.reason,
     });

@@ -345,7 +345,9 @@ describe('escrow payments', () => {
       reference: 'refund-1',
       memo: 'Change declined',
     });
-    expect(h.payaza.refunds).toEqual([{ paymentReference: deposit.reference, amountKobo: 1_000_000 }]);
+    expect(h.payaza.refunds).toEqual([
+      { transactionReference: `PZ-${deposit.reference}`, amountKobo: 1_000_000 },
+    ]);
 
     h.payaza.refundsWork = false;
     await api().refund({
