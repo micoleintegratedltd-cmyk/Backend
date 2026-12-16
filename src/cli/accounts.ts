@@ -1,40 +1,25 @@
 import { randomBytes } from 'node:crypto';
-import type { AddressInfo } from 'node:net';
 import { pino } from 'pino';
-import { createApp } from '../app.js';
 import { loadEnv, toAppConfig } from '../config/index.js';
 import { loadRemoteSettings } from '../config/remote-settings.js';
 import { buildContainer, type Container } from '../container.js';
 import { grantAdmin } from '../modules/identity/index.js';
-import type { Mailer, MailMessage } from '../shared/mail/index.js';
+import { CapturingMailer, CapturingSms } from './capture.js';
+import { startLocalApi } from './local-api.js';
+import { setUpProvider } from './provider-setup.js';
 
 // Account chores for operators, run on the server where the settings live:
 //   docker compose exec api node dist/cli/accounts.js <command>
 //
 //   list <email-start>                 accounts whose email starts with this
 //   create <email> <role>[,<role>]     a verified test account; prints its password once
+//     --approve-as <admin-email>       also takes an artisan through the application and approves it;
+//                                      the admin's password comes from ADMIN_PASSWORD
 //   delete <email-start> --yes         removes matching accounts that never did anything
 //   grant-admin <email>                makes a verified account an admin
 
 const USAGE =
-  'Usage: accounts.js list <email-start> | create <email> <roles> | delete <email-start> --yes | grant-admin <email>';
-
-// Keeps the codes the API would have emailed, so test accounts can be verified without a mailbox.
-class CapturingMailer implements Mailer {
-  private readonly codes = new Map<string, string>();
-
-  send(message: MailMessage): Promise<void> {
-    const code = /\b(\d{6})\b/.exec(message.text)?.[1];
-    if (code) this.codes.set(message.to.toLowerCase(), code);
-    return Promise.resolve();
-  }
-
-  codeFor(email: string): string {
-    const code = this.codes.get(email.toLowerCase());
-    if (!code) throw new Error(`No code was sent to ${email}.`);
-    return code;
-  }
-}
+  'Usage: accounts.js list <email-start> | create <email> <roles> [--approve-as <admin-email>] | delete <email-start> --yes | grant-admin <email>';
 
 interface Account {
   id: string;
@@ -47,14 +32,18 @@ interface Account {
 }
 
 async function main(): Promise<void> {
-  const [command, target, extra] = process.argv.slice(2);
+  const [command, target, extra, ...flags] = process.argv.slice(2);
   if (!command || !target) throw new Error(USAGE);
   await loadRemoteSettings(process.env);
-  const mailer = new CapturingMailer();
-  const container = buildContainer(toAppConfig(loadEnv()), { logger: pino({ level: 'silent' }), mailer });
+  const codes = { mailer: new CapturingMailer(), sms: new CapturingSms() };
+  const container = buildContainer(toAppConfig(loadEnv()), { logger: pino({ level: 'silent' }), ...codes });
   try {
     if (command === 'list') return print(await findAccounts(container, target));
-    if (command === 'create') return await createAccount(container, mailer, target, extra);
+    if (command === 'create') {
+      const approveAs = flags[0] === '--approve-as' ? flags[1] : undefined;
+      if (flags.length && !approveAs) throw new Error(USAGE);
+      return await createAccount(container, codes, target, extra, approveAs);
+    }
     if (command === 'delete') return await deleteAccounts(container, target, extra === '--yes');
     if (command === 'grant-admin') {
       const result = await grantAdmin(container.db.prisma, container.crypto.blindIndex, target);
@@ -115,28 +104,18 @@ function print(accounts: Account[]): void {
 // Signs up through the API itself, exactly as the app would, then verifies, accepts the terms and adds roles.
 async function createAccount(
   container: Container,
-  mailer: CapturingMailer,
+  codes: { mailer: CapturingMailer; sms: CapturingSms },
   email: string,
   roleList?: string,
+  approveAs?: string,
 ) {
   const roles = (roleList ?? 'customer').split(',').map((role) => role.trim());
+  const adminPassword = process.env['ADMIN_PASSWORD'];
+  if (approveAs && !roles.includes('artisan')) throw new Error('--approve-as needs the artisan role.');
+  if (approveAs && !adminPassword)
+    throw new Error('Set ADMIN_PASSWORD to the password of ' + approveAs + '.');
   const password = `Test-${randomBytes(9).toString('base64url')}7`;
-  const server = createApp(container).listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
-  const call = async (method: string, path: string, body?: unknown, token?: string) => {
-    const res = await fetch(base + path, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const json = (await res.json().catch(() => ({}))) as { data?: Record<string, unknown> };
-    if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}: ${JSON.stringify(json)}`);
-    return json.data ?? {};
-  };
+  const { call, close } = await startLocalApi(container);
   try {
     const [first, ...more] = roles;
     const name =
@@ -151,8 +130,9 @@ async function createAccount(
       password,
       agreeToTerms: true,
     });
-    const verified = await call('POST', '/auth/email/verify', { email, code: mailer.codeFor(email) });
+    const verified = await call('POST', '/auth/email/verify', { email, code: codes.mailer.codeFor(email) });
     const token = (verified['session'] as { accessToken: string }).accessToken;
+    const userId = (verified['user'] as { id: string }).id;
 
     const documents = (await call('GET', '/legal/documents')) as unknown as {
       id: string;
@@ -162,11 +142,15 @@ async function createAccount(
     for (const doc of required) await call('POST', `/legal/documents/${doc.id}/open`, {}, token);
     await call('POST', '/legal/accept', { documentIds: required.map((doc) => doc.id) }, token);
     for (const role of more) await call('POST', '/auth/roles', { role }, token);
+    if (approveAs) {
+      await setUpProvider(call, codes.sms, { userId, token }, { email: approveAs, password: adminPassword! });
+    }
 
-    console.log(`Created ${email} (${roles.join(' + ')}), email verified, terms accepted.`);
+    const approved = approveAs ? ', artisan application approved' : '';
+    console.log(`Created ${email} (${roles.join(' + ')}), email verified, terms accepted${approved}.`);
     console.log(`Password: ${password}`);
   } finally {
-    server.close();
+    close();
   }
 }
 
@@ -186,6 +170,8 @@ async function deleteAccounts(container: Container, emailStart: string, confirme
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  // Network errors keep the useful part (DNS, TLS, refused) in their cause.
+  const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : '';
+  console.error(error instanceof Error ? error.message + cause : error);
   process.exit(1);
 });
