@@ -82,7 +82,7 @@
     // Only these addresses may ask for settings: the VPS.
     "ALLOWED_IPS": "REPLACE_WITH_VPS_IPS",
     "APP_URL": "https://app.askmico.com",
-    "CORS_ORIGINS": "https://app.askmico.com,https://askmico.com",
+    "CORS_ORIGINS": "https://app.askmico.com,https://askmico.com,http://localhost:5173",
     "LOG_LEVEL": "info",
     "CRYPTO_SIGNING_KEY_ID": "sig-2026-12",
     "MAIL_FROM": "AskMico <no-reply@askmico.com>",
