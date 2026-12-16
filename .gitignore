@@ -9,3 +9,8 @@ src/generated
 .DS_Store
 deploy/vps/vps.env
 .api-record
+
+# Planning notes, decision documents and live settings stay on our machines
+plans/
+docs/
+deploy/cloudflare/wrangler.jsonc
