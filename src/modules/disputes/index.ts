@@ -11,6 +11,8 @@ import { adminCaseRoutes, caseRoutes } from './http/routes.js';
 import { PrismaCaseRepository } from './infrastructure/prisma-case-repository.js';
 import './domain/events.js';
 
+export { CASE_UPLOAD } from './application/case-service.js';
+
 export interface DisputesModule {
   routes: RouteMount[];
   // Hands disputes to AskMico once the artisan's time to respond has run out. Runs on a timer.

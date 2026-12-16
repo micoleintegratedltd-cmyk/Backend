@@ -5,6 +5,8 @@ import type { Project, ProjectAddress, RequestStatus } from './domain/project.js
 import { projectRoutes, requestRoutes } from './http/routes.js';
 import './domain/events.js';
 
+export { ATTACHMENT_UPLOAD } from './application/project-service.js';
+
 export type ProjectSummary = Project;
 export type { ProjectAddress, TimeSlot, ProjectBudget, RequestStatus } from './domain/project.js';
 

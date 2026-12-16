@@ -6,6 +6,8 @@ import { adminJobRoutes, jobRoutes } from './http/routes.js';
 import type { DisputeOutcome, Job } from './domain/job.js';
 import './domain/events.js';
 
+export { JOB_UPLOAD } from './application/context.js';
+
 export type { JobStatus, Party, DisputeOutcome } from './domain/job.js';
 
 export type JobSummary = Pick<

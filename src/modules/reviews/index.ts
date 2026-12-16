@@ -10,6 +10,8 @@ import { reviewRoutes } from './http/routes.js';
 import { PrismaReviewRepository } from './infrastructure/prisma-review-repository.js';
 import './domain/events.js';
 
+export { REVIEW_UPLOAD } from './application/review-service.js';
+
 export interface ReviewsModule {
   routes: RouteMount[];
 }

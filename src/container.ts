@@ -40,6 +40,7 @@ import { createLogger, type Logger } from './shared/http/logger.js';
 import { RateLimiter } from './shared/http/rate-limiter.js';
 import { systemClock, type Clock } from './shared/kernel/clock.js';
 import { ResendMailer, type Mailer } from './shared/mail/index.js';
+import { publicConfigRoutes } from './public-config.js';
 import { TermiiSmsSender, type SmsSender } from './shared/sms/index.js';
 import { R2ObjectStorage, Uploads, type ObjectStorage } from './shared/storage/index.js';
 
@@ -303,6 +304,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...messaging.routes,
       ...notifications.routes,
       ...audit.routes,
+      { path: '/config', router: publicConfigRoutes(config, payments.api) },
     ],
     sweep: async () => {
       await jobs.sweep();

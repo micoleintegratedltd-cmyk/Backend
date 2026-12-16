@@ -4,6 +4,8 @@ import type { AuthGuards } from '../identity/index.js';
 import { createCustomersServices, type CustomersDependencies } from './application/services.js';
 import { customerRoutes } from './http/routes.js';
 
+export { AVATAR_UPLOAD } from './application/profile-service.js';
+
 export interface CustomerLocation {
   state: string;
   area: string;

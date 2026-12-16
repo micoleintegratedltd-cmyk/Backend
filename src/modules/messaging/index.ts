@@ -14,6 +14,8 @@ import {
 } from './infrastructure/prisma-messaging-repositories.js';
 import './domain/events.js';
 
+export { MESSAGE_UPLOAD } from './application/messaging-service.js';
+
 export { hideContacts } from './domain/conversation.js';
 
 export interface MessagingModule {

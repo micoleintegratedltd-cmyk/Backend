@@ -8,6 +8,9 @@ import { artisanProfileRoutes } from './http/routes.js';
 import { kycRoutes, verificationRoutes, webhookRoutes } from './http/verification-routes.js';
 import './domain/events.js';
 
+export { ARTISAN_PHOTO_UPLOAD, PORTFOLIO_UPLOAD } from './application/profile-service.js';
+export { DOCUMENT_UPLOAD } from './application/document-service.js';
+
 export type { KycProvider, BiometricKycRequest, KycJobState } from './application/ports.js';
 export { SmileIdKycProvider, type SmileIdConfig } from './infrastructure/smile-id-kyc-provider.js';
 

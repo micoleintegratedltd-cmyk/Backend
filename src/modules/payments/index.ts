@@ -16,6 +16,7 @@ export type {
   PayoutResult,
   GatewayNotice,
 } from './application/ports.js';
+export { RECEIPT_UPLOAD } from './application/payment-service.js';
 export { PayazaGateway, type PayazaConfig } from './infrastructure/payaza-gateway.js';
 export type { EarningsSummary } from './application/earnings-service.js';
 export { accounts, outgoingByAccount, toPostingLines, type JournalDraft } from './domain/ledger.js';
@@ -46,6 +47,8 @@ export interface PaymentsApi {
   refund(input: EscrowMovement & { customerId: string }): Promise<boolean>;
   earnings(userId: string, from: Date): Promise<EarningsSummary>;
   hasBankAccount(userId: string): Promise<boolean>;
+  // Which ways to pay are switched on: Payaza checkout, and bank transfer once the escrow account is set.
+  paymentOptions(): Promise<{ checkout: boolean; bankTransfer: boolean }>;
 }
 
 export interface PaymentsModule {
@@ -82,6 +85,10 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
     refund: (input) => services.escrow.refund(input),
     earnings: (userId, from) => services.earnings.summary(userId, from),
     hasBankAccount: async (userId) => (await services.banking.get(userId)) !== null,
+    paymentOptions: async () => ({
+      checkout: services.payments.checkoutAvailable,
+      bankTransfer: (await services.payments.escrowBank()) !== null,
+    }),
   };
 
   return {
