@@ -6,6 +6,7 @@ import { buildContainer, type Container } from '../container.js';
 import { grantAdmin } from '../modules/identity/index.js';
 import { CapturingMailer, CapturingSms } from './capture.js';
 import { startLocalApi } from './local-api.js';
+import { setUpCustomer } from './customer-setup.js';
 import { setUpProvider } from './provider-setup.js';
 
 // Account chores for operators, run on the server where the settings live:
@@ -13,13 +14,15 @@ import { setUpProvider } from './provider-setup.js';
 //
 //   list <email-start>                 accounts whose email starts with this
 //   create <email> <role>[,<role>]     a verified test account; prints its password once
+//     --ready                          also gives a customer an address and a verified phone, so they
+//                                      can post projects straight away
 //     --approve-as <admin-email>       also takes an artisan through the application and approves it;
 //                                      the admin's password comes from ADMIN_PASSWORD
 //   delete <email-start> --yes         removes matching accounts that never did anything
 //   grant-admin <email>                makes a verified account an admin
 
 const USAGE =
-  'Usage: accounts.js list <email-start> | create <email> <roles> [--approve-as <admin-email>] | delete <email-start> --yes | grant-admin <email>';
+  'Usage: accounts.js list <email-start> | create <email> <roles> [--ready] [--approve-as <admin-email>] | delete <email-start> --yes | grant-admin <email>';
 
 interface Account {
   id: string;
@@ -40,9 +43,11 @@ async function main(): Promise<void> {
   try {
     if (command === 'list') return print(await findAccounts(container, target));
     if (command === 'create') {
-      const approveAs = flags[0] === '--approve-as' ? flags[1] : undefined;
-      if (flags.length && !approveAs) throw new Error(USAGE);
-      return await createAccount(container, codes, target, extra, approveAs);
+      const ready = flags.includes('--ready');
+      const rest = flags.filter((flag) => flag !== '--ready');
+      const approveAs = rest[0] === '--approve-as' ? rest[1] : undefined;
+      if (rest.length && !approveAs) throw new Error(USAGE);
+      return await createAccount(container, codes, target, extra, { ready, approveAs });
     }
     if (command === 'delete') return await deleteAccounts(container, target, extra === '--yes');
     if (command === 'grant-admin') {
@@ -106,12 +111,14 @@ async function createAccount(
   container: Container,
   codes: { mailer: CapturingMailer; sms: CapturingSms },
   email: string,
-  roleList?: string,
-  approveAs?: string,
+  roleList: string | undefined,
+  options: { ready: boolean; approveAs: string | undefined },
 ) {
+  const { ready, approveAs } = options;
   const roles = (roleList ?? 'customer').split(',').map((role) => role.trim());
   const adminPassword = process.env['ADMIN_PASSWORD'];
   if (approveAs && !roles.includes('artisan')) throw new Error('--approve-as needs the artisan role.');
+  if (ready && !roles.includes('customer')) throw new Error('--ready needs the customer role.');
   if (approveAs && !adminPassword)
     throw new Error('Set ADMIN_PASSWORD to the password of ' + approveAs + '.');
   const password = `Test-${randomBytes(9).toString('base64url')}7`;
@@ -142,12 +149,16 @@ async function createAccount(
     for (const doc of required) await call('POST', `/legal/documents/${doc.id}/open`, {}, token);
     await call('POST', '/legal/accept', { documentIds: required.map((doc) => doc.id) }, token);
     for (const role of more) await call('POST', '/auth/roles', { role }, token);
+    if (ready) await setUpCustomer(call, codes.sms, token);
     if (approveAs) {
       await setUpProvider(call, codes.sms, { userId, token }, { email: approveAs, password: adminPassword! });
     }
 
-    const approved = approveAs ? ', artisan application approved' : '';
-    console.log(`Created ${email} (${roles.join(' + ')}), email verified, terms accepted${approved}.`);
+    const extras = [ready ? 'address and phone added' : '', approveAs ? 'artisan application approved' : '']
+      .filter(Boolean)
+      .map((done) => `, ${done}`)
+      .join('');
+    console.log(`Created ${email} (${roles.join(' + ')}), email verified, terms accepted${extras}.`);
     console.log(`Password: ${password}`);
   } finally {
     close();
