@@ -41,6 +41,19 @@ const number = (value: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
 
+// Payaza puts its reason in different places depending on the API.
+const payazaReason = (body: Json): string | null => {
+  const content = record(body['response_content']);
+  const data = record(body['data']);
+  return (
+    text(content['response_description']) ??
+    text(body['response_message']) ??
+    text(data['debugMessage']) ??
+    text(data['message']) ??
+    text(body['message'])
+  );
+};
+
 // Talks to Payaza's REST API. Docs: https://docs.payaza.africa
 export class PayazaGateway implements PaymentGateway {
   constructor(private readonly config: PayazaConfig) {}
@@ -187,8 +200,7 @@ export class PayazaGateway implements PaymentGateway {
     const content = record(body['response_content']);
     const initiated = text(content['response_status']) === 'TRANSACTION_INITIATED';
     if (status < 300 && (initiated || body['response_code'] === 200)) return { status: 'processing' };
-    const reason =
-      text(content['response_description']) ?? text(body['message']) ?? `Payaza answered ${status}.`;
+    const reason = payazaReason(body) ?? `Payaza answered ${status}.`;
     return status >= 500 ? { status: 'unknown', reason } : { status: 'failed', reason };
   }
 
@@ -212,10 +224,7 @@ export class PayazaGateway implements PaymentGateway {
     });
     const data = record(body['data']);
     if (data['successful'] === true || text(data['status']) === 'SUCCESS') return { ok: true as const };
-    return {
-      ok: false as const,
-      reason: text(data['message']) ?? text(body['message']) ?? 'Refund refused.',
-    };
+    return { ok: false as const, reason: payazaReason(body) ?? 'Refund refused.' };
   }
 
   private toPayaza(amountKobo: Kobo): number {

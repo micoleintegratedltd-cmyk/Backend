@@ -126,6 +126,21 @@ describe('Payaza adapter', () => {
     });
   });
 
+  it("keeps Payaza's own reason when it refuses a payout", async () => {
+    const payout = {
+      reference: 'REF-2',
+      amountKobo: 50_000,
+      bankCode: '044',
+      accountNumber: '0123456789',
+      accountName: 'SEUN BADMUS',
+      narration: 'AskMico earnings',
+    };
+    vi.stubGlobal('fetch', reply(400, { response_code: 400, response_message: 'Invalid bank code' }));
+    expect(await gateway().sendPayout(payout)).toEqual({ status: 'failed', reason: 'Invalid bank code' });
+    vi.stubGlobal('fetch', reply(400, { data: { debugMessage: 'Insufficient balance', successful: false } }));
+    expect(await gateway().sendPayout(payout)).toEqual({ status: 'failed', reason: 'Insufficient balance' });
+  });
+
   it('keeps payouts queued when the PIN is missing, and reports a refused key as unavailable', async () => {
     expect(
       (
