@@ -14,3 +14,4 @@ deploy/vps/vps.env
 plans/
 docs/
 deploy/cloudflare/wrangler.jsonc
+openapi/
