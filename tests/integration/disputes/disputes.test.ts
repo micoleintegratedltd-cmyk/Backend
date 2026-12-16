@@ -114,6 +114,17 @@ describe('disputes and extra-money reports', () => {
       'update',
       'decided',
     ]);
+    // Both sides see the decision, without the admin-only fields.
+    const theirs = await h.http
+      .get(`/api/v1/disputes/${caseId}`)
+      .set(bearer(customer.accessToken))
+      .expect(200);
+    expect(theirs.body.data).toMatchObject({
+      you: 'customer',
+      status: 'resolved',
+      decision: { outcome: 'split', providerKobo: 2_000_000, customerKobo: 1_000_000 },
+    });
+    expect(theirs.body.data).not.toHaveProperty('decidedBy');
     expect(await escrow(jobId)).toBe(0);
     expect((await viewJob(h, customer, jobId)).status).toBe('completed');
     expect((await decide(caseId, { outcome: 'release' })).body.code).toBe('case_closed');
