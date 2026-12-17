@@ -17,6 +17,12 @@ export interface EscrowMovement {
   memo: string;
 }
 
+export interface EscrowRefund extends EscrowMovement {
+  customerId: string;
+  // Sends the money back on this payment only, instead of spreading it across the job's payments.
+  paymentId?: string;
+}
+
 export interface EscrowServiceDeps {
   db: Database;
   ledger: Ledger;
@@ -73,8 +79,8 @@ export class EscrowService {
 
   // Gives money back to the customer through Payaza, onto the card they paid with. Anything Payaza can't
   // refund, like a payment made by transfer, goes to the customer's bank account instead.
-  async refund(input: EscrowMovement & { customerId: string }): Promise<boolean> {
-    const { db, ledger, payments, cardRefunds, payouts, clock } = this.deps;
+  async refund(input: EscrowRefund): Promise<boolean> {
+    const { db, ledger, cardRefunds, payouts, clock } = this.deps;
     return db.transaction(async () => {
       const posted = await ledger.post({
         kind: 'refund',
@@ -91,14 +97,9 @@ export class EscrowService {
       });
       if (!posted) return false;
 
-      const paid = (await payments.listForJob(input.jobId))
-        .filter((payment) => payment.status === 'succeeded')
-        .reverse();
-      const refunded = await payments.refundedByPayment(paid.map((payment) => payment.id));
-      const { parts, unmatched } = allocateRefund(
-        input.amountKobo,
-        paid.map((payment) => ({ ...payment, refundedKobo: refunded.get(payment.id) ?? 0 })),
-      );
+      const { parts, unmatched } = input.paymentId
+        ? { parts: [{ paymentId: input.paymentId, amount: input.amountKobo }], unmatched: 0 }
+        : await this.splitAcrossPayments(input.jobId, input.amountKobo);
       for (const part of parts) {
         const refund = await cardRefunds.create(
           {
@@ -116,15 +117,27 @@ export class EscrowService {
     });
   }
 
+  private async splitAcrossPayments(jobId: string, amountKobo: Kobo) {
+    const { payments } = this.deps;
+    const paid = (await payments.listForJob(jobId))
+      .filter((payment) => payment.status === 'succeeded')
+      .reverse();
+    const refunded = await payments.refundedByPayment(paid.map((payment) => payment.id));
+    return allocateRefund(
+      amountKobo,
+      paid.map((payment) => ({
+        id: payment.id,
+        amountKobo: payment.receivedKobo ?? payment.amountKobo,
+        refundedKobo: refunded.get(payment.id) ?? 0,
+      })),
+    );
+  }
+
   async sweep(): Promise<void> {
     for (const id of await this.deps.cardRefunds.pending(50)) await this.sendCardRefundQuietly(id);
   }
 
-  private refundPayout(
-    input: EscrowMovement & { customerId: string },
-    paymentId: string | null,
-    amount: Kobo,
-  ) {
+  private refundPayout(input: EscrowRefund, paymentId: string | null, amount: Kobo) {
     return {
       recipientId: input.customerId,
       purpose: 'refund' as const,

@@ -57,8 +57,8 @@ export interface JobsModule {
 export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }): JobsModule {
   const services = createJobsServices(deps);
 
-  deps.events.subscribe('payments.payment_received', ({ jobId, paymentId, purpose }) =>
-    services.jobs.paymentReceived({ jobId, paymentId, purpose }),
+  deps.events.subscribe('payments.payment_received', ({ jobId, paymentId, purpose, amountKobo }) =>
+    services.jobs.paymentReceived({ jobId, paymentId, purpose, amountKobo }),
   );
   deps.events.subscribe('projects.cancelled', ({ projectId }) => services.jobs.projectCancelled(projectId));
 

@@ -100,14 +100,73 @@ describe('escrow payments', () => {
     expect(await api().escrowBalance(jobId)).toBe(0);
   });
 
-  it('does not count an underpaid transfer', async () => {
-    const payment = await ask();
-    await payazaWebhook(h, {
+  const fundsReceived = (reference: string, naira: number) =>
+    payazaWebhook(h, {
       transaction_status: 'Funds Received',
-      merchant_reference: payment.reference,
-      amount_received: 10_000,
+      merchant_reference: reference,
+      amount_received: naira,
     }).expect(200);
+
+  it('sends back a short transfer and asks the customer for the full amount again', async () => {
+    const payment = await ask();
+    await fundsReceived(payment.reference, 10_000);
+    await fundsReceived(payment.reference, 10_000);
+
     expect(await api().escrowBalance(jobId)).toBe(0);
+    expect(h.payaza.refunds).toEqual([{ transactionReference: 'PZ-WEBHOOK', amountKobo: 1_000_000 }]);
+    const [short, fresh] = await api().listForJob(jobId);
+    expect(short).toMatchObject({ id: payment.id, status: 'underpaid' });
+    expect(fresh).toMatchObject({ status: 'pending', amountKobo: 3_200_000, purpose: 'deposit' });
+    const inbox = await h.http.get('/api/v1/notifications').set(bearer(customer.accessToken)).expect(200);
+    expect(inbox.body.data).toContainEqual(
+      expect.objectContaining({ type: 'payment_short', title: 'Please pay again' }),
+    );
+  });
+
+  it('keeps what was asked for and sends back anything paid on top', async () => {
+    const payment = await ask();
+    await fundsReceived(payment.reference, 33_000);
+    expect(await api().escrowBalance(jobId)).toBe(3_200_000);
+    expect(h.payaza.refunds).toEqual([{ transactionReference: 'PZ-WEBHOOK', amountKobo: 100_000 }]);
+  });
+
+  it('sends back money paid on a request that was replaced, without counting it', async () => {
+    const first = await ask(1_000_000);
+    const second = await ask(1_500_000);
+    await fundsReceived(first.reference, 10_000);
+    await fundsReceived(first.reference, 10_000);
+
+    expect(await api().escrowBalance(jobId)).toBe(0);
+    expect(h.payaza.refunds).toEqual([{ transactionReference: 'PZ-WEBHOOK', amountKobo: 1_000_000 }]);
+    const payments = await api().listForJob(jobId);
+    expect(payments.map((p) => [p.id, p.status])).toEqual([
+      [first.id, 'cancelled'],
+      [second.id, 'pending'],
+    ]);
+  });
+
+  it('asks Payaza about payments that went quiet, when the webhook and the app both missed them', async () => {
+    const payment = await ask();
+    h.payaza.pay(payment.reference, 3_200_000);
+    await h.container.sweep();
+    expect(await api().escrowBalance(jobId)).toBe(0);
+
+    h.clock.advance(11 * 60);
+    await h.container.sweep();
+    expect(await api().escrowBalance(jobId)).toBe(3_200_000);
+    expect((await api().listForJob(jobId))[0]).toMatchObject({ status: 'succeeded', channel: 'Card' });
+  });
+
+  it('finds money paid on a replaced request when the webhook never came, and sends it back', async () => {
+    const first = await ask(1_000_000);
+    await ask(1_500_000);
+    h.payaza.pay(first.reference, 1_000_000);
+    h.clock.advance(11 * 60);
+    await h.container.sweep();
+    expect(await api().escrowBalance(jobId)).toBe(0);
+    expect(h.payaza.refunds).toEqual([
+      { transactionReference: `PZ-${first.reference}`, amountKobo: 1_000_000 },
+    ]);
   });
 
   it('cancels an older unpaid request when a new one is made', async () => {

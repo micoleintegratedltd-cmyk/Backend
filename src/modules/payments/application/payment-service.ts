@@ -7,9 +7,17 @@ import { gatewayOff, invalidWebhookSignature, paymentClosed, paymentNotYours } f
 import { accounts } from '../domain/ledger.js';
 import { isOpen, type Payment, type PaymentPurpose, type PaymentStatus } from '../domain/payment.js';
 import type { PaymentRepository } from '../domain/repositories.js';
+import type { EscrowService } from './escrow-service.js';
 import type { Ledger } from './ledger.js';
-import type { PaymentGateway } from './ports.js';
+import type { CollectionResult, PaymentGateway } from './ports.js';
 import type { PayoutService } from './payout-service.js';
+
+// A payment is checked with Payaza once it has been quiet this long, and again at the same gap after that.
+const QUIET_MS = 10 * 60 * 1000;
+// After two days we stop asking.
+const CHECK_FOR_MS = 2 * 24 * 60 * 60 * 1000;
+
+type ReceivedMoney = Pick<CollectionResult, 'amountKobo' | 'providerReference' | 'channel'>;
 
 export interface PaymentRequest {
   jobId: string;
@@ -29,6 +37,7 @@ export interface PaymentServiceDeps {
   clock: Clock;
   logger: Logger;
   payouts: PayoutService;
+  escrow: EscrowService;
   // The frontend's address. Payaza sends the customer back to its payment page after checkout.
   appUrl: string;
 }
@@ -98,21 +107,11 @@ export class PaymentService {
   // Asks Payaza how the checkout went. The app calls this when the checkout window says it's done; the
   // webhook does the same job if the app never comes back.
   async verify(paymentId: string, payerId: string): Promise<Payment> {
-    const { gateway, logger } = this.deps;
+    const { gateway } = this.deps;
     const payment = await this.get(paymentId, payerId);
     if (payment.status !== 'pending') return payment;
     if (!gateway) throw gatewayOff();
-    const result = await gateway.findCollection(payment.reference);
-    if (result.status === 'succeeded') {
-      if (result.amountKobo !== null && result.amountKobo < payment.amountKobo) {
-        logger.warn({ paymentId, received: result.amountKobo }, 'payment underpaid, left for an admin');
-        return payment;
-      }
-      await this.settle(payment.id, {
-        providerReference: result.providerReference,
-        channel: result.channel,
-      });
-    }
+    await this.check(gateway, payment);
     return this.get(paymentId);
   }
 
@@ -132,43 +131,100 @@ export class PaymentService {
     if (notice.kind === 'collection') {
       const payment = await payments.findByReference(notice.reference);
       if (!payment) return logger.warn({ reference: notice.reference }, 'payaza notice for unknown payment');
-      if (notice.status !== 'succeeded') return;
-      if (notice.amountKobo !== null && notice.amountKobo < payment.amountKobo) {
-        return logger.warn({ paymentId: payment.id, received: notice.amountKobo }, 'payment underpaid');
-      }
-      await this.settle(payment.id, {
-        providerReference: notice.providerReference,
-        channel: notice.channel,
-      });
+      if (notice.status === 'succeeded') await this.receive(payment.id, notice);
     } else if (notice.kind === 'payout') {
       await payouts.applyResult(notice.reference, notice.status, notice.message);
     }
   }
 
-  // Puts the payment's money into the job's escrow. Safe to call more than once.
-  private async settle(
-    paymentId: string,
-    details: { providerReference: string | null; channel: string | null },
-  ): Promise<void> {
-    const { db, payments, ledger, events, clock } = this.deps;
+  // Asks Payaza about payments we haven't heard back on, in case the webhook and the app both missed them.
+  // Replaced requests are checked too, since a customer can still finish a checkout they opened earlier.
+  async checkQuiet(): Promise<void> {
+    const { gateway, payments, clock, logger } = this.deps;
+    if (!gateway) return;
+    const now = clock.now().getTime();
+    const due = await payments.dueForCheck({
+      createdAfter: new Date(now - CHECK_FOR_MS),
+      createdBefore: new Date(now - QUIET_MS),
+      checkedBefore: new Date(now - QUIET_MS),
+      limit: 20,
+    });
+    for (const payment of due) {
+      await payments.update(payment.id, { checkedAt: clock.now() });
+      try {
+        await this.check(gateway, payment);
+      } catch (err) {
+        logger.warn({ err, paymentId: payment.id }, 'payment check failed');
+      }
+    }
+  }
+
+  private async check(gateway: PaymentGateway, payment: Payment): Promise<void> {
+    const result = await gateway.findCollection(payment.reference);
+    if (result.status === 'succeeded') await this.receive(payment.id, result);
+  }
+
+  // Records money that reached Payaza and decides what happens to it. All of it goes into the job's escrow
+  // first. A full payment stays there and anything paid on top goes back. A short payment goes back and
+  // the customer is asked for the full amount again. Money for a request that was replaced or withdrawn
+  // all goes back. Safe to call more than once.
+  private async receive(paymentId: string, money: ReceivedMoney): Promise<void> {
+    const { db, payments, ledger, escrow, events, clock, logger } = this.deps;
     await db.transaction(async () => {
       const payment = await payments.lock(paymentId);
-      if (!payment || payment.status === 'succeeded') return;
+      if (!payment || payment.receivedKobo !== null) return;
+      const received = money.amountKobo ?? payment.amountKobo;
+      const wanted = isOpen(payment);
+      const short = wanted && received < payment.amountKobo;
       await payments.update(paymentId, {
-        status: 'succeeded',
+        status: !wanted ? payment.status : short ? 'underpaid' : 'succeeded',
+        receivedKobo: received,
         settledAt: clock.now(),
-        providerReference: details.providerReference ?? payment.providerReference,
-        channel: details.channel ?? payment.channel,
+        providerReference: money.providerReference ?? payment.providerReference,
+        channel: money.channel ?? payment.channel,
       });
       await ledger.post({
         kind: 'collection',
         reference: `collect:${payment.id}`,
         jobId: payment.jobId,
         memo: payment.description,
-        movements: [
-          { from: accounts.collections(), to: accounts.escrow(payment.jobId), amount: payment.amountKobo },
-        ],
+        movements: [{ from: accounts.collections(), to: accounts.escrow(payment.jobId), amount: received }],
       });
+
+      const kept = wanted && !short ? payment.amountKobo : 0;
+      if (received > kept) {
+        await escrow.refund({
+          jobId: payment.jobId,
+          customerId: payment.payerId,
+          paymentId: payment.id,
+          amountKobo: received - kept,
+          reference: `payment:${payment.id}:return`,
+          memo: !wanted ? 'Paid on a closed request' : short ? 'Short payment' : 'Paid more than asked',
+        });
+      }
+
+      if (!wanted) {
+        logger.warn({ paymentId, received }, 'money arrived for a closed payment request and was sent back');
+        return;
+      }
+      if (short) {
+        const fresh = await this.request({
+          jobId: payment.jobId,
+          payerId: payment.payerId,
+          purpose: payment.purpose,
+          amountKobo: payment.amountKobo,
+          description: payment.description,
+        });
+        await events.publish('payments.payment_short', {
+          paymentId,
+          newPaymentId: fresh.id,
+          jobId: payment.jobId,
+          payerId: payment.payerId,
+          expectedKobo: payment.amountKobo,
+          receivedKobo: received,
+        });
+        return;
+      }
       await events.publish('payments.payment_received', {
         paymentId,
         jobId: payment.jobId,

@@ -122,7 +122,14 @@ export class JobSteps {
     });
   }
 
-  async refund(job: Job, amountKobo: Kobo, reference: string, memo: string): Promise<void> {
+  // Gives money back to the customer. With a payment id it goes back on that payment only.
+  async refund(
+    job: Job,
+    amountKobo: Kobo,
+    reference: string,
+    memo: string,
+    paymentId?: string,
+  ): Promise<void> {
     if (amountKobo <= 0) return;
     await this.ctx.payments.refund({
       jobId: job.id,
@@ -130,6 +137,7 @@ export class JobSteps {
       amountKobo,
       reference,
       memo,
+      ...(paymentId ? { paymentId } : {}),
     });
   }
 

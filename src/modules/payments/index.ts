@@ -1,7 +1,7 @@
 import type { RouteMount } from '../../container.js';
 import type { Kobo } from '../../shared/kernel/index.js';
 import type { AuthGuards } from '../identity/index.js';
-import type { EscrowMovement } from './application/escrow-service.js';
+import type { EscrowMovement, EscrowRefund } from './application/escrow-service.js';
 import type { EarningsSummary } from './application/earnings-service.js';
 import type { PaymentRequest } from './application/payment-service.js';
 import { createPaymentsServices, type PaymentsDependencies } from './application/services.js';
@@ -37,7 +37,7 @@ export interface PaymentsApi {
   listForJob(jobId: string): Promise<PaymentSummary[]>;
   escrowBalance(jobId: string): Promise<Kobo>;
   release(input: EscrowMovement & { providerId: string }): Promise<boolean>;
-  refund(input: EscrowMovement & { customerId: string }): Promise<boolean>;
+  refund(input: EscrowRefund): Promise<boolean>;
   earnings(userId: string, from: Date): Promise<EarningsSummary>;
   hasBankAccount(userId: string): Promise<boolean>;
   // Whether customers can pay right now, which needs Payaza to be set up.
@@ -47,7 +47,8 @@ export interface PaymentsApi {
 export interface PaymentsModule {
   routes: RouteMount[];
   api: PaymentsApi;
-  // Sends due payouts and refunds and checks on ones that went quiet. Runs on a timer.
+  // Sends due payouts and refunds and checks on payments, payouts and refunds that went quiet. Runs on a
+  // timer.
   sweep(): Promise<void>;
 }
 
@@ -83,6 +84,7 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
   return {
     api,
     sweep: async () => {
+      await services.payments.checkQuiet();
       await services.payouts.sweep();
       await services.escrow.sweep();
     },

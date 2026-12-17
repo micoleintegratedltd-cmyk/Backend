@@ -8,6 +8,15 @@ declare module '../../../shared/events/event-bus.js' {
       purpose: 'deposit' | 'top_up';
       amountKobo: number;
     };
+    // Less money arrived than was asked for. It is on its way back and a new request replaces the old one.
+    'payments.payment_short': {
+      paymentId: string;
+      newPaymentId: string;
+      jobId: string;
+      payerId: string;
+      expectedKobo: number;
+      receivedKobo: number;
+    };
     // Money reached a user's bank account or went back onto their card.
     'payments.money_sent': {
       id: string;

@@ -96,6 +96,20 @@ export function subscribeNotifications(deps: {
     }),
   );
 
+  events.subscribe('payments.payment_short', (event) =>
+    notifier.later(() => [
+      draft(
+        event.payerId,
+        'customer',
+        'payment_short',
+        'Please pay again',
+        `We received ${formatNaira(event.receivedKobo)} but ${formatNaira(event.expectedKobo)} was due. We're sending your money back. Please pay the full amount again in the app.`,
+        { jobId: event.jobId, paymentId: event.newPaymentId },
+        ['email', 'sms'],
+      ),
+    ]),
+  );
+
   events.subscribe('payments.payout_failed', (event) =>
     notifier.later(() => [
       draft(

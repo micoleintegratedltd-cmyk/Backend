@@ -4,7 +4,11 @@ import type { Payment as PaymentRow } from '../../../generated/prisma/client.js'
 import type { Payment, PaymentStatus } from '../domain/payment.js';
 import type { NewPayment, PaymentRepository } from '../domain/repositories.js';
 
-const toPayment = (row: PaymentRow): Payment => ({ ...row, amountKobo: fromBigInt(row.amountKobo) });
+const toPayment = (row: PaymentRow): Payment => ({
+  ...row,
+  amountKobo: fromBigInt(row.amountKobo),
+  receivedKobo: row.receivedKobo === null ? null : fromBigInt(row.receivedKobo),
+});
 
 export class PrismaPaymentRepository implements PaymentRepository {
   constructor(private readonly db: Database) {}
@@ -38,10 +42,16 @@ export class PrismaPaymentRepository implements PaymentRepository {
   }
 
   async update(paymentId: string, changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId'>>) {
-    const { amountKobo, ...rest } = changes;
+    const { amountKobo, receivedKobo, ...rest } = changes;
     const row = await this.db.client.payment.update({
       where: { id: paymentId },
-      data: { ...rest, ...(amountKobo !== undefined ? { amountKobo: BigInt(amountKobo) } : {}) },
+      data: {
+        ...rest,
+        ...(amountKobo !== undefined ? { amountKobo: BigInt(amountKobo) } : {}),
+        ...(receivedKobo !== undefined
+          ? { receivedKobo: receivedKobo === null ? null : BigInt(receivedKobo) }
+          : {}),
+      },
     });
     return toPayment(row);
   }
@@ -75,6 +85,20 @@ export class PrismaPaymentRepository implements PaymentRepository {
       data: { status: 'cancelled' },
     });
     return count;
+  }
+
+  async dueForCheck(filter: { createdAfter: Date; createdBefore: Date; checkedBefore: Date; limit: number }) {
+    const rows = await this.db.client.payment.findMany({
+      where: {
+        status: { in: ['pending', 'cancelled'] },
+        receivedKobo: null,
+        createdAt: { gte: filter.createdAfter, lte: filter.createdBefore },
+        OR: [{ checkedAt: null }, { checkedAt: { lt: filter.checkedBefore } }],
+      },
+      orderBy: [{ checkedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+      take: filter.limit,
+    });
+    return rows.map(toPayment);
   }
 
   async refundedByPayment(paymentIds: string[]): Promise<Map<string, Kobo>> {

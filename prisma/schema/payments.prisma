@@ -72,6 +72,8 @@ enum PaymentStatus {
   succeeded
   failed
   cancelled
+  // Less money arrived than was asked for. It was sent back and a new request made for the full amount.
+  underpaid
 
   @@schema("payments")
 }
@@ -89,12 +91,17 @@ model Payment {
   status            PaymentStatus  @default(pending)
   providerReference String?        @map("provider_reference")
   channel           String?
+  // What Payaza says actually arrived. Null until money comes in.
+  receivedKobo      BigInt?        @map("received_kobo")
   settledAt         DateTime?      @map("settled_at") @db.Timestamptz(6)
+  // When we last asked Payaza about the payment because we hadn't heard back.
+  checkedAt         DateTime?      @map("checked_at") @db.Timestamptz(6)
   createdAt         DateTime       @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([jobId, createdAt])
   @@index([payerId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
   @@map("payments")
   @@schema("payments")
 }

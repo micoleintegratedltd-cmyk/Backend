@@ -69,6 +69,18 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
     clock,
     deps.fallbackBanks,
   );
+  const escrow = new EscrowService({
+    db,
+    ledger,
+    payments: paymentRepo,
+    cardRefunds: new PrismaCardRefundRepository(db),
+    payouts,
+    gateway,
+    events,
+    clock,
+    logger,
+    commissionPercent: deps.commissionPercent,
+  });
   return {
     ledger,
     payouts,
@@ -82,20 +94,10 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
       clock,
       logger,
       payouts,
+      escrow,
       appUrl: deps.appUrl,
     }),
-    escrow: new EscrowService({
-      db,
-      ledger,
-      payments: paymentRepo,
-      cardRefunds: new PrismaCardRefundRepository(db),
-      payouts,
-      gateway,
-      events,
-      clock,
-      logger,
-      commissionPercent: deps.commissionPercent,
-    }),
+    escrow,
     banking,
     earnings: new EarningsService(ledger, payoutRepo, clock),
   };

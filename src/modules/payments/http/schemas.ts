@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const idParam = z.object({ id: z.uuid() });
 
 export const transactionFilter = z.object({
-  status: z.enum(['pending', 'succeeded', 'failed', 'cancelled']).optional(),
+  status: z.enum(['pending', 'succeeded', 'failed', 'cancelled', 'underpaid']).optional(),
 });
 
 export const payoutFilter = z.object({

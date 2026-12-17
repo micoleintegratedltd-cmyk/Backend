@@ -1,7 +1,7 @@
 import type { Kobo } from '../../../shared/kernel/index.js';
 
 export type PaymentPurpose = 'deposit' | 'top_up';
-export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled';
+export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'underpaid';
 
 export interface Payment {
   id: string;
@@ -14,7 +14,11 @@ export interface Payment {
   status: PaymentStatus;
   providerReference: string | null;
   channel: string | null;
+  // What Payaza says actually arrived. Null until money comes in.
+  receivedKobo: Kobo | null;
   settledAt: Date | null;
+  // When we last asked Payaza about it because we hadn't heard back.
+  checkedAt: Date | null;
   createdAt: Date;
 }
 

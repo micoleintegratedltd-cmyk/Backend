@@ -36,7 +36,7 @@ export interface LedgerRepository {
 
 export type NewPayment = Omit<
   Payment,
-  'id' | 'reference' | 'status' | 'providerReference' | 'channel' | 'settledAt'
+  'id' | 'reference' | 'status' | 'providerReference' | 'channel' | 'receivedKobo' | 'settledAt' | 'checkedAt'
 >;
 
 export interface PaymentRepository {
@@ -51,6 +51,14 @@ export interface PaymentRepository {
   // Newest first, for the admin transaction list.
   recent(filter: { status?: PaymentStatus; limit: number }): Promise<Payment[]>;
   cancelOpen(jobId: string): Promise<number>;
+  // Pending and replaced payments with no money recorded yet, made in the window and not checked since
+  // `checkedBefore`. The ones checked longest ago come first.
+  dueForCheck(filter: {
+    createdAfter: Date;
+    createdBefore: Date;
+    checkedBefore: Date;
+    limit: number;
+  }): Promise<Payment[]>;
   // How much has gone back to each of these payments, by card or by bank.
   refundedByPayment(paymentIds: string[]): Promise<Map<string, Kobo>>;
 }

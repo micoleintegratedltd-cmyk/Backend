@@ -14,7 +14,7 @@ import {
   workingJob,
 } from '../../helpers/jobs.js';
 import { NEAR, nextPhone, postProject, readyCustomer } from '../../helpers/marketplace.js';
-import { payByCheckout } from '../../helpers/payments.js';
+import { payByCheckout, payazaWebhook } from '../../helpers/payments.js';
 
 describe('jobs: quotes, the site visit and the work', () => {
   let h: Harness;
@@ -487,6 +487,44 @@ describe('jobs: quotes, the site visit and the work', () => {
     const third = await readyCustomer(h);
     const working = await workingJob(h, third, artisan());
     expect((await act(h, third, working.jobId, '/cancel')).body.code).toBe('cancel_not_allowed');
+  });
+
+  it('sends back money that arrives after the job is closed', async () => {
+    const customer = await readyCustomer(h);
+    const { job } = await openJob(h, customer, artisan());
+    const quoted = (await act(h, artisan(), job.id, '/quotes', quoteBody(h)).expect(201)).body.data;
+    await act(h, customer, job.id, `/quotes/${quoted.quotes[0].id}/accept`).expect(200);
+    const [deposit] = await h.container.payments.api.listForJob(job.id);
+    await act(h, customer, job.id, '/cancel', { reason: 'Changed my plans' }).expect(200);
+    const refundsBefore = h.payaza.refunds.length;
+    const paid = (reference: string, naira: number) =>
+      payazaWebhook(h, {
+        transaction_status: 'Funds Received',
+        merchant_reference: reference,
+        amount_received: naira,
+      }).expect(200);
+
+    // The customer finishes the checkout they had already opened.
+    await paid(deposit!.reference, 30_000);
+    expect(await escrow(job.id)).toBe(0);
+    expect(h.payaza.refunds.slice(refundsBefore)).toEqual([
+      { transactionReference: 'PZ-WEBHOOK', amountKobo: 3_000_000 },
+    ]);
+
+    // A request still open when the job closed is caught by the job itself.
+    const straggler = await h.container.payments.api.request({
+      jobId: job.id,
+      payerId: customer.userId,
+      purpose: 'deposit',
+      amountKobo: 3_000_000,
+      description: 'Leak repair',
+    });
+    await paid(straggler.reference, 30_000);
+    expect(await escrow(job.id)).toBe(0);
+    expect(h.payaza.refunds.slice(refundsBefore)).toHaveLength(2);
+    const view = await viewJob(h, customer, job.id);
+    expect(view).toMatchObject({ status: 'cancelled' });
+    expect(view.timeline.at(-1)).toMatchObject({ type: 'late_payment_refunded' });
   });
 
   it('keeps jobs private to the two people on them', async () => {

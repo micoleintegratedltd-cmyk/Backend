@@ -1,4 +1,4 @@
-import { NotFoundError } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Kobo } from '../../../shared/kernel/index.js';
 import { cancelNotAllowed, jobHoldsMoney } from '../domain/errors.js';
 import {
   ACTIVE_STATUSES,
@@ -120,6 +120,7 @@ export class JobService {
     jobId: string;
     paymentId: string;
     purpose: 'deposit' | 'top_up';
+    amountKobo: Kobo;
   }): Promise<void> {
     const { db, jobs, changes } = this.ctx;
     await db.transaction(async () => {
@@ -155,12 +156,16 @@ export class JobService {
         }
         return log('payment_received');
       }
-      // Money arrived for a job that has moved on, for example one cancelled while the transfer was on its
-      // way. It goes straight back.
-      if (job.status === 'cancelled') {
-        await this.steps.refundAll(job, `payment:${input.paymentId}:late`, 'Payment after the job closed');
-        await log('late_payment_refunded');
-      }
+      // Money arrived that the job no longer needs, for example on a job cancelled while the transfer was on
+      // its way. It goes straight back the way it came.
+      await this.steps.refund(
+        job,
+        input.amountKobo,
+        `payment:${input.paymentId}:late`,
+        'Payment after the job moved on',
+        input.paymentId,
+      );
+      await log('late_payment_refunded');
     });
   }
 
