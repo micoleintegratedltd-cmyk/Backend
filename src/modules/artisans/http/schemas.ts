@@ -11,7 +11,7 @@ const label = z.string().trim().min(2).max(60);
 
 export const idParam = z.object({ id: z.uuid() });
 
-export const point = z.object({
+const point = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
 });

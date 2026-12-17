@@ -2,8 +2,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { Bytes } from './bytes.js';
 import { CryptoError } from './errors.js';
 
-export const NONCE_LENGTH = 12;
-export const TAG_LENGTH = 16;
+const NONCE_LENGTH = 12;
+const TAG_LENGTH = 16;
 
 // Encrypts with AES-256-GCM and returns nonce ‖ ciphertext ‖ tag. `aad` isn't encrypted, but it's protected
 // from tampering.

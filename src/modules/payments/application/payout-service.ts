@@ -227,7 +227,7 @@ export class PayoutService {
   }
 }
 
-export const snapshot = (bank: BankSnapshot): BankSnapshot => ({
+const snapshot = (bank: BankSnapshot): BankSnapshot => ({
   bankCode: bank.bankCode,
   bankName: bank.bankName,
   accountNumber: bank.accountNumber,

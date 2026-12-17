@@ -4,8 +4,8 @@ import type { Role } from './roles.js';
 
 export type UserStatus = 'pending_verification' | 'active' | 'suspended' | 'deleted';
 
-export const MAX_FAILED_LOGINS = 5;
-export const LOCKOUT_SECONDS = 15 * 60;
+const MAX_FAILED_LOGINS = 5;
+const LOCKOUT_SECONDS = 15 * 60;
 
 export interface UserProps {
   id: string;

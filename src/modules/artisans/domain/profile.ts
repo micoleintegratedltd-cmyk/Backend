@@ -1,7 +1,6 @@
 import type { GeoPoint } from '../../../shared/kernel/index.js';
 
-export const ARTISAN_STATUSES = ['draft', 'submitted', 'approved', 'rejected', 'suspended'] as const;
-export type ArtisanStatus = (typeof ARTISAN_STATUSES)[number];
+export type ArtisanStatus = 'draft' | 'submitted' | 'approved' | 'rejected' | 'suspended';
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];

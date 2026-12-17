@@ -4,7 +4,7 @@ import type { JobsContext } from './context.js';
 import { toJobSummary } from './views.js';
 
 // The one thing a side has to do next on a job, or null when it's the other side's turn.
-export function nextStep(
+function nextStep(
   job: Job,
   party: Party,
   pendingProposer: Party | undefined,

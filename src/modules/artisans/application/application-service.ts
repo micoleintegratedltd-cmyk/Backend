@@ -121,7 +121,7 @@ export class ApplicationService {
 
 // The timeline the artisan sees after submitting: application received, then document review, then the
 // verified badge.
-export function timeline(profile: ArtisanProfile) {
+function timeline(profile: ArtisanProfile) {
   const reviewed = profile.status === 'approved' || profile.status === 'rejected';
   return [
     {

@@ -1,18 +1,11 @@
 import type { Kobo } from '../../../shared/kernel/index.js';
 import { invalidMovement } from './errors.js';
 
-export const ACCOUNT_KINDS = [
-  'escrow',
-  'provider_payable',
-  'customer_refund',
-  'platform_revenue',
-  'collections',
-  'disbursements',
-] as const;
-export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+export type AccountKind =
+  'escrow' | 'provider_payable' | 'customer_refund' | 'platform_revenue' | 'collections' | 'disbursements';
 
 // The owner id used for AskMico's own accounts, which don't belong to a job or a user.
-export const SYSTEM_OWNER = '00000000-0000-0000-0000-000000000000';
+const SYSTEM_OWNER = '00000000-0000-0000-0000-000000000000';
 
 export interface AccountRef {
   kind: AccountKind;
@@ -30,11 +23,10 @@ export const accounts = {
 
 // Accounts that hold someone's real money, so they can never go below zero. The outside-world accounts
 // mirror money that came in or went out, so they only ever grow in one direction.
-export const isGuarded = (kind: AccountKind): boolean =>
+const isGuarded = (kind: AccountKind): boolean =>
   kind === 'escrow' || kind === 'provider_payable' || kind === 'customer_refund';
 
-export const JOURNAL_KINDS = ['collection', 'release', 'refund', 'payout', 'card_refund'] as const;
-export type JournalKind = (typeof JOURNAL_KINDS)[number];
+export type JournalKind = 'collection' | 'release' | 'refund' | 'payout' | 'card_refund';
 
 export interface Movement {
   from: AccountRef;

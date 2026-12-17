@@ -1,6 +1,6 @@
 import type { Category, Service } from '../domain/catalog.js';
 
-export const toPublicService = (service: Service) => ({
+const toPublicService = (service: Service) => ({
   id: service.id,
   slug: service.slug,
   name: service.name,

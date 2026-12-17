@@ -17,7 +17,7 @@ export { Keyring } from './keyring.js';
 export { MasterKey } from './master-key.js';
 export { OtpHasher } from './otp.js';
 export { PasswordHasher, type PasswordHasherOptions } from './password.js';
-export { digestsEqual, generateToken, hashToken } from './tokens.js';
+export { generateToken, hashToken } from './tokens.js';
 export { generateTotpSecret, totpCode, totpUri, verifyTotp } from './totp.js';
 export { createKeyringSecret, openKeyringSecret, rotateKeyringSecret } from './keyring-secret.js';
 

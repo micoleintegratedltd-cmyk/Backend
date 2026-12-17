@@ -6,7 +6,7 @@ import { payByCheckout } from './payments.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const inDays = (h: Harness, days: number) =>
+const inDays = (h: Harness, days: number) =>
   new Date(h.clock.now().getTime() + days * DAY_MS).toISOString().slice(0, 10);
 
 // ₦25,000 workmanship and a ₦5,000 transport fare: ₦30,000 in all.

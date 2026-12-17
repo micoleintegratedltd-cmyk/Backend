@@ -1,7 +1,7 @@
 import { ValidationError } from '../../../shared/kernel/index.js';
 
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_MAX_LENGTH = 128;
+const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_LENGTH = 128;
 export const PASSWORD_HISTORY_DEPTH = 5;
 
 // The password rules shown to users: at least 8 characters, with a number and an uppercase letter.

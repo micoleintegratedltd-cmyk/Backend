@@ -3,7 +3,7 @@ import { category } from './artisans.js';
 import type { Harness } from './harness.js';
 import { acceptRequiredTerms, bearer, signUpVerified, verifyPhone, type SignedInUser } from './identity.js';
 
-export const LEKKI_HOME = {
+const LEKKI_HOME = {
   label: 'Home',
   state: 'Lagos',
   area: 'Lekki Phase 1',

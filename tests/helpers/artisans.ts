@@ -4,7 +4,7 @@ import { JPEG, PDF } from '../doubles/in-memory-object-storage.js';
 import type { Harness } from './harness.js';
 import { bearer, signInAdmin, signUpVerified, verifyPhone, type SignedInUser } from './identity.js';
 
-export const SELFIE = JPEG.toString('base64');
+const SELFIE = JPEG.toString('base64');
 export const KYC_BODY = {
   nin: '49281234354',
   selfieImage: SELFIE,
