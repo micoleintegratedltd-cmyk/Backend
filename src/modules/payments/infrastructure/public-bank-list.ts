@@ -1,28 +1,27 @@
 import { ServiceUnavailableError } from '../../../shared/kernel/index.js';
 import type { Bank, BankDirectory } from '../application/ports.js';
 
-const URL = 'https://api.paystack.co/bank?country=nigeria&perPage=500';
+// Payaza's own sheet of Nigerian bank codes, linked from its docs. Its codes are the ones Payaza payouts accept.
+const URL =
+  'https://docs.google.com/spreadsheets/d/1ZvJBIIHMlqIy0pRYDHL-4PYFpHWXgIYV3lZFSgseV7o/export?format=csv&gid=790657640';
 const TIMEOUT_MS = 15_000;
 
-type Json = Record<string, unknown>;
+// Splits one CSV row into its fields. A field in quotes can hold a comma.
+const fields = (row: string) =>
+  [...row.matchAll(/"([^"]*)"|([^,]+)/g)].map((match) => (match[1] ?? match[2] ?? '').trim());
 
-// Every Nigerian bank and its code, from Paystack's public list, which needs no key. Used only in test mode,
-// because Payaza keeps its own list for live keys.
+// Every Nigerian bank and its Payaza code, from the sheet Payaza publishes. Used only in test mode, where
+// Payaza's bank list API doesn't answer.
 export class PublicBankList implements BankDirectory {
   async listBanks(): Promise<Bank[]> {
-    const response = await fetch(URL, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    const body = (await response.json().catch(() => ({}))) as Json;
-    const list = response.ok && Array.isArray(body['data']) ? (body['data'] as Json[]) : [];
+    const response = await fetch(URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const sheet = response.ok ? await response.text() : '';
 
     const banks = new Map<string, Bank>();
-    for (const item of list) {
-      const { code, name } = item;
-      const usable = item['active'] === true && item['is_deleted'] !== true && item['currency'] === 'NGN';
-      if (usable && typeof code === 'string' && typeof name === 'string' && !banks.has(code)) {
-        banks.set(code, { code, name });
+    for (const row of sheet.split(/\r?\n/).slice(1)) {
+      const [code, name] = fields(row);
+      if (code && /^\d+$/.test(code) && name && !banks.has(code)) {
+        banks.set(code, { code, name: name.replace(/\s+/g, ' ') });
       }
     }
     if (banks.size === 0) {

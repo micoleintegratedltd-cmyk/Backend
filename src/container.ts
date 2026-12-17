@@ -187,7 +187,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       : config.payaza
         ? new PayazaGateway({ ...config.payaza, senderName: 'AskMico' })
         : null;
-  // Payaza won't give its bank list to test keys, so test mode falls back to the public list.
+  // Payaza's bank list API won't answer test keys, so test mode falls back to the bank sheet Payaza publishes.
   const fallbackBanks =
     overrides.fallbackBanks !== undefined
       ? overrides.fallbackBanks

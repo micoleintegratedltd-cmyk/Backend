@@ -16,13 +16,17 @@ describe('bank list', () => {
     h.payaza.banksWork = false;
 
     const backup = await h.http.get('/api/v1/banking/banks').set(bearer(user.accessToken)).expect(200);
-    expect(backup.body.data).toEqual([{ code: '044', name: 'Access Bank' }]);
+    expect(backup.body.data).toEqual([{ code: '000014', name: 'Access Bank' }]);
     const lookup = await h.http
       .post('/api/v1/banking/lookup')
       .set(bearer(user.accessToken))
-      .send({ bankCode: '044', accountNumber: '0690000031' })
+      .send({ bankCode: '000014', accountNumber: '0690000031' })
       .expect(200);
-    expect(lookup.body.data).toEqual({ bankCode: '044', bankName: 'Access Bank', accountName: 'TOLU ADE' });
+    expect(lookup.body.data).toEqual({
+      bankCode: '000014',
+      bankName: 'Access Bank',
+      accountName: 'TOLU ADE',
+    });
 
     h.payaza.banksWork = true;
     const payaza = await h.http.get('/api/v1/banking/banks').set(bearer(user.accessToken)).expect(200);
