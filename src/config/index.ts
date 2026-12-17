@@ -37,7 +37,6 @@ export interface AppConfig {
     baseUrl: string;
     accountReference: string | null;
     transactionPin: string | null;
-    amountUnit: 'naira' | 'kobo';
   } | null;
   commissionPercent: number;
 }
@@ -88,7 +87,6 @@ export function toAppConfig(env: Env): AppConfig {
             baseUrl: env.PAYAZA_BASE_URL.replace(/\/$/, ''),
             accountReference: env.PAYAZA_ACCOUNT_REFERENCE ?? null,
             transactionPin: env.PAYAZA_TRANSACTION_PIN ?? null,
-            amountUnit: env.PAYAZA_AMOUNT_UNIT,
           }
         : null,
     commissionPercent: env.PLATFORM_COMMISSION_PERCENT,

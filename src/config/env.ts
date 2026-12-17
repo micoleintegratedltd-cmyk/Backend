@@ -65,7 +65,6 @@ const envSchema = z.object({
     .string()
     .regex(/^\d{6}$/, 'must be 6 digits')
     .optional(),
-  PAYAZA_AMOUNT_UNIT: z.enum(['naira', 'kobo']).default('naira'),
 
   PLATFORM_COMMISSION_PERCENT: z.coerce.number().min(0).max(50).default(0),
 });

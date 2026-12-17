@@ -19,8 +19,6 @@ export interface PayazaConfig {
   // The Payaza account payouts are sent from, and its 6-digit transfer PIN. Payouts stay queued without them.
   accountReference: string | null;
   transactionPin: string | null;
-  // Payaza's docs don't say whether amounts are naira or kobo. The smoke script settles it.
-  amountUnit: 'naira' | 'kobo';
   senderName: string;
 }
 
@@ -227,12 +225,13 @@ export class PayazaGateway implements PaymentGateway {
     return { ok: false as const, reason: payazaReason(body) ?? 'Refund refused.' };
   }
 
+  // Payaza takes and reports amounts in naira; we keep kobo.
   private toPayaza(amountKobo: Kobo): number {
-    return this.config.amountUnit === 'naira' ? amountKobo / KOBO_PER_NAIRA : amountKobo;
+    return amountKobo / KOBO_PER_NAIRA;
   }
 
   private fromPayaza(amount: number): Kobo {
-    return Math.round(this.config.amountUnit === 'naira' ? amount * KOBO_PER_NAIRA : amount);
+    return Math.round(amount * KOBO_PER_NAIRA);
   }
 
   // The Authorization header carries the API key Base64-encoded, with "Payaza" in front instead of "Bearer".

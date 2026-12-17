@@ -10,7 +10,6 @@ const gateway = (overrides: Partial<ConstructorParameters<typeof PayazaGateway>[
     baseUrl: 'https://api.payaza.test/live',
     accountReference: '0123456789',
     transactionPin: '123456',
-    amountUnit: 'naira',
     senderName: 'AskMico',
     ...overrides,
   });
@@ -68,9 +67,8 @@ describe('Payaza adapter', () => {
     returnUrl: 'https://app.askmico.com/payments/0193',
   };
 
-  it('converts kobo to the unit Payaza expects', () => {
+  it('sends amounts to Payaza in naira', () => {
     expect(gateway().checkout(checkoutRequest).amount).toBe(32_000.5);
-    expect(gateway({ amountUnit: 'kobo' }).checkout(checkoutRequest).amount).toBe(3_200_050);
   });
 
   it("links to Payaza's payment page with the payment's reference, ending with the return address", () => {
