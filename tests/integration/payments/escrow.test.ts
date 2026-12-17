@@ -283,7 +283,7 @@ describe('escrow payments', () => {
     expect(await api().escrowBalance(jobId)).toBe(0);
   });
 
-  it('retries a failed payout with a new reference, then gives up and flags it for an admin', async () => {
+  it('retries a failed payout with a new reference, gives up, and an admin retry pays the account the artisan has now', async () => {
     await addBankAccount(h, provider);
     const payment = await ask(500_000);
     await payByCheckout(h, customer, payment.id);
@@ -299,6 +299,7 @@ describe('escrow payments', () => {
       memo: 'job',
     });
     expect(h.payaza.payouts).toHaveLength(1);
+    await addBankAccount(h, provider, '058', '0987654321');
 
     for (let attempt = 2; attempt <= 5; attempt += 1) {
       await h.container.sweep();
@@ -308,6 +309,7 @@ describe('escrow payments', () => {
       expect(h.payaza.payouts).toHaveLength(attempt);
     }
     expect(new Set(h.payaza.payouts.map((p) => p.reference)).size).toBe(5);
+    expect(new Set(h.payaza.payouts.map((p) => p.bankCode))).toEqual(new Set(['057']));
 
     const admin = await signInAdmin(h);
     const failed = await h.http
@@ -322,6 +324,11 @@ describe('escrow payments', () => {
       .expect(200);
     expect(retried.body.data.status).toBe('processing');
     expect(h.payaza.payouts).toHaveLength(6);
+    expect(h.payaza.payouts[5]).toMatchObject({
+      bankCode: '058',
+      accountNumber: '0987654321',
+      accountName: 'AMAKA EZE',
+    });
     const decisions = await h.http
       .get(`/api/v1/admin/decisions?subjectId=${failed.body.data[0].id}`)
       .set(bearer(admin.accessToken))

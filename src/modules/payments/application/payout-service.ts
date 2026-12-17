@@ -131,7 +131,8 @@ export class PayoutService {
       const current = await payouts.lock(payoutId);
       if (!current) throw new NotFoundError('Payout');
       if (current.status !== 'failed') throw payoutNotRetryable();
-      const bank = current.bank ?? (await this.currentBank(current.recipientId));
+      // The recipient may have fixed their bank details since it failed, so pay their account as it is now.
+      const bank = (await this.currentBank(current.recipientId)) ?? current.bank;
       await decisions.record({
         adminId,
         action: 'payments.payout_retried',
