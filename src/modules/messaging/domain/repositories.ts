@@ -13,6 +13,7 @@ export interface ConversationRepository {
 
 export interface MessageRepository {
   add(message: Omit<Message, 'id'>): Promise<Message>;
+  find(messageId: string): Promise<Message | null>;
   // Messages newest first, before the given message id, or the newest ones.
   page(
     conversationId: string,

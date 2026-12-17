@@ -313,7 +313,33 @@ released when the work is confirmed.
   \`startingPrice\` is whole naira.
 - **Ids:** UUIDv7, so they sort by creation time. Lists that page take \`before\`/\`after\` ids.
 - **Files:** ask for an upload ticket (an \`/uploads\` or \`/upload\` endpoint), PUT the file to the signed URL,
-  then send the returned key.`;
+  then send the returned key.
+- **Push:** after login, \`PUT /notifications/devices\` with the Firebase token and platform; \`DELETE\` it before
+  logging out. \`GET /config\` says whether push is on.
+
+## Live updates (WebSocket)
+
+Open \`wss://<host>/api/v1/live\` and send \`{"type":"auth","token":"<accessToken>"}\` first, within 10 seconds.
+The token never goes in the URL. After refreshing tokens, send another \`auth\` frame with the new one. Messages
+are still sent with \`POST /conversations/{id}/messages\`; the socket only delivers.
+
+Server to app:
+
+- \`ready\` \`{ userId, unread: { messages, notifications } }\` once the token is accepted.
+- \`message.new\` \`{ conversationId, message }\`: the message exactly as \`GET /conversations/{id}/messages\` gives it.
+- \`message.read\` \`{ conversationId, upTo }\`: the other person has read up to that message.
+- \`typing\` \`{ conversationId, userId }\`: show "typing…" for a few seconds.
+- \`unread\` \`{ messages, notifications }\`: new totals for the badges.
+- \`notification.new\`: a notification as \`GET /notifications\` lists it.
+- \`resync\`: updates may have been missed. Fetch each open chat with \`?after=<last id>\`.
+- \`error\` \`{ code, detail }\` for a bad frame; the socket stays open.
+
+App to server: \`{"type":"typing","conversationId":"..."}\` while typing (shown at most every 2 seconds), and
+\`{"type":"ping"}\` (answered with \`pong\`).
+
+Close codes: 4001 the session ended (refresh or log in, then reconnect), 4008 no token in time, 4029 too many
+connections. On any other close, reconnect with backoff and catch up with \`?after=\`. If the socket can't
+connect, poll the same endpoints instead.`;
 
 main().catch((error: unknown) => {
   console.error(error);

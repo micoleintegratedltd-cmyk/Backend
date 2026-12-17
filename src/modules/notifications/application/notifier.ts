@@ -2,11 +2,13 @@ import type { Database } from '../../../shared/database/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import type { Clock } from '../../../shared/kernel/index.js';
 import { renderEmail, type Mailer } from '../../../shared/mail/index.js';
+import type { Live } from '../../../shared/live/index.js';
 import type { SmsSender } from '../../../shared/sms/index.js';
 import type { CustomersApi } from '../../customers/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import { inQuietHours, type Channel, type Draft } from '../domain/notification.js';
 import type { NotificationRepository } from '../domain/repositories.js';
+import type { PushDelivery } from './push-delivery.js';
 
 export interface NotifierDeps {
   db: Database;
@@ -18,9 +20,12 @@ export interface NotifierDeps {
   clock: Clock;
   logger: Logger;
   appUrl: string;
+  live: Live;
+  // Null when push notifications are switched off.
+  push: PushDelivery | null;
 }
 
-// Saves the in-app notification and sends the email and SMS copies the person allows.
+// Saves the in-app notification, shows it live, and sends the push, email and SMS copies the person allows.
 export class Notifier {
   constructor(private readonly deps: NotifierDeps) {}
 
@@ -36,8 +41,8 @@ export class Notifier {
   }
 
   private async deliver(draft: Draft): Promise<void> {
-    const { notifications, identity, clock, logger } = this.deps;
-    await notifications.create({
+    const { notifications, identity, clock, logger, live, push } = this.deps;
+    const notification = await notifications.create({
       userId: draft.userId,
       type: draft.type,
       title: draft.title,
@@ -45,9 +50,12 @@ export class Notifier {
       data: draft.data,
       createdAt: clock.now(),
     });
+    await live.signal('notification', [draft.userId], { notificationId: notification.id });
     const user = await identity.getUser(draft.userId);
     if (!user) return;
-    for (const channel of await this.allowed(draft)) {
+    const allowed = push || draft.channels.length ? await this.allowed(draft) : { push: false, channels: [] };
+    if (push && allowed.push) await push.send(notification);
+    for (const channel of allowed.channels) {
       try {
         if (channel === 'email') {
           await this.deps.mailer.send({
@@ -69,10 +77,12 @@ export class Notifier {
     }
   }
 
-  private async allowed(draft: Draft): Promise<Channel[]> {
-    if (draft.channels.length === 0 || draft.as === 'provider') return draft.channels;
+  // Artisans get everything for now. Customers choose their channels; pushes follow their in-app setting, and
+  // quiet hours hold back everything but the in-app copy.
+  private async allowed(draft: Draft): Promise<{ push: boolean; channels: Channel[] }> {
+    if (draft.as === 'provider') return { push: true, channels: draft.channels };
     const settings = await this.deps.customers.getContactSettings(draft.userId);
-    if (inQuietHours(this.deps.clock.now(), settings.quietHours)) return [];
-    return draft.channels.filter((channel) => settings[channel]);
+    if (inQuietHours(this.deps.clock.now(), settings.quietHours)) return { push: false, channels: [] };
+    return { push: settings.inApp, channels: draft.channels.filter((channel) => settings[channel]) };
   }
 }

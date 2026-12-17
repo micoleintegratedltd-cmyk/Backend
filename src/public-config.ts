@@ -8,6 +8,7 @@ import { MESSAGE_UPLOAD } from './modules/messaging/index.js';
 import type { PaymentsApi } from './modules/payments/index.js';
 import { ATTACHMENT_UPLOAD } from './modules/projects/index.js';
 import { REVIEW_UPLOAD } from './modules/reviews/index.js';
+import { LIVE_PATH } from './shared/live/index.js';
 import type { UploadKind } from './shared/storage/index.js';
 
 // Short cache, so a settings change shows up within a minute.
@@ -27,7 +28,7 @@ const UPLOADS: Record<string, UploadKind> = {
 
 // /config: the public settings the frontend needs before anyone signs in, like the Google client ID,
 // the Payaza key, whether payments are on and the upload limits. Nothing here is a secret.
-export function publicConfigRoutes(config: AppConfig, payments: PaymentsApi): Router {
+export function publicConfigRoutes(config: AppConfig, payments: PaymentsApi, pushEnabled: boolean): Router {
   const router = Router();
 
   router.get('/', (_req, res) => {
@@ -40,6 +41,9 @@ export function publicConfigRoutes(config: AppConfig, payments: PaymentsApi): Ro
           payaza: config.payaza ? { publicKey: config.payaza.publicKey, mode: config.payaza.mode } : null,
         },
         units: { amounts: 'kobo', startingPrice: 'naira' },
+        // The WebSocket for live messages, typing and unread counts, and whether push notifications are on.
+        live: { path: LIVE_PATH },
+        push: { enabled: pushEnabled },
         uploads: Object.fromEntries(
           Object.entries(UPLOADS).map(([name, kind]) => [
             name,

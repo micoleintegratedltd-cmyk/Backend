@@ -14,3 +14,27 @@ model Notification {
   @@map("notifications")
   @@schema("notifications")
 }
+
+enum PushPlatform {
+  android
+  ios
+  web
+
+  @@schema("notifications")
+}
+
+// A phone or browser that gets push notifications through Firebase. The token is encrypted; its keyed hash
+// finds the device again when the app registers the same token.
+model PushDevice {
+  id          String       @id @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  tokenHash   Bytes        @unique @map("token_hash")
+  tokenCipher Bytes        @map("token_cipher")
+  platform    PushPlatform
+  createdAt   DateTime     @map("created_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime     @map("last_seen_at") @db.Timestamptz(6)
+
+  @@index([userId, lastSeenAt(sort: Desc)])
+  @@map("push_devices")
+  @@schema("notifications")
+}

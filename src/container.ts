@@ -22,7 +22,12 @@ import {
 import { createDisputesModule, type DisputesModule } from './modules/disputes/index.js';
 import { createJobsModule, type JobsModule } from './modules/jobs/index.js';
 import { createMessagingModule, type MessagingModule } from './modules/messaging/index.js';
-import { createNotificationsModule, type NotificationsModule } from './modules/notifications/index.js';
+import {
+  createNotificationsModule,
+  FcmPushSender,
+  type NotificationsModule,
+  type PushSender,
+} from './modules/notifications/index.js';
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
 import { createUsersModule, type UsersModule } from './modules/users/index.js';
@@ -42,6 +47,7 @@ import { createPrismaClient, Database } from './shared/database/index.js';
 import { EventBus } from './shared/events/index.js';
 import { createLogger, type Logger } from './shared/http/logger.js';
 import { RateLimiter } from './shared/http/rate-limiter.js';
+import { Live, PostgresSignals, type SignalTransport } from './shared/live/index.js';
 import { systemClock, type Clock } from './shared/kernel/clock.js';
 import { ResendMailer, type Mailer } from './shared/mail/index.js';
 import { publicConfigRoutes } from './public-config.js';
@@ -66,6 +72,8 @@ export interface Container {
   crypto: CryptoServices;
   events: EventBus;
   rateLimiter: RateLimiter;
+  // Live updates for the apps. Call live.start() before the server takes connections.
+  live: Live;
   identity: IdentityModule;
   catalog: CatalogModule;
   customers: CustomersModule;
@@ -101,6 +109,9 @@ export interface ContainerOverrides {
   // Null switches online payments off.
   paymentGateway?: PaymentGateway | null;
   fallbackBanks?: BankDirectory | null;
+  // Null switches push notifications off.
+  push?: PushSender | null;
+  liveSignals?: SignalTransport;
 }
 
 // Where everything gets put together: creates the infrastructure, connects the modules and returns what the
@@ -113,6 +124,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
   const decisions = new DecisionLog(db, crypto.signer, clock);
   const events = new EventBus();
   const rateLimiter = new RateLimiter(db, clock);
+  const live = new Live(overrides.liveSignals ?? new PostgresSignals(db, config.databaseUrl, logger), logger);
 
   const mailer = overrides.mailer ?? new ResendMailer(config.mail.resendApiKey, config.mail.from);
   const sms = overrides.sms ?? new TermiiSmsSender(config.sms);
@@ -262,14 +274,20 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     clock,
     events,
     uploads,
+    live,
     guards: identity.guards,
     identity: identity.api,
     projects: projects.api,
   });
 
+  const push =
+    overrides.push !== undefined ? overrides.push : config.fcm ? new FcmPushSender(config.fcm) : null;
   const notifications = createNotificationsModule({
     db,
+    crypto,
     clock,
+    live,
+    push,
     events,
     logger,
     mailer,
@@ -300,6 +318,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     crypto,
     events,
     rateLimiter,
+    live,
     identity,
     catalog,
     customers,
@@ -329,7 +348,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...notifications.routes,
       ...audit.routes,
       ...users.routes,
-      { path: '/config', router: publicConfigRoutes(config, payments.api) },
+      { path: '/config', router: publicConfigRoutes(config, payments.api, push !== null) },
       { path: '/docs', router: apiDocsRoutes() },
     ],
     sweep: async () => {
@@ -337,6 +356,9 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       await disputes.sweep();
       await payments.sweep();
     },
-    shutdown: () => db.disconnect(),
+    shutdown: async () => {
+      await live.stop();
+      await db.disconnect();
+    },
   };
 }

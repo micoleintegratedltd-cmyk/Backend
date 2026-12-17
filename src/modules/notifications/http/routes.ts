@@ -1,12 +1,19 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Clock } from '../../../shared/kernel/index.js';
+import type { Live } from '../../../shared/live/index.js';
 import type { AuthGuards } from '../../identity/index.js';
+import { toNotificationView } from '../application/views.js';
 import type { NotificationRepository } from '../domain/repositories.js';
 import * as schema from './schemas.js';
 
 // /notifications: the signed-in user's in-app notifications.
-export function notificationRoutes(repo: NotificationRepository, guards: AuthGuards, clock: Clock): Router {
+export function notificationRoutes(
+  repo: NotificationRepository,
+  guards: AuthGuards,
+  clock: Clock,
+  live: Live,
+): Router {
   const router = Router();
   router.use(guards.authenticate);
 
@@ -15,15 +22,7 @@ export function notificationRoutes(repo: NotificationRepository, guards: AuthGua
     const { before, limit } = schema.listQuery.parse(req.query);
     const [list, unread] = await Promise.all([repo.list(userId, limit, before), repo.unreadCount(userId)]);
     res.json({
-      data: list.map((item) => ({
-        id: item.id,
-        type: item.type,
-        title: item.title,
-        body: item.body,
-        data: item.data,
-        read: item.readAt !== null,
-        createdAt: item.createdAt,
-      })),
+      data: list.map(toNotificationView),
       unread,
       nextBefore: list.length === limit ? list.at(-1)!.id : null,
     });
@@ -34,7 +33,9 @@ export function notificationRoutes(repo: NotificationRepository, guards: AuthGua
   });
 
   router.post('/read-all', async (req, res) => {
-    const marked = await repo.markAllRead(currentAuth(req).userId, clock.now());
+    const userId = currentAuth(req).userId;
+    const marked = await repo.markAllRead(userId, clock.now());
+    await live.signal('unread', [userId]);
     res.json({ data: { marked } });
   });
 
@@ -42,7 +43,7 @@ export function notificationRoutes(repo: NotificationRepository, guards: AuthGua
     const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
     // Marking one that's already read, or someone else's, changes nothing, so it answers the same way.
-    await repo.markRead(userId, id, clock.now());
+    if (await repo.markRead(userId, id, clock.now())) await live.signal('unread', [userId]);
     res.status(204).end();
   });
 

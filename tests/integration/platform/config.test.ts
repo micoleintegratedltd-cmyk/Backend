@@ -18,6 +18,8 @@ describe('public config', () => {
       google: { clientIds: ['test-client-id.apps.googleusercontent.com'] },
       payments: { currency: 'NGN', checkout: true, payaza: null },
       units: { amounts: 'kobo', startingPrice: 'naira' },
+      live: { path: '/api/v1/live' },
+      push: { enabled: true },
       uploads: expect.any(Object),
       supportEmail: 'support@askmico.test',
     });

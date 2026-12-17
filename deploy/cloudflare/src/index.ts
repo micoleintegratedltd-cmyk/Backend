@@ -18,6 +18,9 @@ const SECRETS = [
   'PAYAZA_TRANSACTION_PIN',
 ] as const;
 
+// Secrets that are only bound once their vendor is switched on, like the Firebase key for push.
+const OPTIONAL_SECRETS = ['FCM_PRIVATE_KEY'] as const;
+
 // Settings that aren't secret, taken from the "vars" block in wrangler.jsonc.
 const VARS = [
   'APP_URL',
@@ -40,9 +43,13 @@ const VARS = [
   'PAYAZA_MODE',
   'PAYAZA_ACCOUNT_REFERENCE',
   'PLATFORM_COMMISSION_PERCENT',
+  'PUSH_PROVIDER',
+  'FCM_PROJECT_ID',
+  'FCM_CLIENT_EMAIL',
 ] as const;
 
 type Env = Record<(typeof SECRETS)[number] | 'BOOT_TOKEN', SecretsStoreSecret> &
+  Partial<Record<(typeof OPTIONAL_SECRETS)[number], SecretsStoreSecret>> &
   Record<(typeof VARS)[number] | 'ALLOWED_IPS', string>;
 
 const refuse = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -72,9 +79,15 @@ export default {
     if (!given || !expected || !(await sameToken(given, expected))) return refuse(401);
 
     const secrets = await Promise.all(SECRETS.map(async (name) => [name, await env[name].get()] as const));
+    const optional = await Promise.all(
+      OPTIONAL_SECRETS.filter((name) => env[name]).map(
+        async (name) => [name, await env[name]!.get()] as const,
+      ),
+    );
     const settings: Record<string, string> = {
       ...Object.fromEntries(VARS.map((name) => [name, env[name]])),
       ...Object.fromEntries(secrets),
+      ...Object.fromEntries(optional),
       NODE_ENV: 'production',
     };
     return Response.json(settings, { headers: { 'Cache-Control': 'no-store' } });

@@ -1,6 +1,6 @@
 import type { RouteMount } from '../../container.js';
 import { createIdentityServices, type IdentityDependencies } from './application/services.js';
-import { NotFoundError } from '../../shared/kernel/index.js';
+import { NotFoundError, type AuthContext } from '../../shared/kernel/index.js';
 import { Email } from './domain/email.js';
 import type { User } from './domain/user.js';
 import { createAuthGuards, type AuthGuards } from './http/guards.js';
@@ -35,6 +35,8 @@ export interface SecuritySummary {
 // What other modules can ask the identity module for.
 export interface IdentityApi {
   getUser(userId: string): Promise<UserSummary | null>;
+  // Checks an access token the way the API's guard does, for connections that aren't normal requests.
+  authenticate(accessToken: string): Promise<AuthContext | null>;
   hasAcceptedRequiredTerms(userId: string): Promise<boolean>;
   renameUser(userId: string, fullName: string): Promise<void>;
   getSecuritySummary(userId: string): Promise<SecuritySummary>;
@@ -70,6 +72,7 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
 
   const api: IdentityApi = {
     getUser: async (userId) => toSummary(await services.users.findById(userId)),
+    authenticate: (accessToken) => services.sessions.authenticate(accessToken),
     hasAcceptedRequiredTerms: (userId) => services.legal.hasAcceptedRequired(userId),
     async renameUser(userId, fullName) {
       const user = await services.users.findById(userId);

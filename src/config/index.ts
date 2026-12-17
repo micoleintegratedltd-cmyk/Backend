@@ -38,6 +38,8 @@ export interface AppConfig {
     accountReference: string | null;
     transactionPin: string | null;
   } | null;
+  // Null when push notifications are switched off.
+  fcm: { projectId: string; clientEmail: string; privateKey: string } | null;
   commissionPercent: number;
 }
 
@@ -90,5 +92,14 @@ export function toAppConfig(env: Env): AppConfig {
           }
         : null,
     commissionPercent: env.PLATFORM_COMMISSION_PERCENT,
+    fcm:
+      env.PUSH_PROVIDER === 'fcm'
+        ? {
+            projectId: env.FCM_PROJECT_ID!,
+            clientEmail: env.FCM_CLIENT_EMAIL!,
+            // Keys pasted from the service account file often keep their newlines as \n.
+            privateKey: env.FCM_PRIVATE_KEY!.replace(/\\n/g, '\n'),
+          }
+        : null,
   };
 }

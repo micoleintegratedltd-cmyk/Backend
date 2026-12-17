@@ -67,10 +67,17 @@ const envSchema = z.object({
     .optional(),
 
   PLATFORM_COMMISSION_PERCENT: z.coerce.number().min(0).max(50).default(0),
+
+  // "off" until a Firebase project is set up. The key is the service account's private_key.
+  PUSH_PROVIDER: z.enum(['fcm', 'off']).default('off'),
+  FCM_PROJECT_ID: z.string().min(1).optional(),
+  FCM_CLIENT_EMAIL: z.email().optional(),
+  FCM_PRIVATE_KEY: z.string().min(1).optional(),
 });
 
 const SMILE_ID_SETTINGS = ['SMILE_ID_PARTNER_ID', 'SMILE_ID_API_KEY', 'SMILE_ID_CALLBACK_URL'] as const;
 const PAYAZA_SETTINGS = ['PAYAZA_PUBLIC_KEY', 'PAYAZA_SECRET_KEY'] as const;
+const FCM_SETTINGS = ['FCM_PROJECT_ID', 'FCM_CLIENT_EMAIL', 'FCM_PRIVATE_KEY'] as const;
 
 // Vendor settings are only needed while that vendor is switched on.
 const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
@@ -81,6 +88,7 @@ const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
   };
   if (env.KYC_PROVIDER === 'smile_id') require(SMILE_ID_SETTINGS, 'KYC_PROVIDER=smile_id');
   if (env.PAYMENTS_PROVIDER === 'payaza') require(PAYAZA_SETTINGS, 'PAYMENTS_PROVIDER=payaza');
+  if (env.PUSH_PROVIDER === 'fcm') require(FCM_SETTINGS, 'PUSH_PROVIDER=fcm');
 });
 
 export type Env = z.infer<typeof checkedEnvSchema>;

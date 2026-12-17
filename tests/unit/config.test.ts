@@ -21,3 +21,25 @@ describe('identity check switch', () => {
     expect(config.smileId).toBeNull();
   });
 });
+
+describe('push notification switch', () => {
+  it('is off unless asked for, and then needs the Firebase service account', () => {
+    expect(toAppConfig(loadEnv({ ...process.env })).fcm).toBeNull();
+    expect(() => loadEnv({ ...process.env, PUSH_PROVIDER: 'fcm' })).toThrow(
+      /FCM_PRIVATE_KEY: required when PUSH_PROVIDER=fcm/,
+    );
+  });
+
+  it('accepts the private key with its newlines written as \\n, the way it sits in the JSON file', () => {
+    const config = toAppConfig(
+      loadEnv({
+        ...process.env,
+        PUSH_PROVIDER: 'fcm',
+        FCM_PROJECT_ID: 'askmico-app',
+        FCM_CLIENT_EMAIL: 'push@askmico-app.iam.gserviceaccount.com',
+        FCM_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n',
+      }),
+    );
+    expect(config.fcm?.privateKey).toBe('-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----\n');
+  });
+});

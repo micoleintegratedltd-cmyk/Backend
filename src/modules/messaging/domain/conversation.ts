@@ -34,6 +34,9 @@ export const sideOf = (
 ): Side | null =>
   conversation.customerId === userId ? 'customer' : conversation.providerId === userId ? 'provider' : null;
 
+export const otherPartyOf = (conversation: Pick<Conversation, 'customerId' | 'providerId'>, side: Side) =>
+  side === 'customer' ? conversation.providerId : conversation.customerId;
+
 const HIDDEN = '[contact hidden]';
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const WHATSAPP = /\b(?:https?:\/\/)?(?:wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\/\S*/gi;

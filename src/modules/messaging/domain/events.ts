@@ -8,6 +8,13 @@ declare module '../../../shared/events/event-bus.js' {
       recipientId: string;
       preview: string;
     };
+    // Someone read a conversation up to a message.
+    'messaging.conversation_read': {
+      conversationId: string;
+      readerId: string;
+      otherId: string;
+      upTo: string;
+    };
   }
 }
 

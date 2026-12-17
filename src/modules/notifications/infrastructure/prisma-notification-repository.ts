@@ -16,6 +16,11 @@ export class PrismaNotificationRepository implements NotificationRepository {
     return toNotification(row);
   }
 
+  async find(userId: string, notificationId: string): Promise<Notification | null> {
+    const row = await this.db.client.notification.findFirst({ where: { id: notificationId, userId } });
+    return row ? toNotification(row) : null;
+  }
+
   async list(userId: string, limit: number, before?: string): Promise<Notification[]> {
     const rows = await this.db.client.notification.findMany({
       where: { userId, id: before ? { lt: before } : undefined },

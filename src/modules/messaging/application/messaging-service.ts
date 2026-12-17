@@ -3,7 +3,14 @@ import type { EventBus } from '../../../shared/events/index.js';
 import { NotFoundError, ValidationError, type Clock } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
-import { hideContacts, sideOf, type Conversation, type Message, type Side } from '../domain/conversation.js';
+import {
+  hideContacts,
+  otherPartyOf,
+  sideOf,
+  type Conversation,
+  type Message,
+  type Side,
+} from '../domain/conversation.js';
 import { cannotMessage, conversationClosed } from '../domain/errors.js';
 import type { ConversationRepository, MessageRepository } from '../domain/repositories.js';
 
@@ -43,6 +50,7 @@ export class MessagingService {
 
   // Opens the conversation about a project, starting it if it's the first time. The project must have been
   // sent to the artisan.
+
   async open(
     userId: string,
     side: Side,
@@ -123,7 +131,7 @@ export class MessagingService {
         conversationId,
         messageId: message.id,
         senderId: userId,
-        recipientId: side === 'customer' ? conversation.providerId : conversation.customerId,
+        recipientId: otherPartyOf(conversation, side),
         preview: message.body ? message.body.slice(0, 120) : 'Sent an attachment',
       });
       return message;
@@ -134,7 +142,38 @@ export class MessagingService {
   async read(userId: string, conversationId: string, messageId?: string): Promise<void> {
     const { conversation, side } = await this.get(userId, conversationId);
     const upTo = messageId ?? (await this.deps.messages.latest([conversation.id])).get(conversation.id)?.id;
-    if (upTo) await this.deps.conversations.markRead(conversationId, side, upTo);
+    if (!upTo) return;
+    await this.deps.conversations.markRead(conversationId, side, upTo);
+    await this.deps.events.publish('messaging.conversation_read', {
+      conversationId,
+      readerId: userId,
+      otherId: otherPartyOf(conversation, side),
+      upTo,
+    });
+  }
+
+  // One message as the given person sees it, or null if it isn't theirs to see.
+  async messageFor(userId: string, conversationId: string, messageId: string) {
+    const conversation = await this.deps.conversations.find(conversationId);
+    const side = conversation ? sideOf(conversation, userId) : null;
+    const message = await this.deps.messages.find(messageId);
+    if (!conversation || !side || message?.conversationId !== conversationId) return null;
+    return { conversation, side, message };
+  }
+
+  // Who should see that this person is typing. Only someone in the conversation can type in it.
+  async typingTo(userId: string, conversationId: string): Promise<string> {
+    const { conversation, side } = await this.get(userId, conversationId);
+    return otherPartyOf(conversation, side);
+  }
+
+  // Unread messages across all of this person's conversations.
+  async unreadTotal(userId: string): Promise<number> {
+    const { conversations } = this.deps;
+    const ids = (await conversations.listFor(userId, 100)).map((conversation) => conversation.id);
+    let total = 0;
+    for (const count of (await conversations.unreadCounts(userId, ids)).values()) total += count;
+    return total;
   }
 
   private async canTalk(projectId: string, providerId: string): Promise<boolean> {

@@ -108,6 +108,11 @@ export class PrismaMessageRepository implements MessageRepository {
     return this.toMessage(row);
   }
 
+  async find(messageId: string): Promise<Message | null> {
+    const row = await this.db.client.message.findUnique({ where: { id: messageId } });
+    return row ? this.toMessage(row) : null;
+  }
+
   async page(
     conversationId: string,
     options: { before?: string; after?: string; limit: number },

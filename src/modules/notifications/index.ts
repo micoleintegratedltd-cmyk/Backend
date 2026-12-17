@@ -1,18 +1,28 @@
 import type { RouteMount } from '../../container.js';
+import type { CryptoServices } from '../../shared/crypto/index.js';
 import type { Database } from '../../shared/database/index.js';
 import type { EventBus } from '../../shared/events/index.js';
 import type { Clock } from '../../shared/kernel/index.js';
+import type { Live } from '../../shared/live/index.js';
 import type { Mailer } from '../../shared/mail/index.js';
 import type { SmsSender } from '../../shared/sms/index.js';
 import type { CustomersApi } from '../customers/index.js';
 import type { AuthGuards, IdentityApi } from '../identity/index.js';
 import type { JobsApi } from '../jobs/index.js';
+import { connectNotificationsToLive } from './application/live-updates.js';
 import { Notifier, type NotifierDeps } from './application/notifier.js';
+import type { PushSender } from './application/ports.js';
+import { PushDelivery } from './application/push-delivery.js';
 import { subscribeNotifications } from './application/subscriptions.js';
+import { deviceRoutes } from './http/device-routes.js';
 import { notificationRoutes } from './http/routes.js';
 import { PrismaNotificationRepository } from './infrastructure/prisma-notification-repository.js';
+import { PrismaPushDeviceRepository } from './infrastructure/prisma-push-device-repository.js';
 
 export { inQuietHours } from './domain/notification.js';
+export type { PushSender, PushResult } from './application/ports.js';
+export type { PushMessage } from './domain/push.js';
+export { FcmPushSender, type FcmConfig } from './infrastructure/fcm-push-sender.js';
 
 export interface NotificationsModule {
   routes: RouteMount[];
@@ -20,7 +30,11 @@ export interface NotificationsModule {
 
 export function createNotificationsModule(deps: {
   db: Database;
+  crypto: CryptoServices;
   clock: Clock;
+  live: Live;
+  // Null when push notifications are switched off.
+  push: PushSender | null;
   events: EventBus;
   logger: NotifierDeps['logger'];
   mailer: Mailer;
@@ -32,10 +46,22 @@ export function createNotificationsModule(deps: {
   appUrl: string;
 }): NotificationsModule {
   const notifications = new PrismaNotificationRepository(deps.db);
-  const notifier = new Notifier({ ...deps, notifications });
+  const devices = new PrismaPushDeviceRepository(deps.db, deps.crypto.cipher, deps.crypto.blindIndex);
+  const push = deps.push ? new PushDelivery(devices, deps.push, deps.logger) : null;
+  const notifier = new Notifier({ ...deps, notifications, push });
   subscribeNotifications({ events: deps.events, notifier, identity: deps.identity, jobs: deps.jobs });
-  deps.events.subscribe('identity.user_deleted', ({ userId }) => notifications.deleteForUser(userId));
+  connectNotificationsToLive(deps.live, notifications);
+  deps.events.subscribe('identity.user_deleted', async ({ userId }) => {
+    await notifications.deleteForUser(userId);
+    await devices.deleteForUser(userId);
+  });
   return {
-    routes: [{ path: '/notifications', router: notificationRoutes(notifications, deps.guards, deps.clock) }],
+    routes: [
+      { path: '/notifications/devices', router: deviceRoutes(devices, deps.guards, deps.clock) },
+      {
+        path: '/notifications',
+        router: notificationRoutes(notifications, deps.guards, deps.clock, deps.live),
+      },
+    ],
   };
 }

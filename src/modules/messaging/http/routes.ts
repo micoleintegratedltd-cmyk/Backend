@@ -6,7 +6,8 @@ import type { MessagingService } from '../application/messaging-service.js';
 import { toConversationView, toMessageView } from '../application/views.js';
 import * as schema from './schemas.js';
 
-// /conversations: chats between customers and artisans. The apps fetch new messages with ?after=<id>.
+// /conversations: chats between customers and artisans. New messages arrive over the live connection
+// (/api/v1/live); ?after=<id> fetches anything missed while it was down.
 export function conversationRoutes(
   service: MessagingService,
   deps: { guards: AuthGuards; uploads: Uploads; identity: IdentityApi },
