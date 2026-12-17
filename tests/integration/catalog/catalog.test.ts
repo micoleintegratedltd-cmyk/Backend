@@ -3,7 +3,7 @@ import { CATALOG_SEED, seedCatalog } from '../../../src/modules/catalog/index.js
 import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, signInAdmin, signUpVerified } from '../../helpers/identity.js';
 
-describe('catalog (O5, P1)', () => {
+describe('catalog', () => {
   let h: Harness;
 
   beforeAll(() => {

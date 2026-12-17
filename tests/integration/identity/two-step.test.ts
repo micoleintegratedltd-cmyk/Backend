@@ -7,7 +7,7 @@ const PHONE = '+2348030004567';
 const DEVICE_A = 'device-aaaaaaaaaaaaaaaa';
 const DEVICE_B = 'device-bbbbbbbbbbbbbbbb';
 
-describe('phone verification, two-step verification and login alerts (O7, AC1)', () => {
+describe('phone verification, two-step verification and login alerts', () => {
   let h: Harness;
 
   beforeAll(() => {

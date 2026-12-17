@@ -10,7 +10,7 @@ const AJAH = { latitude: 6.4698, longitude: 3.5852 };
 const NEAR_LEKKI = { latitude: 6.4405, longitude: 3.4651 };
 const MONDAY_10AM_LAGOS = new Date('2026-12-07T09:00:00Z');
 
-describe('provider search (S1, S3, S4)', () => {
+describe('provider search', () => {
   let h: Harness;
   let customer: SignedInUser;
   let admin: SignedInUser;

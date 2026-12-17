@@ -17,7 +17,7 @@ const LEKKI = {
   coordinates: { latitude: 6.447812, longitude: 3.472519 },
 };
 
-describe('customer location and setup (O3, CH2)', () => {
+describe('customer location and setup', () => {
   let h: Harness;
 
   beforeAll(() => {

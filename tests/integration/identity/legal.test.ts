@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, seedLegalDocuments, signUpVerified } from '../../helpers/identity.js';
 
-describe('terms acceptance (B7, O1) and support (E1)', () => {
+describe('terms acceptance and support', () => {
   let h: Harness;
 
   beforeAll(() => {

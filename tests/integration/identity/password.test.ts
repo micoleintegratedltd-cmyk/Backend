@@ -61,7 +61,7 @@ describe('forgot and change password (D1–D5, AC4)', () => {
     await h.http.post('/api/v1/auth/token/refresh').send({ refreshToken: user.refreshToken }).expect(401);
   });
 
-  it('shows the expired-link state (D5) after 30 minutes', async () => {
+  it('shows the expired-link state after 30 minutes', async () => {
     const user = await signUpVerified(h);
     await forgot(user.email).expect(202);
     h.clock.advance(30 * 60 + 1);

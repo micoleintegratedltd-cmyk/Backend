@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, newPerson, PASSWORD, signUpVerified } from '../../helpers/identity.js';
 
-describe('continue with Google (C1, C2)', () => {
+describe('continue with Google', () => {
   let h: Harness;
 
   beforeAll(() => {
@@ -21,7 +21,7 @@ describe('continue with Google (C1, C2)', () => {
     ...overrides,
   });
 
-  it('starts a sign-up for a new Google account and finishes it with a role (C2)', async () => {
+  it('starts a sign-up for a new Google account and finishes it with a role', async () => {
     const identity = googleUser();
     const start = await h.http
       .post('/api/v1/auth/google')

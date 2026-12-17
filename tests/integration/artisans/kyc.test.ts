@@ -23,7 +23,7 @@ const DETAILS = {
   },
 };
 
-describe('verification info and Smile ID identity check (P2, P3)', () => {
+describe('verification info and Smile ID identity check', () => {
   let h: Harness;
   let artisan: SignedInUser;
   let auth: { Authorization: string };

@@ -10,7 +10,7 @@ interface CategoryView {
   services: { id: string; name: string }[];
 }
 
-describe('artisan profile (P1, H1)', () => {
+describe('artisan profile', () => {
   let h: Harness;
   let artisan: SignedInUser;
   let auth: { Authorization: string };
