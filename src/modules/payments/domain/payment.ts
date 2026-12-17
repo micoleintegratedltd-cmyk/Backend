@@ -1,8 +1,7 @@
 import type { Kobo } from '../../../shared/kernel/index.js';
 
 export type PaymentPurpose = 'deposit' | 'top_up';
-export type PaymentMethod = 'checkout' | 'bank_transfer';
-export type PaymentStatus = 'pending' | 'submitted' | 'succeeded' | 'failed' | 'cancelled';
+export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface Payment {
   id: string;
@@ -12,19 +11,14 @@ export interface Payment {
   purpose: PaymentPurpose;
   description: string;
   amountKobo: Kobo;
-  method: PaymentMethod | null;
   status: PaymentStatus;
   providerReference: string | null;
   channel: string | null;
-  receiptKey: string | null;
-  submittedAt: Date | null;
-  reviewedBy: string | null;
-  rejectionReason: string | null;
   settledAt: Date | null;
   createdAt: Date;
 }
 
-// A payment can still be paid while it's pending. Once a transfer receipt is in, an admin has to look at it.
+// A payment can still be paid while it's pending.
 export const isOpen = (payment: Payment): boolean => payment.status === 'pending';
 
 export type PayoutPurpose = 'earnings' | 'refund';
@@ -79,29 +73,20 @@ export interface BankAccount extends BankSnapshot {
   verifiedAt: Date;
 }
 
-// AskMico's own bank account that customers can transfer into, set by an admin. There is only one, and this
-// fixed id names it in the database and in the decision log.
-export const ESCROW_ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
-
-export interface EscrowAccount extends BankSnapshot {
-  updatedBy: string;
-  updatedAt: Date;
-}
-
 // Splits a refund across the job's payments, newest first, so each part goes back the way it came in.
 // Anything that can't be matched to a payment is returned as `unmatched` and goes out by bank transfer.
 export function allocateRefund(
   amount: Kobo,
-  payments: { id: string; method: PaymentMethod | null; amountKobo: Kobo; refundedKobo: Kobo }[],
-): { parts: { paymentId: string; method: PaymentMethod | null; amount: Kobo }[]; unmatched: Kobo } {
-  const parts: { paymentId: string; method: PaymentMethod | null; amount: Kobo }[] = [];
+  payments: { id: string; amountKobo: Kobo; refundedKobo: Kobo }[],
+): { parts: { paymentId: string; amount: Kobo }[]; unmatched: Kobo } {
+  const parts: { paymentId: string; amount: Kobo }[] = [];
   let left = amount;
   for (const payment of payments) {
     if (left <= 0) break;
     const room = payment.amountKobo - payment.refundedKobo;
     if (room <= 0) continue;
     const part = Math.min(room, left);
-    parts.push({ paymentId: payment.id, method: payment.method, amount: part });
+    parts.push({ paymentId: payment.id, amount: part });
     left -= part;
   }
   return { parts, unmatched: left };

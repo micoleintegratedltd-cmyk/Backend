@@ -2,13 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, signInAdmin, signUpVerified, type SignedInUser } from '../../helpers/identity.js';
-import {
-  addBankAccount,
-  payByCheckout,
-  payazaWebhook,
-  setEscrowAccount,
-  submitTransfer,
-} from '../../helpers/payments.js';
+import { addBankAccount, payByCheckout, payazaWebhook } from '../../helpers/payments.js';
 
 describe('escrow payments', () => {
   let h: Harness;
@@ -24,7 +18,6 @@ describe('escrow payments', () => {
     customer = await signUpVerified(h, { fullName: 'Amaka Eze' });
     provider = await signUpVerified(h, { role: 'artisan', fullName: 'Seun Badmus' });
     jobId = randomUUID();
-    await setEscrowAccount(h, await signInAdmin(h));
   });
   afterAll(() => h.close());
 
@@ -38,25 +31,19 @@ describe('escrow payments', () => {
       description: 'Leak repair',
     });
 
-  it('shows the payment only to the payer, with both ways to pay', async () => {
+  it('shows the payment only to the payer, paid through checkout', async () => {
     const payment = await ask();
     const res = await h.http
       .get(`/api/v1/payments/${payment.id}`)
       .set(bearer(customer.accessToken))
       .expect(200);
-    expect(res.body.data).toMatchObject({
-      status: 'pending',
-      amountKobo: 3_200_000,
-      options: {
-        checkout: true,
-        bankTransfer: {
-          bankName: 'GTBank',
-          accountName: 'ASKMICO ESCROW LTD',
-          accountNumber: '9900482155',
-        },
-      },
-    });
-    expect(res.body.data.options.bankTransfer.transferReference).toMatch(/^PAY-[0-9A-F]{8}$/);
+    expect(res.body.data).toMatchObject({ status: 'pending', amountKobo: 3_200_000 });
+    expect(res.body.data.options).toEqual({ checkout: true });
+    await h.http
+      .post(`/api/v1/payments/${payment.id}/bank-transfer`)
+      .set(bearer(customer.accessToken))
+      .send({ receiptKey: 'payments/receipts/x' })
+      .expect(404);
     await h.http.get(`/api/v1/payments/${payment.id}`).set(bearer(provider.accessToken)).expect(403);
 
     const mine = await h.http.get('/api/v1/payments').set(bearer(customer.accessToken)).expect(200);
@@ -121,46 +108,6 @@ describe('escrow payments', () => {
       amount_received: 10_000,
     }).expect(200);
     expect(await api().escrowBalance(jobId)).toBe(0);
-  });
-
-  it('holds a bank transfer until an admin confirms the receipt', async () => {
-    const payment = await ask();
-    const submitted = await submitTransfer(h, customer, payment.id);
-    expect(submitted.status).toBe(200);
-    expect(submitted.body.data).toMatchObject({ status: 'submitted', method: 'bank_transfer' });
-    expect(submitted.body.data.receiptUrl).toContain('payments/receipts/');
-    await h.http
-      .post(`/api/v1/payments/${payment.id}/checkout`)
-      .set(bearer(customer.accessToken))
-      .expect(409);
-
-    const admin = await signInAdmin(h);
-    const queue = await h.http
-      .get('/api/v1/admin/payments/transfers')
-      .set(bearer(admin.accessToken))
-      .expect(200);
-    expect(queue.body.data.map((p: { id: string }) => p.id)).toEqual([payment.id]);
-
-    const rejected = await h.http
-      .post(`/api/v1/admin/payments/transfers/${payment.id}/reject`)
-      .set(bearer(admin.accessToken))
-      .send({ reason: 'The receipt is for a different amount.' })
-      .expect(200);
-    expect(rejected.body.data).toMatchObject({
-      status: 'pending',
-      rejectionReason: 'The receipt is for a different amount.',
-    });
-
-    expect((await submitTransfer(h, customer, payment.id)).status).toBe(200);
-    await h.http
-      .post(`/api/v1/admin/payments/transfers/${payment.id}/confirm`)
-      .set(bearer(admin.accessToken))
-      .expect(200);
-    await h.http
-      .post(`/api/v1/admin/payments/transfers/${payment.id}/confirm`)
-      .set(bearer(admin.accessToken))
-      .expect(409);
-    expect(await api().escrowBalance(jobId)).toBe(3_200_000);
   });
 
   it('cancels an older unpaid request when a new one is made', async () => {
@@ -340,6 +287,20 @@ describe('escrow payments', () => {
         intact: true,
       },
     ]);
+
+    // Changing a stored record breaks its signature, and the list says so.
+    const stored = await h.container.db.prisma.adminDecision.findUniqueOrThrow({
+      where: { id: decisions.body.data[0].id },
+    });
+    await h.container.db.prisma.adminDecision.update({
+      where: { id: stored.id },
+      data: { record: { ...(stored.record as Record<string, unknown>), adminId: provider.userId } },
+    });
+    const after = await h.http
+      .get(`/api/v1/admin/decisions?subjectId=${failed.body.data[0].id}`)
+      .set(bearer(admin.accessToken))
+      .expect(200);
+    expect(after.body.data.map((d: { intact: boolean }) => d.intact)).toEqual([false]);
   });
 
   it('refunds a card payment to the card, and falls back to the bank when the card refund fails', async () => {
@@ -372,26 +333,5 @@ describe('escrow payments', () => {
     await addBankAccount(h, customer, '058', '0987654321');
     expect(h.payaza.payouts).toMatchObject([{ amountKobo: 500_000, accountName: 'AMAKA EZE' }]);
     expect(await api().escrowBalance(jobId)).toBe(1_500_000);
-  });
-
-  it('sends bank transfer refunds back to the bank account', async () => {
-    await addBankAccount(h, customer, '058', '0987654321');
-    const payment = await ask(2_000_000);
-    await submitTransfer(h, customer, payment.id);
-    const admin = await signInAdmin(h);
-    await h.http
-      .post(`/api/v1/admin/payments/transfers/${payment.id}/confirm`)
-      .set(bearer(admin.accessToken))
-      .expect(200);
-
-    await api().refund({
-      jobId,
-      customerId: customer.userId,
-      amountKobo: 2_000_000,
-      reference: 'refund-all',
-      memo: 'Cancelled',
-    });
-    expect(h.payaza.refunds).toHaveLength(0);
-    expect(h.payaza.payouts).toMatchObject([{ amountKobo: 2_000_000, narration: 'AskMico refund' }]);
   });
 });

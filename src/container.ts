@@ -200,7 +200,6 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     clock,
     events,
     logger,
-    uploads,
     identity: identity.api,
     guards: identity.guards,
     gateway: paymentGateway,

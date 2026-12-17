@@ -18,7 +18,6 @@ export type {
   PayoutResult,
   GatewayNotice,
 } from './application/ports.js';
-export { RECEIPT_UPLOAD } from './application/payment-service.js';
 export { PayazaGateway, type PayazaConfig } from './infrastructure/payaza-gateway.js';
 export { PublicBankList } from './infrastructure/public-bank-list.js';
 export type { EarningsSummary } from './application/earnings-service.js';
@@ -27,16 +26,7 @@ export { allocateRefund } from './domain/payment.js';
 
 export type PaymentSummary = Pick<
   Payment,
-  | 'id'
-  | 'reference'
-  | 'jobId'
-  | 'purpose'
-  | 'amountKobo'
-  | 'method'
-  | 'status'
-  | 'channel'
-  | 'settledAt'
-  | 'createdAt'
+  'id' | 'reference' | 'jobId' | 'purpose' | 'amountKobo' | 'status' | 'channel' | 'settledAt' | 'createdAt'
 >;
 
 // What other modules can ask the payments module to do with money.
@@ -50,8 +40,8 @@ export interface PaymentsApi {
   refund(input: EscrowMovement & { customerId: string }): Promise<boolean>;
   earnings(userId: string, from: Date): Promise<EarningsSummary>;
   hasBankAccount(userId: string): Promise<boolean>;
-  // Which ways to pay are switched on: Payaza checkout, and bank transfer once the escrow account is set.
-  paymentOptions(): Promise<{ checkout: boolean; bankTransfer: boolean }>;
+  // Whether customers can pay right now, which needs Payaza to be set up.
+  checkoutAvailable(): boolean;
 }
 
 export interface PaymentsModule {
@@ -67,7 +57,6 @@ const summary = (payment: Payment): PaymentSummary => ({
   jobId: payment.jobId,
   purpose: payment.purpose,
   amountKobo: payment.amountKobo,
-  method: payment.method,
   status: payment.status,
   channel: payment.channel,
   settledAt: payment.settledAt,
@@ -88,10 +77,7 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
     refund: (input) => services.escrow.refund(input),
     earnings: (userId, from) => services.earnings.summary(userId, from),
     hasBankAccount: async (userId) => (await services.banking.get(userId)) !== null,
-    paymentOptions: async () => ({
-      checkout: services.payments.checkoutAvailable,
-      bankTransfer: (await services.payments.escrowBank()) !== null,
-    }),
+    checkoutAvailable: () => services.payments.checkoutAvailable,
   };
 
   return {

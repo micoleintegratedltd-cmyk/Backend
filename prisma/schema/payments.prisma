@@ -7,7 +7,7 @@ enum LedgerAccountKind {
   customer_refund
   // AskMico's commission.
   platform_revenue
-  // The outside world: money that came in through Payaza or a bank transfer.
+  // The outside world: money that came in through Payaza.
   collections
   // The outside world: money sent out to bank accounts or back to cards.
   disbursements
@@ -67,16 +67,8 @@ enum PaymentPurpose {
   @@schema("payments")
 }
 
-enum PaymentMethod {
-  checkout
-  bank_transfer
-
-  @@schema("payments")
-}
-
 enum PaymentStatus {
   pending
-  submitted
   succeeded
   failed
   cancelled
@@ -85,7 +77,7 @@ enum PaymentStatus {
 }
 
 // Money a customer owes into a job's escrow: the deposit when they accept a quote, or a top-up when the
-// price goes up. They pay on Payaza's checkout or by bank transfer with a receipt.
+// price goes up. They pay on Payaza's checkout, by card or by transfer.
 model Payment {
   id                String         @id @db.Uuid
   reference         String         @unique
@@ -94,21 +86,15 @@ model Payment {
   purpose           PaymentPurpose
   description       String
   amountKobo        BigInt         @map("amount_kobo")
-  method            PaymentMethod?
   status            PaymentStatus  @default(pending)
   providerReference String?        @map("provider_reference")
   channel           String?
-  receiptKey        String?        @map("receipt_key")
-  submittedAt       DateTime?      @map("submitted_at") @db.Timestamptz(6)
-  reviewedBy        String?        @map("reviewed_by") @db.Uuid
-  rejectionReason   String?        @map("rejection_reason")
   settledAt         DateTime?      @map("settled_at") @db.Timestamptz(6)
   createdAt         DateTime       @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([jobId, createdAt])
   @@index([payerId, createdAt(sort: Desc)])
-  @@index([status, method])
   @@map("payments")
   @@schema("payments")
 }
@@ -204,20 +190,5 @@ model CardRefund {
   @@index([status])
   @@index([paymentId])
   @@map("card_refunds")
-  @@schema("payments")
-}
-
-// AskMico's own bank account that customers pay into by transfer. There is only one row, set by an admin.
-model EscrowAccount {
-  id                  String   @id
-  bankCode            String   @map("bank_code")
-  bankName            String   @map("bank_name")
-  accountNumberCipher Bytes    @map("account_number_cipher")
-  accountNameCipher   Bytes    @map("account_name_cipher")
-  lastFour            String   @map("last_four")
-  updatedBy           String   @map("updated_by") @db.Uuid
-  updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
-
-  @@map("escrow_account")
   @@schema("payments")
 }

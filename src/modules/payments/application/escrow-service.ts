@@ -71,8 +71,8 @@ export class EscrowService {
     });
   }
 
-  // Gives money back to the customer the way it came in: card payments go back to the card, bank transfers
-  // go to the customer's bank account.
+  // Gives money back to the customer through Payaza, onto the card they paid with. Anything Payaza can't
+  // refund, like a payment made by transfer, goes to the customer's bank account instead.
   async refund(input: EscrowMovement & { customerId: string }): Promise<boolean> {
     const { db, ledger, payments, cardRefunds, payouts, clock } = this.deps;
     return db.transaction(async () => {
@@ -100,20 +100,16 @@ export class EscrowService {
         paid.map((payment) => ({ ...payment, refundedKobo: refunded.get(payment.id) ?? 0 })),
       );
       for (const part of parts) {
-        if (part.method === 'checkout') {
-          const refund = await cardRefunds.create(
-            {
-              paymentId: part.paymentId,
-              customerId: input.customerId,
-              jobId: input.jobId,
-              amountKobo: part.amount,
-            },
-            clock.now(),
-          );
-          await db.afterCommit(() => this.sendCardRefundQuietly(refund.id));
-        } else {
-          await payouts.queue(this.refundPayout(input, part.paymentId, part.amount));
-        }
+        const refund = await cardRefunds.create(
+          {
+            paymentId: part.paymentId,
+            customerId: input.customerId,
+            jobId: input.jobId,
+            amountKobo: part.amount,
+          },
+          clock.now(),
+        );
+        await db.afterCommit(() => this.sendCardRefundQuietly(refund.id));
       }
       if (unmatched > 0) await payouts.queue(this.refundPayout(input, null, unmatched));
       return true;

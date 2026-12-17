@@ -18,23 +18,11 @@ export const paymentNotYours = () => new ForbiddenError('payment_not_yours', 'Th
 export const paymentClosed = () =>
   new ConflictError('payment_closed', 'This payment is already paid or no longer needed.');
 
-export const paymentAwaitingReview = () =>
-  new ConflictError(
-    'payment_awaiting_review',
-    'We are checking your bank transfer. You will hear from us once it is confirmed.',
-  );
-
-export const paymentNotSubmitted = () =>
-  new ConflictError('payment_not_submitted', 'This payment has no bank transfer waiting to be checked.');
-
 export const gatewayOff = () =>
   new ServiceUnavailableError(
     'payments_unavailable',
-    'Online payments are not available right now. You can pay by bank transfer instead.',
+    'Online payments are not available right now. Try again later.',
   );
-
-export const bankTransferOff = () =>
-  new ServiceUnavailableError('bank_transfer_unavailable', 'Bank transfer is not available right now.');
 
 export const bankLookupFailed = () =>
   new DomainRuleError(

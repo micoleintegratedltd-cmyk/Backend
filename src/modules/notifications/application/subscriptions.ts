@@ -110,20 +110,6 @@ export function subscribeNotifications(deps: {
     ]),
   );
 
-  events.subscribe('payments.transfer_rejected', (event) =>
-    notifier.later(() => [
-      draft(
-        event.payerId,
-        'customer',
-        'transfer_rejected',
-        "We couldn't confirm your transfer",
-        `We couldn't match your bank transfer to a payment: ${event.reason}. Please upload a clearer receipt or pay by card.`,
-        { jobId: event.jobId, paymentId: event.paymentId },
-        ['email', 'sms'],
-      ),
-    ]),
-  );
-
   events.subscribe('messaging.message_sent', (event) =>
     notifier.later(async () => {
       const recipient = await identity.getUser(event.recipientId);

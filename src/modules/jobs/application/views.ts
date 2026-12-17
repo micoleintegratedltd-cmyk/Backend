@@ -212,9 +212,7 @@ export async function toJobView(ctx: JobsContext, job: Job, party: Party) {
   ]);
   const latest = quotes.at(-1);
   const openChange = changes.find((change) => OPEN_CHANGE_STATUSES.includes(change.status)) ?? null;
-  const openPayment = payments.find(
-    (payment) => payment.status === 'pending' || payment.status === 'submitted',
-  );
+  const openPayment = payments.find((payment) => payment.status === 'pending');
 
   return {
     id: job.id,

@@ -4,9 +4,7 @@ import type {
   BankAccount,
   BankSnapshot,
   CardRefund,
-  EscrowAccount,
   Payment,
-  PaymentMethod,
   PaymentStatus,
   Payout,
   PayoutStatus,
@@ -38,17 +36,7 @@ export interface LedgerRepository {
 
 export type NewPayment = Omit<
   Payment,
-  | 'id'
-  | 'reference'
-  | 'method'
-  | 'status'
-  | 'providerReference'
-  | 'channel'
-  | 'receiptKey'
-  | 'submittedAt'
-  | 'reviewedBy'
-  | 'rejectionReason'
-  | 'settledAt'
+  'id' | 'reference' | 'status' | 'providerReference' | 'channel' | 'settledAt'
 >;
 
 export interface PaymentRepository {
@@ -60,9 +48,8 @@ export interface PaymentRepository {
   update(paymentId: string, changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId'>>): Promise<Payment>;
   listForJob(jobId: string): Promise<Payment[]>;
   listForPayer(payerId: string, limit: number): Promise<Payment[]>;
-  listByStatus(status: PaymentStatus, method: PaymentMethod | null, limit: number): Promise<Payment[]>;
   // Newest first, for the admin transaction list.
-  recent(filter: { status?: PaymentStatus; method?: PaymentMethod; limit: number }): Promise<Payment[]>;
+  recent(filter: { status?: PaymentStatus; limit: number }): Promise<Payment[]>;
   cancelOpen(jobId: string): Promise<number>;
   // How much has gone back to each of these payments, by card or by bank.
   refundedByPayment(paymentIds: string[]): Promise<Map<string, Kobo>>;
@@ -105,10 +92,3 @@ export interface BankAccountRepository {
   find(userId: string): Promise<BankAccount | null>;
   save(account: BankAccount): Promise<BankAccount>;
 }
-
-export interface EscrowAccountRepository {
-  find(): Promise<EscrowAccount | null>;
-  save(account: EscrowAccount): Promise<EscrowAccount>;
-}
-
-export type { PaymentMethod };

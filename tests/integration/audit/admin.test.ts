@@ -4,7 +4,6 @@ import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, signInAdmin, type SignedInUser } from '../../helpers/identity.js';
 import { act, openJob, paidJob, quoteBody } from '../../helpers/jobs.js';
 import { NEAR, nextPhone, readyCustomer } from '../../helpers/marketplace.js';
-import { setEscrowAccount, submitTransfer } from '../../helpers/payments.js';
 
 describe('admin back office', () => {
   let h: Harness;
@@ -20,7 +19,6 @@ describe('admin back office', () => {
       { categorySlug: 'plumbing', fullName: 'Tunde Plumber', point: NEAR[0], phone: nextPhone() },
       admin,
     ));
-    await setEscrowAccount(h, admin);
   });
   afterAll(() => h.close());
 
@@ -66,66 +64,28 @@ describe('admin back office', () => {
     await h.http.get(`/api/v1/admin/jobs/${jobId}`).set(bearer(artisan.accessToken)).expect(403);
   });
 
-  it('lists transactions with filters, and signs every bank-transfer decision', async () => {
-    const customer = await readyCustomer(h, 'Bola Ade');
-    const { job } = await openJob(h, customer, artisan);
+  it('lists transactions for admins only, filtered by status', async () => {
+    const payer = await readyCustomer(h, 'Bola Ade');
+    const { job } = await openJob(h, payer, artisan);
     const quoted = (await act(h, artisan, job.id, '/quotes', quoteBody(h)).expect(201)).body.data;
-    const accepted = (await act(h, customer, job.id, `/quotes/${quoted.quotes[0].id}/accept`).expect(200))
-      .body.data;
-    const paymentId: string = accepted.money.payment.id;
-    expect((await submitTransfer(h, customer, paymentId)).status).toBe(200);
+    const accepted = (await act(h, payer, job.id, `/quotes/${quoted.quotes[0].id}/accept`).expect(200)).body
+      .data;
+    const unpaidId: string = accepted.money.payment.id;
+    const { jobId: paidJobId } = await paidJob(h, await readyCustomer(h, 'Kemi Bello'), artisan);
 
-    const submitted = await asAdmin('/admin/payments/transactions?status=submitted').expect(200);
-    expect(submitted.body.data).toEqual([
-      expect.objectContaining({ id: paymentId, payerId: customer.userId, method: 'bank_transfer' }),
-    ]);
-    const cards = await asAdmin('/admin/payments/transactions?method=checkout').expect(200);
-    expect(cards.body.data.map((p: { id: string }) => p.id)).not.toContain(paymentId);
-    await asAdmin('/admin/payments/transactions?status=lost').expect(422);
+    const pending = (await asAdmin('/admin/payments/transactions?status=pending').expect(200)).body.data;
+    expect(pending).toContainEqual(
+      expect.objectContaining({ id: unpaidId, payerId: payer.userId, status: 'pending' }),
+    );
+    expect(pending.map((p: { status: string }) => p.status)).not.toContain('succeeded');
+    const paid = (await asAdmin('/admin/payments/transactions?status=succeeded').expect(200)).body.data;
+    expect(paid.map((p: { jobId: string }) => p.jobId)).toContain(paidJobId);
+    expect(paid.map((p: { id: string }) => p.id)).not.toContain(unpaidId);
+    await asAdmin('/admin/payments/transactions?status=submitted').expect(422);
 
-    await h.http
-      .post(`/api/v1/admin/payments/transfers/${paymentId}/reject`)
-      .set(bearer(admin.accessToken))
-      .send({ reason: 'The receipt is unreadable.' })
-      .expect(200);
-    expect((await submitTransfer(h, customer, paymentId)).status).toBe(200);
-    await h.http
-      .post(`/api/v1/admin/payments/transfers/${paymentId}/confirm`)
-      .set(bearer(admin.accessToken))
-      .expect(200);
-    // A second confirm is refused and leaves no extra record.
-    await h.http
-      .post(`/api/v1/admin/payments/transfers/${paymentId}/confirm`)
-      .set(bearer(admin.accessToken))
-      .expect(409);
-
-    const decisions = (await asAdmin(`/admin/decisions?subjectId=${paymentId}`).expect(200)).body.data;
-    expect(decisions).toEqual([
-      expect.objectContaining({
-        action: 'payments.transfer_confirmed',
-        adminId: admin.userId,
-        subjectType: 'payment',
-        details: expect.objectContaining({ jobId: job.id, amountKobo: 3_000_000 }),
-        intact: true,
-      }),
-      expect.objectContaining({
-        action: 'payments.transfer_rejected',
-        details: expect.objectContaining({ reason: 'The receipt is unreadable.' }),
-        intact: true,
-      }),
-    ]);
-
-    // Changing a stored record breaks its signature, and the list says so.
-    const stored = await h.container.db.prisma.adminDecision.findUniqueOrThrow({
-      where: { id: decisions[1].id },
-    });
-    await h.container.db.prisma.adminDecision.update({
-      where: { id: stored.id },
-      data: { record: { ...(stored.record as Record<string, unknown>), adminId: customer.userId } },
-    });
-    const after = (await asAdmin(`/admin/decisions?subjectId=${paymentId}`).expect(200)).body.data;
-    expect(after.map((d: { intact: boolean }) => d.intact)).toEqual([true, false]);
-
-    await h.http.get('/api/v1/admin/decisions').set(bearer(customer.accessToken)).expect(403);
+    await asAdmin('/admin/payments/escrow-account').expect(404);
+    await asAdmin('/admin/payments/transfers').expect(404);
+    await h.http.get('/api/v1/admin/payments/transactions').set(bearer(payer.accessToken)).expect(403);
+    await h.http.get('/api/v1/admin/decisions').set(bearer(payer.accessToken)).expect(403);
   });
 });

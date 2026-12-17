@@ -54,12 +54,12 @@ describe('escrow ledger rules', () => {
 
   it('splits a refund across payments, newest first, and reports what is left over', () => {
     const { parts, unmatched } = allocateRefund(5_000, [
-      { id: 'top-up', method: 'bank_transfer', amountKobo: 2_000, refundedKobo: 0 },
-      { id: 'deposit', method: 'checkout', amountKobo: 4_000, refundedKobo: 1_000 },
+      { id: 'top-up', amountKobo: 2_000, refundedKobo: 0 },
+      { id: 'deposit', amountKobo: 4_000, refundedKobo: 1_000 },
     ]);
     expect(parts).toEqual([
-      { paymentId: 'top-up', method: 'bank_transfer', amount: 2_000 },
-      { paymentId: 'deposit', method: 'checkout', amount: 3_000 },
+      { paymentId: 'top-up', amount: 2_000 },
+      { paymentId: 'deposit', amount: 3_000 },
     ]);
     expect(unmatched).toBe(0);
     expect(allocateRefund(500, []).unmatched).toBe(500);

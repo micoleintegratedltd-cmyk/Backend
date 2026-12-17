@@ -54,7 +54,7 @@ const envSchema = z.object({
 
   GOOGLE_CLIENT_IDS: csv,
 
-  // "off" switches online checkout and payouts off; bank transfers with a receipt still work.
+  // "off" switches online checkout and payouts off.
   PAYMENTS_PROVIDER: z.enum(['payaza', 'off']).default('payaza'),
   PAYAZA_PUBLIC_KEY: z.string().min(1).optional(),
   PAYAZA_SECRET_KEY: z.string().min(1).optional(),

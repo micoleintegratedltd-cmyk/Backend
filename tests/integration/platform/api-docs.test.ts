@@ -24,9 +24,10 @@ describe('api reference', () => {
         '/api/v1/auth/login',
         '/api/v1/jobs/{id}',
         '/api/v1/admin/users/{id}/suspend',
-        '/api/v1/admin/payments/escrow-account',
+        '/api/v1/admin/payments/payouts/{id}/retry',
       ]),
     );
+    expect(Object.keys(docs.paths)).not.toContain('/api/v1/admin/payments/escrow-account');
     expect(docs.paths['/api/v1/admin/users/{id}/suspend']).toMatchObject({
       post: {
         security: [{ bearerAuth: [] }],
