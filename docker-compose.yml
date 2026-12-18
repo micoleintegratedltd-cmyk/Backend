@@ -1,6 +1,8 @@
 services:
   postgres:
     image: postgis/postgis:17-3.5
+    # Comes back by itself whenever Docker starts, for example after the Mac wakes or restarts.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: askmico
       POSTGRES_PASSWORD: askmico

@@ -27,7 +27,10 @@ export function businessPlanRoutes(services: SubscriptionsServices, guards: Auth
       billing.history(ownerId),
       leads.usage(ownerId),
     ]);
-    return toOverview(subscription, open, history, usage);
+    const manager = subscription?.accountManagerId
+      ? await services.identity.getUser(subscription.accountManagerId)
+      : null;
+    return toOverview(subscription, open, history, usage, manager);
   };
 
   router.get('/', async (req, res) => {
@@ -78,6 +81,15 @@ export function adminSubscriptionRoutes(services: SubscriptionsServices, guards:
 
   router.get('/plans', async (_req, res) => {
     res.json({ data: (await services.plans.list()).map(toPlanView) });
+  });
+
+  // Business Plus only. Send null to take the manager away.
+  router.put('/:ownerId/manager', async (req, res) => {
+    const { ownerId } = schema.ownerParam.parse(req.params);
+    const { managerId } = schema.managerSchema.parse(req.body);
+    const saved = await services.managers.assign(currentAuth(req).userId, ownerId, managerId);
+    const name = (await services.businesses.planSubject(ownerId))?.name ?? null;
+    res.json({ data: toSubscriptionRow(saved, name) });
   });
 
   router.put('/plans/:code', async (req, res) => {

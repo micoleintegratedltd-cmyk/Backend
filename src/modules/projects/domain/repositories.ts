@@ -65,4 +65,6 @@ export interface RequestRepository {
   // Closes every pending request for the project, apart from the ones listed.
   withdrawPending(projectId: string, except: string[]): Promise<number>;
   countByStatus(projectIds: string[]): Promise<Map<string, Record<RequestStatus, number>>>;
+  // Requests sent to the provider since the date, counted by where they stand now.
+  countForProvider(providerId: string, since: Date): Promise<Record<RequestStatus, number>>;
 }

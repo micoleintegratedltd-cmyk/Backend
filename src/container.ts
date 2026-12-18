@@ -34,6 +34,7 @@ import { createReviewsModule, type ReviewsModule } from './modules/reviews/index
 import { createUsersModule, type UsersModule } from './modules/users/index.js';
 import { createVerificationModule, type VerificationModule } from './modules/verification/index.js';
 import { createSubscriptionsModule, type SubscriptionsModule } from './modules/subscriptions/index.js';
+import { createInsightsModule, type InsightsModule } from './modules/insights/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -86,6 +87,7 @@ export interface Container {
   verification: VerificationModule;
   payments: PaymentsModule;
   subscriptions: SubscriptionsModule;
+  insights: InsightsModule;
   projects: ProjectsModule;
   jobs: JobsModule;
   reviews: ReviewsModule;
@@ -261,6 +263,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     logger,
     decisions,
     guards: identity.guards,
+    identity: identity.api,
     businesses: businesses.api,
     payments: payments.api,
   });
@@ -291,6 +294,16 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     payments: payments.api,
     subscriptions: subscriptions.api,
     decisions,
+  });
+
+  const insights = createInsightsModule({
+    clock,
+    guards: identity.guards,
+    discovery: discovery.api,
+    projects: projects.api,
+    jobs: jobs.api,
+    payments: payments.api,
+    subscriptions: subscriptions.api,
   });
 
   const reviews = createReviewsModule({
@@ -373,6 +386,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     verification,
     payments,
     subscriptions,
+    insights,
     projects,
     jobs,
     reviews,
@@ -390,6 +404,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...businesses.routes,
       ...verification.routes,
       ...subscriptions.routes,
+      ...insights.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,

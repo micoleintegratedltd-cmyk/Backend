@@ -38,6 +38,7 @@ export function toOverview(
   openInvoice: Invoice | null,
   history: Invoice[],
   leads: LeadUsage,
+  manager: { fullName: string; email: string } | null,
 ) {
   const plan = effectivePlan(subscription);
   const running = subscription && subscription.status !== 'ended' ? subscription : null;
@@ -52,6 +53,8 @@ export function toOverview(
     graceEndsAt: running?.graceEndsAt ?? null,
     features: PLAN_FEATURES[plan],
     leads,
+    // Only Business Plus has one.
+    accountManager: plan === 'plus' && manager ? { name: manager.fullName, email: manager.email } : null,
     openInvoice: openInvoice ? toInvoiceView(openInvoice) : null,
     history: history.map(toInvoiceView),
   };
@@ -66,4 +69,5 @@ export const toSubscriptionRow = (subscription: Subscription, name: string | nul
   currentPeriodEnd: subscription.currentPeriodEnd,
   cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
   graceEndsAt: subscription.graceEndsAt,
+  accountManagerId: subscription.accountManagerId,
 });

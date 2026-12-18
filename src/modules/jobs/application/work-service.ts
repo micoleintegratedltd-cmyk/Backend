@@ -133,6 +133,7 @@ export class WorkService {
       if ((await work.tasks(jobId)).some((task) => !task.doneAt)) throw tasksUnfinished();
       if (await changes.open(jobId)) throw changeOpen();
       await this.steps.attach(job, providerId, input.photos, 'completion_photo');
+      await this.steps.withdrawEarlyPayout(job);
       const now = clock.now();
       const updated = await this.steps.update(job, {
         status: 'awaiting_confirmation',
@@ -168,6 +169,7 @@ export class WorkService {
       const open = await changes.open(jobId);
       if (open) await changes.update(open.id, { status: 'withdrawn' });
       await payments.cancelOpen(jobId);
+      await this.steps.withdrawEarlyPayout(job);
       const disputed = await this.steps.update(job, { status: 'disputed', confirmBy: null });
       await this.steps.log(job, { actor: 'customer', actorId: customerId, type: 'dispute_raised' });
       return disputed;

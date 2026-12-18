@@ -1,3 +1,4 @@
+import type { EarlyPayout } from './early-payout.js';
 import type { Job, JobStatus, Party } from './job.js';
 import type { Quote } from './quote.js';
 import type {
@@ -18,8 +19,16 @@ export type NewJob = Pick<
 
 export type JobChanges = Partial<Omit<Job, 'id' | 'projectId' | 'requestId' | 'customerId' | 'providerId'>>;
 
+export interface ProviderJobStats {
+  quotesSent: number;
+  quotesWon: number;
+  jobsCompleted: number;
+}
+
 export interface JobRepository {
   create(job: NewJob, at: Date): Promise<Job>;
+  // First quotes the provider sent since the date, how many customers accepted, and jobs finished since then.
+  providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
   find(jobId: string): Promise<Job | null>;
   lock(jobId: string): Promise<Job | null>;
   update(jobId: string, changes: JobChanges, at: Date): Promise<Job>;
@@ -115,4 +124,18 @@ export interface ActivityInput {
   actorId: string | null;
   type: string;
   data?: Record<string, unknown>;
+}
+
+export interface EarlyPayoutRepository {
+  create(
+    payout: Pick<EarlyPayout, 'jobId' | 'providerId' | 'amountKobo' | 'reason' | 'createdAt'>,
+  ): Promise<EarlyPayout>;
+  // Newest first.
+  list(jobId: string): Promise<EarlyPayout[]>;
+  // The request waiting for the customer, locked until the transaction ends.
+  lockOpen(jobId: string): Promise<EarlyPayout | null>;
+  update(
+    id: string,
+    changes: Partial<Pick<EarlyPayout, 'status' | 'declineNote' | 'respondedAt'>>,
+  ): Promise<EarlyPayout>;
 }

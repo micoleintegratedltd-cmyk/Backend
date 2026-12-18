@@ -4,11 +4,13 @@ import type { AuthGuards } from '../identity/index.js';
 import { createJobsServices, type JobsDependencies } from './application/services.js';
 import { adminJobRoutes, jobRoutes } from './http/routes.js';
 import type { DisputeOutcome, Job } from './domain/job.js';
+import type { ProviderJobStats } from './domain/repositories.js';
 import './domain/events.js';
 
 export { JOB_UPLOAD } from './application/context.js';
 
 export type { JobStatus, Party, DisputeOutcome } from './domain/job.js';
+export type { ProviderJobStats } from './domain/repositories.js';
 
 export type JobSummary = Pick<
   Job,
@@ -33,6 +35,8 @@ export interface JobsApi {
     jobId: string,
     decision: { outcome: DisputeOutcome; providerKobo?: Kobo; adminId: string },
   ): Promise<{ providerKobo: Kobo; customerKobo: Kobo }>;
+  // First quotes sent and won, and jobs finished, since the date. For the business reports.
+  providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
 }
 
 const summary = (job: Job): JobSummary => ({
@@ -69,6 +73,7 @@ export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }
     },
     freeze: async (customerId, jobId) => summary(await services.work.freeze(customerId, jobId)),
     settleDispute: (jobId, decision) => services.work.settleDispute(jobId, decision),
+    providerStats: (providerId, since) => services.context.jobs.providerStats(providerId, since),
   };
 
   return {

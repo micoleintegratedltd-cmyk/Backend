@@ -74,6 +74,7 @@ describe('artisan verification cases', () => {
       .expect(409);
   });
 
+  
   it('follows a decision made on the artisan review screen', async () => {
     const { artisan, auth, caseId } = await submittedArtisan();
     await h.http

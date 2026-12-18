@@ -13,15 +13,17 @@ import {
 } from '../domain/errors.js';
 import {
   addPeriod,
+  PLAN_FEATURES,
   PLAN_NAMES,
   PLAN_RANK,
   priceFor,
   unusedCredit,
   type BillingInterval,
   type PaidPlan,
+  type PlanFeatures,
 } from '../domain/plan.js';
 import type { InvoiceRepository, PlanRepository, SubscriptionRepository } from '../domain/repositories.js';
-import type { Invoice, Subscription } from '../domain/subscription.js';
+import { effectivePlan, type Invoice, type Subscription } from '../domain/subscription.js';
 
 // The smallest charge worth a checkout. When credit leaves less than this, the change waits for renewal.
 const MIN_CHARGE_KOBO = 10_000;
@@ -44,6 +46,10 @@ export class BillingService {
 
   current(ownerId: string): Promise<Subscription | null> {
     return this.deps.subscriptions.find(ownerId);
+  }
+
+  async features(ownerId: string): Promise<PlanFeatures> {
+    return PLAN_FEATURES[effectivePlan(await this.deps.subscriptions.find(ownerId))];
   }
 
   openInvoice(ownerId: string): Promise<Invoice | null> {
@@ -98,7 +104,12 @@ export class BillingService {
       if (current.status === 'grace') {
         await businesses.setPlan(ownerId, 'free');
         return {
-          saved: await subscriptions.save({ ...current, status: 'ended', graceEndsAt: null }),
+          saved: await subscriptions.save({
+            ...current,
+            status: 'ended',
+            graceEndsAt: null,
+            accountManagerId: null,
+          }),
           ended: true,
         };
       }
@@ -160,6 +171,8 @@ export class BillingService {
         currentPeriodEnd: end,
         cancelAtPeriodEnd: false,
         graceEndsAt: null,
+        // A manager only comes with Business Plus.
+        accountManagerId: invoice.plan === 'plus' ? (current?.accountManagerId ?? null) : null,
         createdAt: current?.createdAt ?? now,
       });
       await businesses.setPlan(invoice.ownerId, invoice.plan);

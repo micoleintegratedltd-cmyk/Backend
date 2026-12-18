@@ -64,6 +64,8 @@ model Subscription {
   // The business cancelled: the plan runs to the end of the period and then goes back to Free.
   cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
   graceEndsAt        DateTime?          @map("grace_ends_at") @db.Timestamptz(6)
+  // Business Plus only: the AskMico admin who looks after this business.
+  accountManagerId   String?            @map("account_manager_id") @db.Uuid
   createdAt          DateTime           @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 

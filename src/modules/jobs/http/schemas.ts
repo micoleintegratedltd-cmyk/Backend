@@ -96,6 +96,11 @@ export const visitSchema = z
   });
 
 export const noteSchema = z.object({ note: optionalText(500) });
+
+export const earlyPayoutSchema = z.object({
+  amountKobo: z.number().int().min(100_000).max(5_000_000_000),
+  reason: text(10, 500),
+});
 export const reasonSchema = z.object({ reason: optionalText(500) });
 
 export const visitReportSchema = z.object({

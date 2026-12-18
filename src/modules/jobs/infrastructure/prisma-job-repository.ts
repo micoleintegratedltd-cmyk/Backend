@@ -2,7 +2,7 @@ import type { Database } from '../../../shared/database/index.js';
 import { newId } from '../../../shared/kernel/index.js';
 import type { Job as JobRow } from '../../../generated/prisma/client.js';
 import type { Job, JobStatus } from '../domain/job.js';
-import type { JobChanges, JobRepository, NewJob } from '../domain/repositories.js';
+import type { JobChanges, JobRepository, NewJob, ProviderJobStats } from '../domain/repositories.js';
 import type { JobActivity } from '../domain/work.js';
 import { big, json, kobo } from './prisma-values.js';
 
@@ -15,6 +15,25 @@ const toJob = (row: JobRow): Job => ({
 
 export class PrismaJobRepository implements JobRepository {
   constructor(private readonly db: Database) {}
+
+  async providerStats(providerId: string, since: Date): Promise<ProviderJobStats> {
+    const [row] = await this.db.client.$queryRaw<
+      { quotes_sent: number; quotes_won: number; jobs_completed: number }[]
+    >`
+      SELECT
+        count(q.id) FILTER (WHERE q.sent_at >= ${since})::int AS quotes_sent,
+        count(q.id) FILTER (WHERE q.sent_at >= ${since} AND q.status = 'accepted')::int AS quotes_won,
+        (SELECT count(*) FROM jobs.jobs d
+          WHERE d.provider_id = ${providerId}::uuid AND d.completed_at >= ${since})::int AS jobs_completed
+      FROM jobs.jobs j
+      LEFT JOIN jobs.quotes q ON q.job_id = j.id AND q.kind = 'initial'
+      WHERE j.provider_id = ${providerId}::uuid`;
+    return {
+      quotesSent: row?.quotes_sent ?? 0,
+      quotesWon: row?.quotes_won ?? 0,
+      jobsCompleted: row?.jobs_completed ?? 0,
+    };
+  }
 
   async create(job: NewJob, at: Date): Promise<Job> {
     const row = await this.db.client.job.create({

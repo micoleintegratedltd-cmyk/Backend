@@ -33,6 +33,11 @@ export interface DiscoveryApi {
   match(input: MatchInput): Promise<{ providerId: string; distanceKm: number | null }[]>;
   // Cards for these artisans, in the order asked. Artisans who aren't listed are left out.
   cards(providerIds: string[], from: GeoPoint | null): Promise<ProviderCard[]>;
+  // Page views and search appearances over the last few days, today included.
+  pageStats(
+    providerId: string,
+    days: number,
+  ): Promise<{ from: string; to: string; views: number; appearances: number }>;
 }
 
 export interface DiscoveryModule {
@@ -66,6 +71,7 @@ export function createDiscoveryModule(
       rebuild: () => services.projection.rebuild(),
       match: (input) => services.search.match(input),
       cards: (ids, from) => services.search.cards(ids, from),
+      pageStats: (providerId, days) => services.pageStats.lastDays(providerId, days),
     },
     routes: [
       { path: '/discovery', router: discoveryRoutes(services, deps.guards) },

@@ -14,6 +14,7 @@ import { partyOf, type Job, type JobStatus, type Party } from '../domain/job.js'
 import type {
   ActivityInput,
   ChangeRepository,
+  EarlyPayoutRepository,
   JobChanges,
   JobRepository,
   QuoteRepository,
@@ -45,6 +46,7 @@ export interface JobsContext {
   visits: VisitRepository;
   work: WorkRepository;
   changes: ChangeRepository;
+  earlyPayouts: EarlyPayoutRepository;
 }
 
 // Steps every job service shares: loading a job for one side, moving it on, logging what happened, and
@@ -154,6 +156,13 @@ export class JobSteps {
     });
   }
 
+  // The job moved on before the customer answered an early payout request, so it lapses.
+  async withdrawEarlyPayout(job: Job): Promise<void> {
+    const open = await this.ctx.earlyPayouts.lockOpen(job.id);
+    if (!open) return;
+    await this.ctx.earlyPayouts.update(open.id, { status: 'withdrawn', respondedAt: this.ctx.clock.now() });
+  }
+
   escrow(job: Job): Promise<Kobo> {
     return this.ctx.payments.escrowBalance(job.id);
   }
@@ -180,6 +189,7 @@ export class JobSteps {
   async close(job: Job, by: Party, reason: string): Promise<Job> {
     const { payments, projects, clock } = this.ctx;
     await payments.cancelOpen(job.id);
+    await this.withdrawEarlyPayout(job);
     const closed = await this.update(job, {
       status: 'cancelled',
       cancelledAt: clock.now(),

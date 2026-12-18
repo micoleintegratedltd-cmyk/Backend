@@ -19,6 +19,7 @@ const toSubscription = (row: SubscriptionRow): Subscription => ({
   currentPeriodEnd: row.currentPeriodEnd,
   cancelAtPeriodEnd: row.cancelAtPeriodEnd,
   graceEndsAt: row.graceEndsAt,
+  accountManagerId: row.accountManagerId,
   createdAt: row.createdAt,
 });
 

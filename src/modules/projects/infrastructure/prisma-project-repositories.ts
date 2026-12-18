@@ -165,6 +165,17 @@ const toRequest = (row: RequestRow): ProjectRequest => row;
 export class PrismaRequestRepository implements RequestRepository {
   constructor(private readonly db: Database) {}
 
+  async countForProvider(providerId: string, since: Date): Promise<Record<RequestStatus, number>> {
+    const rows = await this.db.client.projectRequest.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+      where: { providerId, createdAt: { gte: since } },
+    });
+    const counts: Record<RequestStatus, number> = { pending: 0, accepted: 0, declined: 0, withdrawn: 0 };
+    for (const row of rows) counts[row.status] = row._count._all;
+    return counts;
+  }
+
   async createMany(
     projectId: string,
     round: number,

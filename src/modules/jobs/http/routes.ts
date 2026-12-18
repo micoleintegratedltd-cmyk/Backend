@@ -10,7 +10,7 @@ import * as schema from './schemas.js';
 // /jobs: the work between one customer and one provider, from the first quote to payment.
 export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   const router = Router();
-  const { jobs, quotes, visits, work, changes, context } = services;
+  const { jobs, quotes, visits, work, changes, earlyPayouts, context } = services;
   const customer = guards.requireRole('customer');
   const provider = guards.requireProvider;
   router.use(guards.authenticate);
@@ -135,6 +135,30 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     const input = schema.quoteRejectSchema.parse(req.body);
     const userId = currentAuth(req).userId;
     await quotes.reject(userId, id, quoteId, input);
+    await sendJob(res, userId, id);
+  });
+
+  // Early payout (Business Plus): the provider asks for part of the escrow while the work goes on.
+  router.post('/:id/early-payout', provider, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.earlyPayoutSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await earlyPayouts.request(userId, id, input);
+    await sendJob(res, userId, id, 201);
+  });
+
+  router.post('/:id/early-payout/accept', customer, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    await earlyPayouts.accept(userId, id);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/early-payout/decline', customer, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { note } = schema.noteSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await earlyPayouts.decline(userId, id, note ?? null);
     await sendJob(res, userId, id);
   });
 

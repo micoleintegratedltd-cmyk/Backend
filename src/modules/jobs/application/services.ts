@@ -10,12 +10,14 @@ import type { PaymentsApi } from '../../payments/index.js';
 import type { SubscriptionsApi } from '../../subscriptions/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
 import { PrismaChangeRepository } from '../infrastructure/prisma-change-repository.js';
+import { PrismaEarlyPayoutRepository } from '../infrastructure/prisma-early-payout-repository.js';
 import { PrismaJobRepository } from '../infrastructure/prisma-job-repository.js';
 import { PrismaQuoteRepository } from '../infrastructure/prisma-quote-repository.js';
 import { PrismaVisitRepository } from '../infrastructure/prisma-visit-repository.js';
 import { PrismaWorkRepository } from '../infrastructure/prisma-work-repository.js';
 import { ChangeService } from './change-service.js';
 import { DashboardService } from './dashboard-service.js';
+import { EarlyPayoutService } from './early-payout-service.js';
 import { JobSteps, type JobsContext } from './context.js';
 import { JobService } from './job-service.js';
 import { QuoteService } from './quote-service.js';
@@ -44,6 +46,7 @@ export interface JobsServices {
   work: WorkService;
   changes: ChangeService;
   dashboard: DashboardService;
+  earlyPayouts: EarlyPayoutService;
 }
 
 export function createJobsServices(deps: JobsDependencies): JobsServices {
@@ -54,6 +57,7 @@ export function createJobsServices(deps: JobsDependencies): JobsServices {
     visits: new PrismaVisitRepository(deps.db),
     work: new PrismaWorkRepository(deps.db),
     changes: new PrismaChangeRepository(deps.db),
+    earlyPayouts: new PrismaEarlyPayoutRepository(deps.db),
   };
   const steps = new JobSteps(context);
   return {
@@ -64,5 +68,6 @@ export function createJobsServices(deps: JobsDependencies): JobsServices {
     work: new WorkService(context, steps),
     changes: new ChangeService(context, steps),
     dashboard: new DashboardService(context),
+    earlyPayouts: new EarlyPayoutService(context, steps),
   };
 }

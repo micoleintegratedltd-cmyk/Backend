@@ -112,7 +112,12 @@ export class RenewalService {
   private async end(current: Subscription): Promise<Subscription> {
     await this.deps.billing.voidOpen(current.ownerId);
     await this.deps.businesses.setPlan(current.ownerId, 'free');
-    return this.deps.subscriptions.save({ ...current, status: 'ended', graceEndsAt: null });
+    return this.deps.subscriptions.save({
+      ...current,
+      status: 'ended',
+      graceEndsAt: null,
+      accountManagerId: null,
+    });
   }
 
   private async quietly(subscription: Subscription, work: () => Promise<void>): Promise<void> {

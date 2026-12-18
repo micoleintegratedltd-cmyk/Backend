@@ -13,6 +13,7 @@ interface JobRule {
 }
 
 const money = (value: unknown) => formatNaira(Number(value ?? 0));
+const words = (value: unknown) => (typeof value === 'string' ? value : '');
 const when = (value: unknown) =>
   new Date(String(value)).toLocaleString('en-NG', {
     timeZone: 'Africa/Lagos',
@@ -188,6 +189,25 @@ export const JOB_RULES: Record<string, JobRule> = {
     to: otherSide,
     title: 'Change withdrawn',
     body: (c) => `A change to "${c.title}" was withdrawn.`,
+  },
+  early_payout_requested: {
+    to: 'customer',
+    title: 'Early payout request',
+    body: (c) =>
+      `${c.provider} asked for ${money(c.data['amountKobo'])} of your escrow now for "${c.title}": ${words(c.data['reason'])}. Accept or decline in the app.`,
+    channels: ['sms'],
+  },
+  early_payout_released: {
+    to: 'provider',
+    title: 'Early payout sent',
+    body: (c) =>
+      `${c.customer} released ${money(c.data['amountKobo'])} early for "${c.title}". It is on its way to your bank.`,
+  },
+  early_payout_declined: {
+    to: 'provider',
+    title: 'Early payout declined',
+    body: (c) =>
+      `${c.customer} declined the early payout for "${c.title}". The money stays in escrow until the job is done.`,
   },
   late_payment_refunded: {
     to: 'customer',

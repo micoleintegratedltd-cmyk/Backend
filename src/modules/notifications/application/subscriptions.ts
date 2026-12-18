@@ -277,7 +277,7 @@ export function subscribeNotifications(deps: {
     }),
   );
   events.subscribe('subscriptions.activity', (event) =>
-    notifier.later(() => {
+    notifier.later(async () => {
       const plan = event.plan === 'plus' ? 'Business Plus' : 'Business Premium';
       const date = event.at ? event.at.toISOString().slice(0, 10) : null;
       const data = { plan: event.plan, paymentId: event.paymentId ?? null };
@@ -315,6 +315,25 @@ export function subscribeNotifications(deps: {
           );
         case 'resumed':
           return note('plan_resumed', `${plan} will renew`, `Your ${plan} plan will renew on ${date}.`);
+        case 'manager_assigned': {
+          if (!event.managerId) return [];
+          const manager = await nameOf(event.managerId);
+          return [
+            ...note(
+              'account_manager',
+              'Meet your account manager',
+              `${manager} from AskMico now looks after your business. Find their details on your plan screen.`,
+            ),
+            draft(
+              event.managerId,
+              'provider',
+              'account_assigned',
+              'New business to look after',
+              'A Business Plus account was given to you. Open the admin subscriptions list to see it.',
+              { ownerId: event.ownerId },
+            ),
+          ];
+        }
       }
     }),
   );

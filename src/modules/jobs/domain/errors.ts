@@ -1,4 +1,4 @@
-import { ConflictError, DomainRuleError, formatNaira } from '../../../shared/kernel/index.js';
+import { ConflictError, DomainRuleError, ForbiddenError, formatNaira } from '../../../shared/kernel/index.js';
 import type { JobStatus } from './job.js';
 
 export const wrongStage = (status: JobStatus) =>
@@ -70,3 +70,18 @@ export const splitTooLarge = (heldKobo: number) =>
     `The artisan's share can't be more than the ${formatNaira(heldKobo)} in escrow.`,
     [{ path: 'providerKobo', message: "Lower the artisan's share." }],
   );
+
+export const earlyPayoutNotOnPlan = () =>
+  new ForbiddenError('plan_required', 'Early payout requests come with Business Plus.');
+
+export const earlyPayoutTooLarge = (maxKobo: number) =>
+  new DomainRuleError(
+    'early_payout_too_large',
+    `You can ask for up to ${formatNaira(maxKobo)}, half of what is in escrow now.`,
+  );
+
+export const earlyPayoutUsed = () =>
+  new ConflictError('early_payout_used', 'This job already has an early payout request.');
+
+export const noEarlyPayoutRequest = () =>
+  new ConflictError('early_payout_not_open', 'There is no early payout request waiting for an answer.');

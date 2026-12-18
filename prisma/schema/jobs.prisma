@@ -267,3 +267,33 @@ model JobActivity {
   @@map("activities")
   @@schema("jobs")
 }
+
+enum EarlyPayoutStatus {
+  requested
+  released
+  declined
+  // Dropped because the job finished, was disputed or closed before the customer answered.
+  withdrawn
+
+  @@schema("jobs")
+}
+
+// A Business Plus provider asking the customer to release part of the escrow before the work is finished, for
+// materials. Nothing moves until the customer agrees.
+model EarlyPayout {
+  id          String            @id @db.Uuid
+  jobId       String            @map("job_id") @db.Uuid
+  providerId  String            @map("provider_id") @db.Uuid
+  amountKobo  BigInt            @map("amount_kobo")
+  reason      String
+  status      EarlyPayoutStatus @default(requested)
+  declineNote String?           @map("decline_note")
+  respondedAt DateTime?         @map("responded_at") @db.Timestamptz(6)
+  createdAt   DateTime          @map("created_at") @db.Timestamptz(6)
+
+  // One unanswered request per job at a time.
+  @@unique([jobId], map: "early_payouts_one_open_per_job", where: raw("(status = 'requested'::jobs.\"EarlyPayoutStatus\")"))
+  @@index([jobId, createdAt])
+  @@map("early_payouts")
+  @@schema("jobs")
+}

@@ -204,6 +204,7 @@ export async function toJobView(ctx: JobsContext, job: Job, party: Party) {
     ctx.payments.escrowBalance(job.id),
     ctx.jobs.activities(job.id),
   ]);
+  const earlyPayouts = await ctx.earlyPayouts.list(job.id);
   const exact = party === 'customer' || showsExactAddress(job.status);
   const [address, attachments, fileViews] = await Promise.all([
     exact ? ctx.projects.exactAddress(job.projectId) : Promise.resolve(null),
@@ -285,6 +286,15 @@ export async function toJobView(ctx: JobsContext, job: Job, party: Party) {
     updates: updates.map((update) => ({ id: update.id, note: update.note, createdAt: update.createdAt })),
     files: fileViews,
     changes: changes.map(toChangeView),
+    earlyPayouts: earlyPayouts.map((payout) => ({
+      id: payout.id,
+      amountKobo: payout.amountKobo,
+      reason: payout.reason,
+      status: payout.status,
+      declineNote: payout.declineNote,
+      respondedAt: payout.respondedAt,
+      createdAt: payout.createdAt,
+    })),
     completion: {
       requestedAt: job.completionRequestedAt,
       note: job.completionNote,

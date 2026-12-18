@@ -12,6 +12,8 @@ export interface Subscription {
   currentPeriodEnd: Date;
   cancelAtPeriodEnd: boolean;
   graceEndsAt: Date | null;
+  // Business Plus only: the AskMico admin who looks after the business.
+  accountManagerId: string | null;
   createdAt: Date;
 }
 

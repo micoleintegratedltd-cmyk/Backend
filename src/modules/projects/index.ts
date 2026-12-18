@@ -32,6 +32,8 @@ export interface ProjectsApi {
   requestStatus(projectId: string, providerId: string): Promise<RequestStatus | null>;
   // How many requests are waiting for this artisan's answer.
   pendingRequests(providerId: string): Promise<number>;
+  // Requests sent to the provider since the date, by where they stand now.
+  leadCounts(providerId: string, since: Date): Promise<Record<RequestStatus, number>>;
 }
 
 export interface ProjectsModule {
@@ -84,6 +86,7 @@ export function createProjectsModule(deps: ProjectsDependencies & { guards: Auth
     async pendingRequests(providerId) {
       return (await requests.listForProvider(providerId, ['pending'], 1000)).length;
     },
+    leadCounts: (providerId, since) => requests.countForProvider(providerId, since),
   };
 
   return {
