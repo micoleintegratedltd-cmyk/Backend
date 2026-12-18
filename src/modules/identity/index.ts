@@ -44,6 +44,8 @@ export interface IdentityApi {
   findUserByEmail(email: string): Promise<UserSummary | null>;
   setAdmin(userId: string, admin: boolean): Promise<void>;
   setFieldVerifier(userId: string, officer: boolean): Promise<void>;
+  // Gives or takes away the agency staff role. Taking it away signs the person out.
+  setAgencyStaff(userId: string, staff: boolean): Promise<void>;
   setSuspended(userId: string, suspended: boolean): Promise<void>;
   deleteUser(userId: string): Promise<void>;
 }
@@ -94,6 +96,7 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
     findUserByEmail: async (email) => toSummary(await services.users.findByEmail(Email.parse(email))),
     setAdmin: (userId, admin) => services.accountAdmin.setAdmin(userId, admin),
     setFieldVerifier: (userId, officer) => services.accountAdmin.setFieldVerifier(userId, officer),
+    setAgencyStaff: (userId, staff) => services.accountAdmin.setAgencyStaff(userId, staff),
     setSuspended: (userId, suspended) => services.accountAdmin.setSuspended(userId, suspended),
     deleteUser: (userId) => services.accountAdmin.delete(userId),
   };

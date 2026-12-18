@@ -35,6 +35,7 @@ import { createUsersModule, type UsersModule } from './modules/users/index.js';
 import { createVerificationModule, type VerificationModule } from './modules/verification/index.js';
 import { createSubscriptionsModule, type SubscriptionsModule } from './modules/subscriptions/index.js';
 import { createInsightsModule, type InsightsModule } from './modules/insights/index.js';
+import { createAgenciesModule, type AgenciesModule } from './modules/agencies/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -88,6 +89,7 @@ export interface Container {
   payments: PaymentsModule;
   subscriptions: SubscriptionsModule;
   insights: InsightsModule;
+  agencies: AgenciesModule;
   projects: ProjectsModule;
   jobs: JobsModule;
   reviews: ReviewsModule;
@@ -296,6 +298,19 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     decisions,
   });
 
+  const agencies = createAgenciesModule({
+    db,
+    crypto,
+    clock,
+    uploads,
+    mailer,
+    appUrl: config.appUrl,
+    guards: identity.guards,
+    identity: identity.api,
+    businesses: businesses.api,
+    subscriptions: subscriptions.api,
+  });
+
   const insights = createInsightsModule({
     clock,
     guards: identity.guards,
@@ -387,6 +402,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     payments,
     subscriptions,
     insights,
+    agencies,
     projects,
     jobs,
     reviews,
@@ -405,6 +421,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...verification.routes,
       ...subscriptions.routes,
       ...insights.routes,
+      ...agencies.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,

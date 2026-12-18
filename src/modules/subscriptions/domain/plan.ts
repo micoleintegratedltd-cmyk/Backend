@@ -31,6 +31,8 @@ export interface PlanFeatures {
   featuredOnCategoryPages: boolean;
   accountManager: boolean;
   earlyPayoutRequests: boolean;
+  // How many people an agency can have on its staff list.
+  staffLimit: number;
 }
 
 export const PLAN_NAMES: Record<PlanCode, string> = {
@@ -49,6 +51,7 @@ export const PLAN_FEATURES: Record<PlanCode, PlanFeatures> = {
     featuredOnCategoryPages: false,
     accountManager: false,
     earlyPayoutRequests: false,
+    staffLimit: 5,
   },
   premium: {
     leadsPerMonth: null,
@@ -58,6 +61,7 @@ export const PLAN_FEATURES: Record<PlanCode, PlanFeatures> = {
     featuredOnCategoryPages: false,
     accountManager: false,
     earlyPayoutRequests: false,
+    staffLimit: 20,
   },
   plus: {
     leadsPerMonth: null,
@@ -67,6 +71,7 @@ export const PLAN_FEATURES: Record<PlanCode, PlanFeatures> = {
     featuredOnCategoryPages: true,
     accountManager: true,
     earlyPayoutRequests: true,
+    staffLimit: 50,
   },
 };
 

@@ -1,0 +1,82 @@
+import type { CryptoServices } from '../../../shared/crypto/index.js';
+import type { Database } from '../../../shared/database/index.js';
+import type { Clock } from '../../../shared/kernel/index.js';
+import type { Mailer } from '../../../shared/mail/index.js';
+import type { Uploads } from '../../../shared/storage/index.js';
+import type { BusinessesApi } from '../../businesses/index.js';
+import type { IdentityApi } from '../../identity/index.js';
+import type { SubscriptionsApi } from '../../subscriptions/index.js';
+import type { ChangeLog, RoleRepository, StaffRepository } from '../domain/repositories.js';
+import { PrismaChangeLog } from '../infrastructure/prisma-change-log.js';
+import { PrismaPermissionRequestRepository } from '../infrastructure/prisma-permission-request-repository.js';
+import { PrismaRoleRepository } from '../infrastructure/prisma-role-repository.js';
+import { PrismaStaffRepository } from '../infrastructure/prisma-staff-repository.js';
+import { AccessService } from './access-service.js';
+import { JoiningService } from './joining-service.js';
+import { PermissionRequestService } from './permission-request-service.js';
+import { RoleService } from './role-service.js';
+import { StaffService } from './staff-service.js';
+
+export interface AgenciesDependencies {
+  db: Database;
+  crypto: CryptoServices;
+  clock: Clock;
+  uploads: Uploads;
+  mailer: Mailer;
+  appUrl: string;
+  identity: IdentityApi;
+  businesses: BusinessesApi;
+  subscriptions: SubscriptionsApi;
+}
+
+export interface AgenciesServices {
+  businesses: BusinessesApi;
+  roleRepo: RoleRepository;
+  staffRepo: StaffRepository;
+  changes: ChangeLog;
+  access: AccessService;
+  roles: RoleService;
+  staff: StaffService;
+  joining: JoiningService;
+  requests: PermissionRequestService;
+}
+
+export function createAgenciesServices(deps: AgenciesDependencies): AgenciesServices {
+  const { db, crypto, clock, uploads, mailer, appUrl, identity, businesses, subscriptions } = deps;
+  const roleRepo = new PrismaRoleRepository(db);
+  const staffRepo = new PrismaStaffRepository(db, crypto.cipher, crypto.blindIndex);
+  const changes = new PrismaChangeLog(db);
+  const requestRepo = new PrismaPermissionRequestRepository(db);
+  return {
+    businesses,
+    roleRepo,
+    staffRepo,
+    changes,
+    access: new AccessService({ identity, roles: roleRepo, staff: staffRepo, clock }),
+    roles: new RoleService({ db, roles: roleRepo, staff: staffRepo, changes, clock }),
+    staff: new StaffService({
+      db,
+      staff: staffRepo,
+      roles: roleRepo,
+      requests: requestRepo,
+      changes,
+      identity,
+      businesses,
+      subscriptions,
+      mailer,
+      clock,
+      appUrl,
+    }),
+    joining: new JoiningService({
+      db,
+      staff: staffRepo,
+      roles: roleRepo,
+      changes,
+      identity,
+      businesses,
+      uploads,
+      clock,
+    }),
+    requests: new PermissionRequestService({ db, requests: requestRepo, staff: staffRepo, changes, clock }),
+  };
+}

@@ -33,6 +33,15 @@ export class AccountAdminService {
     await sessions.logoutEverywhere(userId, 'officer_removed');
   }
 
+  // Agency staff work for one agency. Taking the role away signs them out everywhere.
+  async setAgencyStaff(userId: string, staff: boolean): Promise<void> {
+    const { users, sessions } = this.deps;
+    await this.load(userId);
+    if (staff) return users.addRole(userId, 'agency_staff');
+    await users.removeRole(userId, 'agency_staff');
+    await sessions.logoutEverywhere(userId, 'staff_removed');
+  }
+
   async setSuspended(userId: string, suspended: boolean): Promise<void> {
     const { users, sessions } = this.deps;
     const user = await this.load(userId);

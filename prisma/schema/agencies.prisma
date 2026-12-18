@@ -1,0 +1,99 @@
+// A role inside one agency. The five standard roles are created for every agency; the owner can add others.
+model AgencyRole {
+  id          String   @id @db.Uuid
+  agencyId    String   @map("agency_id") @db.Uuid
+  // super_admin, admin, technician, accountant, worker, or custom.
+  kind        String
+  name        String
+  permissions String[]
+  createdAt   DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([agencyId, name])
+  @@index([agencyId])
+  @@map("roles")
+  @@schema("agencies")
+}
+
+enum StaffStatus {
+  // Invited by email and not yet accepted.
+  invited
+  // Accepted; waiting for an ID document and for the agency to activate them.
+  pending
+  active
+  // Kept on the books but can't be given jobs.
+  inactive
+  removed
+
+  @@schema("agencies")
+}
+
+// Someone who works for an agency. Before they accept, only the invite exists.
+model StaffMember {
+  id              String      @id @db.Uuid
+  agencyId        String      @map("agency_id") @db.Uuid
+  // Set when they accept. One agency per person.
+  userId          String?     @unique @map("user_id") @db.Uuid
+  fullName        String      @map("full_name")
+  emailCipher     Bytes       @map("email_cipher")
+  emailHash       String      @map("email_hash")
+  roleId          String      @map("role_id") @db.Uuid
+  // Service categories the person can be sent to.
+  skills          String[]    @db.Uuid
+  workingDays     String[]    @map("working_days")
+  status          StaffStatus @default(invited)
+  inviteTokenHash String?     @unique @map("invite_token_hash")
+  inviteExpiresAt DateTime?   @map("invite_expires_at") @db.Timestamptz(6)
+  idDocumentKey   String?     @map("id_document_key")
+  acceptedAt      DateTime?   @map("accepted_at") @db.Timestamptz(6)
+  activatedAt     DateTime?   @map("activated_at") @db.Timestamptz(6)
+  createdAt       DateTime    @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([agencyId, emailHash])
+  @@index([agencyId, status])
+  @@map("staff")
+  @@schema("agencies")
+}
+
+// Every change to roles, permissions and staff: who made it and when.
+model AgencyChange {
+  id        String   @id @db.Uuid
+  agencyId  String   @map("agency_id") @db.Uuid
+  actorId   String   @map("actor_id") @db.Uuid
+  staffId   String?  @map("staff_id") @db.Uuid
+  roleId    String?  @map("role_id") @db.Uuid
+  kind      String
+  details   Json     @default("{}")
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([agencyId, createdAt(sort: Desc)])
+  @@index([staffId, createdAt(sort: Desc)])
+  @@map("changes")
+  @@schema("agencies")
+}
+
+enum PermissionRequestStatus {
+  pending
+  approved
+  rejected
+
+  @@schema("agencies")
+}
+
+// An admin asking to move a staff member to another role. Only the owner can say yes.
+model PermissionRequest {
+  id          String                  @id @db.Uuid
+  agencyId    String                  @map("agency_id") @db.Uuid
+  requestedBy String                  @map("requested_by") @db.Uuid
+  staffId     String                  @map("staff_id") @db.Uuid
+  roleId      String                  @map("role_id") @db.Uuid
+  note        String?
+  status      PermissionRequestStatus @default(pending)
+  decidedAt   DateTime?               @map("decided_at") @db.Timestamptz(6)
+  createdAt   DateTime                @map("created_at") @db.Timestamptz(6)
+
+  @@index([agencyId, status])
+  @@map("permission_requests")
+  @@schema("agencies")
+}
