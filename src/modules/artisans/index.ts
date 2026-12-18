@@ -41,6 +41,22 @@ export interface ArtisanListing {
   memberSince: Date;
 }
 
+// What a verification officer and admin need to check an artisan. The workshop address is only for them.
+export interface ArtisanVerificationSubject {
+  userId: string;
+  fullName: string | null;
+  categoryId: string | null;
+  serviceIds: string[];
+  customServices: string[];
+  yearsOfExperience: number | null;
+  address: string | null;
+  baseState: string | null;
+  baseArea: string | null;
+  basePoint: GeoPoint | null;
+  idType: string | null;
+  identityCheck: string | null;
+}
+
 // What other modules can ask the artisans module for.
 export interface ArtisansApi {
   // The artisan's public listing, or null if they shouldn't appear in search (like a suspended account).
@@ -48,6 +64,16 @@ export interface ArtisansApi {
   listableIds(): Promise<string[]>;
   portfolio(userId: string): Promise<{ id: string; key: string; caption: string | null }[]>;
   hasProfile(userId: string): Promise<boolean>;
+  verificationSubject(userId: string): Promise<ArtisanVerificationSubject | null>;
+  // The ID and certificates the artisan uploaded, with short-lived links.
+  documents(userId: string): Promise<{ id: string; kind: string; fileName: string | null; url: string }[]>;
+  // Records admin's approve or reject decision on a submitted application.
+  decide(
+    reviewerId: string,
+    userId: string,
+    decision: 'approved' | 'rejected',
+    reason: string | null,
+  ): Promise<void>;
 }
 
 export interface ArtisansModule {
@@ -89,6 +115,42 @@ export function createArtisansModule(deps: ArtisansDependencies & { guards: Auth
     },
     listableIds: () => services.repo.listIdsWithStatus(LISTED_STATUSES),
     hasProfile: async (userId) => (await services.repo.find(userId)) !== null,
+    async verificationSubject(userId) {
+      const [profile, info, kyc, user] = await Promise.all([
+        services.repo.find(userId),
+        services.verification.get(userId),
+        services.kyc.latest(userId),
+        deps.identity.getUser(userId),
+      ]);
+      if (!profile) return null;
+      const workshop = info.workshop;
+      return {
+        userId,
+        fullName: user?.fullName ?? null,
+        categoryId: profile.categoryId,
+        serviceIds: profile.serviceIds,
+        customServices: profile.customServices,
+        yearsOfExperience: profile.yearsOfExperience,
+        address: workshop ? [workshop.line, workshop.landmark].filter(Boolean).join(', ') : null,
+        baseState: workshop?.state ?? profile.baseState,
+        baseArea: workshop?.area ?? profile.baseArea,
+        basePoint: workshop?.coordinates ?? profile.basePoint,
+        idType: info.idType,
+        identityCheck: kyc?.status ?? null,
+      };
+    },
+    documents: async (userId) =>
+      Promise.all(
+        (await services.documents.list(userId)).map(async (doc) => ({
+          id: doc.id,
+          kind: doc.kind,
+          fileName: doc.fileName,
+          url: await services.documents.downloadUrl(doc),
+        })),
+      ),
+    decide: async (reviewerId, userId, decision, reason) => {
+      await services.reviews.decide(reviewerId, userId, decision, reason);
+    },
     portfolio: async (userId) =>
       (await services.profiles.listPortfolio(userId)).map(({ id, key, caption }) => ({ id, key, caption })),
   };

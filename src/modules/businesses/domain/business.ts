@@ -43,6 +43,7 @@ export interface Business {
   workingHours: WorkingDay[];
   status: BusinessStatus;
   publishedAt: Date | null;
+  verifiedAt: Date | null;
   createdAt: Date;
 }
 

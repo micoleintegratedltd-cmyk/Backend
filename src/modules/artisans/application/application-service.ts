@@ -1,3 +1,4 @@
+import type { EventBus } from '../../../shared/events/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import { ageOn, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
@@ -27,6 +28,7 @@ export interface ApplicationServiceDeps {
   identity: IdentityApi;
   catalog: CatalogApi;
   clock: Clock;
+  events: EventBus;
   kycRequired: boolean;
 }
 
@@ -89,8 +91,8 @@ export class ApplicationService {
     };
   }
 
-  submit(userId: string): Promise<ArtisanProfile> {
-    return this.deps.db.transaction(async () => {
+  async submit(userId: string): Promise<ArtisanProfile> {
+    const profile = await this.deps.db.transaction(async () => {
       await this.deps.profiles.ensure(userId);
       await this.deps.profiles.lock(userId);
       const facts = await this.facts(userId);
@@ -106,6 +108,8 @@ export class ApplicationService {
         rejectionReason: null,
       });
     });
+    await this.deps.events.publish('artisans.application_submitted', { userId });
+    return profile;
   }
 
   async progress(userId: string) {

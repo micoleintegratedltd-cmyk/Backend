@@ -97,15 +97,30 @@ export class BusinessProfileService {
       if (input.travelStateWide === true) changes.travelRadiusKm = null;
       if (input.travelRadiusKm != null) changes.travelStateWide = false;
 
+      const identityChanged =
+        (input.name !== undefined && input.name !== current.name) ||
+        (input.contact?.address !== undefined && input.contact.address !== current.contact.address);
+      if (current.verifiedAt && identityChanged) changes.verifiedAt = null;
+
       const updated = await this.deps.businesses.update(ownerId, changes);
       if (updated.status === 'live') {
         const missing = [...missingDetails(updated), ...missingLocations(updated)];
         if (missing.length > 0) throw pageIncomplete(missing);
       }
-      return updated;
+      return { updated, reverify: current.verifiedAt !== null && updated.verifiedAt === null };
     });
+    if (business.reverify) {
+      await this.deps.events.publish('businesses.reverification_needed', { ownerId });
+    }
     await this.listingChanged(ownerId);
-    return business;
+    return business.updated;
+  }
+
+  // Admin approved the business's verification case, or it lost approval.
+  async setVerified(ownerId: string, verifiedAt: Date | null): Promise<void> {
+    await this.get(ownerId);
+    await this.deps.businesses.update(ownerId, { verifiedAt });
+    await this.listingChanged(ownerId);
   }
 
   // Puts the page live. Every finished draft service goes live with it.

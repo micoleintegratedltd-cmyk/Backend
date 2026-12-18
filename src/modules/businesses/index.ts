@@ -31,6 +31,7 @@ export interface BusinessListing {
   serviceAreas: string[];
   travelRadiusKm: number | null;
   travelStateWide: boolean;
+  verifiedAt: Date | null;
   memberSince: Date;
 }
 
@@ -49,6 +50,21 @@ export interface PublicOffering {
   photoKeys: string[];
 }
 
+// What a verification officer and admin need to check a business: who owns it, what it offers and where it
+// works. The street address is only for them.
+export interface BusinessVerificationSubject {
+  ownerId: string;
+  type: BusinessType;
+  name: string | null;
+  categoryId: string | null;
+  serviceTitles: string[];
+  address: string | null;
+  baseState: string | null;
+  baseArea: string | null;
+  basePoint: GeoPoint | null;
+  live: boolean;
+}
+
 // What other modules can ask the businesses module for.
 export interface BusinessesApi {
   // The business's public listing, or null if it shouldn't appear in search (like a draft page).
@@ -56,6 +72,9 @@ export interface BusinessesApi {
   listableIds(): Promise<string[]>;
   portfolio(ownerId: string): Promise<{ id: string; key: string; caption: string | null }[]>;
   offerings(ownerId: string): Promise<PublicOffering[]>;
+  verificationSubject(ownerId: string): Promise<BusinessVerificationSubject | null>;
+  // Set when admin approves the business's verification, cleared when it loses approval.
+  setVerified(ownerId: string, verifiedAt: Date | null): Promise<void>;
 }
 
 export interface BusinessesModule {
@@ -110,6 +129,7 @@ export function createBusinessesModule(
         serviceAreas: business.serviceAreas,
         travelRadiusKm: business.travelRadiusKm,
         travelStateWide: business.travelStateWide,
+        verifiedAt: business.verifiedAt,
         memberSince: business.createdAt,
       };
     },
@@ -117,6 +137,24 @@ export function createBusinessesModule(
     portfolio: async (ownerId) =>
       (await services.profiles.listPortfolio(ownerId)).map(({ id, key, caption }) => ({ id, key, caption })),
     offerings,
+    async verificationSubject(ownerId) {
+      const business = await services.businesses.find(ownerId);
+      if (!business) return null;
+      const live = await services.offeringRepo.list(ownerId, ['live']);
+      return {
+        ownerId,
+        type: business.type,
+        name: business.name,
+        categoryId: business.categoryId,
+        serviceTitles: live.map((offering) => offering.title),
+        address: business.contact.address,
+        baseState: business.baseState,
+        baseArea: business.baseArea,
+        basePoint: business.basePoint,
+        live: business.status === 'live',
+      };
+    },
+    setVerified: (ownerId, verifiedAt) => services.profiles.setVerified(ownerId, verifiedAt),
   };
 
   return {

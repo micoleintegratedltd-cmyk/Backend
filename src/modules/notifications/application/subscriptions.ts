@@ -172,6 +172,62 @@ export function subscribeNotifications(deps: {
     ]),
   );
 
+  events.subscribe('verification.activity', (event) =>
+    notifier.later(() => {
+      const data = { caseId: event.caseId };
+      const provider = (type: string, title: string, body: string) =>
+        draft(event.subjectId, 'provider', type, title, body, data, ['email']);
+      const officer = (type: string, title: string, body: string) =>
+        event.officerId ? [draft(event.officerId, 'provider', type, title, body, data)] : [];
+      switch (event.type) {
+        case 'documents_need_replacing':
+          return [
+            provider(
+              'verification_documents',
+              'Replace a verification document',
+              `AskMico needs a new copy of a document: ${event.note ?? 'see your verification centre'}`,
+            ),
+          ];
+        case 'officer_assigned':
+          return officer('case_assigned', 'New case assigned', 'A verification case was assigned to you.');
+        case 'visit_planned':
+          return [
+            provider(
+              'verification_visit',
+              'A verification visit is planned',
+              'An AskMico officer wants to visit. Confirm the time or ask for another in the app.',
+            ),
+          ];
+        case 'visit_confirmed':
+          return officer('visit_confirmed', 'Visit confirmed', 'The provider confirmed your visit time.');
+        case 'visit_change_requested':
+          return officer('visit_change', 'Provider asked for another time', event.note ?? 'Plan a new time.');
+        case 'rework_requested':
+          return officer('case_rework', 'Admin needs more information', event.note ?? 'Open the case.');
+        case 'decided': {
+          const titles = {
+            approved: 'You are verified',
+            rejected: 'Verification was not approved',
+            review_required: 'Your verification needs changes',
+          } as const;
+          const decision = event.decision ?? 'review_required';
+          return [
+            provider(
+              `verification_${decision}`,
+              titles[decision],
+              event.note ?? 'Open your verification centre.',
+            ),
+            ...officer(
+              'case_outcome',
+              'Outcome recorded',
+              `Admin recorded ${decision.replace('_', ' ')} on your case.`,
+            ),
+          ];
+        }
+      }
+    }),
+  );
+
   events.subscribe('disputes.opened', (event) =>
     notifier.later(() => {
       const data = { jobId: event.jobId, caseId: event.caseId };

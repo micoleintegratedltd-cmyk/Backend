@@ -31,6 +31,7 @@ const APP_SCHEMAS = [
   'messaging',
   'notifications',
   'businesses',
+  'verification',
 ];
 
 export interface Harness {

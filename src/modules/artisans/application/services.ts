@@ -90,6 +90,7 @@ export function createArtisanServices(deps: ArtisansDependencies): ArtisanServic
       identity,
       catalog,
       clock,
+      events,
       kycRequired,
     }),
     reviews: new ReviewService({

@@ -32,6 +32,7 @@ import {
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
 import { createUsersModule, type UsersModule } from './modules/users/index.js';
+import { createVerificationModule, type VerificationModule } from './modules/verification/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -81,6 +82,7 @@ export interface Container {
   artisans: ArtisansModule;
   businesses: BusinessesModule;
   discovery: DiscoveryModule;
+  verification: VerificationModule;
   payments: PaymentsModule;
   projects: ProjectsModule;
   jobs: JobsModule;
@@ -206,6 +208,21 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     businesses: businesses.api,
     catalog: catalog.api,
     customers: customers.api,
+  });
+
+  const verification = createVerificationModule({
+    db,
+    crypto,
+    clock,
+    events,
+    logger,
+    uploads,
+    decisions,
+    guards: identity.guards,
+    identity: identity.api,
+    catalog: catalog.api,
+    artisans: artisans.api,
+    businesses: businesses.api,
   });
 
   const paymentGateway =
@@ -339,6 +356,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     artisans,
     businesses,
     discovery,
+    verification,
     payments,
     projects,
     jobs,
@@ -355,6 +373,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...projects.routes,
       ...artisans.routes,
       ...businesses.routes,
+      ...verification.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,
@@ -373,6 +392,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       await jobs.sweep();
       await disputes.sweep();
       await payments.sweep();
+      await verification.sweep();
     },
     shutdown: async () => {
       await live.stop();

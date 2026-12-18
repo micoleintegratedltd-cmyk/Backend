@@ -127,6 +127,7 @@ export class PrismaBusinessRepository implements BusinessRepository {
       workingHours: (row.workingHours as WorkingDay[] | null) ?? [],
       status: row.status,
       publishedAt: row.publishedAt,
+      verifiedAt: row.verifiedAt,
       createdAt: row.createdAt,
     };
   }

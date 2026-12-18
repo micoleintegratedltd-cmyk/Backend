@@ -1,0 +1,104 @@
+import type { GeoPoint } from '../../../shared/kernel/index.js';
+import type { ArtisansApi } from '../../artisans/index.js';
+import type { BusinessesApi } from '../../businesses/index.js';
+import type { CatalogApi } from '../../catalog/index.js';
+import type { IdentityApi } from '../../identity/index.js';
+import type { Decision, VerificationCase } from '../domain/case.js';
+
+// Who or what a case is about, as the officer and admin see it. The address is only for them.
+export interface SubjectDetails {
+  name: string | null;
+  ownerName: string | null;
+  category: string | null;
+  services: string[];
+  address: string | null;
+  state: string | null;
+  area: string | null;
+  point: GeoPoint | null;
+  // Documents the artisan uploaded with their application. Businesses upload theirs to the case itself.
+  filedDocuments: { id: string; kind: string; fileName: string | null; url: string }[];
+}
+
+// Connects cases to the artisans and businesses they are about: their details, and what a decision changes.
+export class Subjects {
+  constructor(
+    private readonly deps: {
+      artisans: ArtisansApi;
+      businesses: BusinessesApi;
+      catalog: CatalogApi;
+      identity: IdentityApi;
+    },
+  ) {}
+
+  async describe(verification: VerificationCase): Promise<SubjectDetails> {
+    const { artisans, businesses, catalog, identity } = this.deps;
+    const owner = await identity.getUser(verification.subjectId);
+    if (verification.subjectType === 'artisan') {
+      const [artisan, documents] = await Promise.all([
+        artisans.verificationSubject(verification.subjectId),
+        artisans.documents(verification.subjectId),
+      ]);
+      const [category, services] = await Promise.all([
+        artisan?.categoryId ? catalog.getCategory(artisan.categoryId) : null,
+        catalog.getServices(artisan?.serviceIds ?? []),
+      ]);
+      return {
+        name: owner?.fullName ?? null,
+        ownerName: owner?.fullName ?? null,
+        category: category?.name ?? null,
+        services: [...services.map((service) => service.name), ...(artisan?.customServices ?? [])],
+        address: artisan?.address ?? null,
+        state: artisan?.baseState ?? null,
+        area: artisan?.baseArea ?? null,
+        point: artisan?.basePoint ?? null,
+        filedDocuments: documents,
+      };
+    }
+    const business = await businesses.verificationSubject(verification.subjectId);
+    const category = business?.categoryId ? await catalog.getCategory(business.categoryId) : null;
+    return {
+      name: business?.name ?? null,
+      ownerName: owner?.fullName ?? null,
+      category: category?.name ?? null,
+      services: business?.serviceTitles ?? [],
+      address: business?.address ?? null,
+      state: business?.baseState ?? null,
+      area: business?.baseArea ?? null,
+      point: business?.basePoint ?? null,
+      filedDocuments: [],
+    };
+  }
+
+  async businessIsLive(ownerId: string): Promise<boolean> {
+    return (await this.deps.businesses.verificationSubject(ownerId))?.live ?? false;
+  }
+
+  // Carries admin's decision over to the artisan or business. An artisan asked to correct something gets a
+  // rejected application they can edit and send again, as before cases existed.
+  async apply(
+    verification: VerificationCase,
+    adminId: string,
+    decision: Decision,
+    reason: string | null,
+    at: Date,
+  ): Promise<void> {
+    if (verification.subjectType === 'artisan') {
+      await this.deps.artisans.decide(
+        adminId,
+        verification.subjectId,
+        decision === 'approved' ? 'approved' : 'rejected',
+        reason,
+      );
+      return;
+    }
+    await this.deps.businesses.setVerified(verification.subjectId, decision === 'approved' ? at : null);
+  }
+
+  // Takes the verified badge away when a correction window closes. Artisans already hold a rejected
+  // application by then, so nothing changes for them.
+  async lapse(verification: VerificationCase): Promise<void> {
+    if (verification.subjectType !== 'artisan') {
+      await this.deps.businesses.setVerified(verification.subjectId, null);
+    }
+  }
+}

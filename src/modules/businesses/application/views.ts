@@ -57,6 +57,7 @@ export async function describeBusiness(deps: ViewDeps, business: Business) {
     workingHours: business.workingHours,
     status: business.status,
     publishedAt: business.publishedAt,
+    verifiedAt: business.verifiedAt,
     counts: {
       services: offerings.length,
       liveServices: offerings.filter((o) => o.status === 'live').length,
@@ -68,7 +69,10 @@ export async function describeBusiness(deps: ViewDeps, business: Business) {
     checklist: [
       { step: 'account', status: 'done' },
       { step: 'business_page', status: business.status === 'live' ? 'done' : 'next' },
-      { step: 'verification', status: business.status === 'live' ? 'next' : 'locked' },
+      {
+        step: 'verification',
+        status: business.verifiedAt ? 'done' : business.status === 'live' ? 'next' : 'locked',
+      },
       { step: 'premium', status: 'locked' },
     ],
   };

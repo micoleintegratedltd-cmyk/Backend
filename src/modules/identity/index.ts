@@ -43,6 +43,7 @@ export interface IdentityApi {
   // For admins: finding an account and changing its admin role or status, or deleting it.
   findUserByEmail(email: string): Promise<UserSummary | null>;
   setAdmin(userId: string, admin: boolean): Promise<void>;
+  setFieldVerifier(userId: string, officer: boolean): Promise<void>;
   setSuspended(userId: string, suspended: boolean): Promise<void>;
   deleteUser(userId: string): Promise<void>;
 }
@@ -92,6 +93,7 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
     },
     findUserByEmail: async (email) => toSummary(await services.users.findByEmail(Email.parse(email))),
     setAdmin: (userId, admin) => services.accountAdmin.setAdmin(userId, admin),
+    setFieldVerifier: (userId, officer) => services.accountAdmin.setFieldVerifier(userId, officer),
     setSuspended: (userId, suspended) => services.accountAdmin.setSuspended(userId, suspended),
     deleteUser: (userId) => services.accountAdmin.delete(userId),
   };

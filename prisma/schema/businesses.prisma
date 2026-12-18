@@ -58,6 +58,8 @@ model Business {
   workingHours    Json?          @map("working_hours")
   status          BusinessStatus @default(draft)
   publishedAt     DateTime?      @map("published_at") @db.Timestamptz(6)
+  // Set when admin approves the verification case; cleared if the name or address changes.
+  verifiedAt      DateTime?      @map("verified_at") @db.Timestamptz(6)
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   services        BusinessService[]

@@ -67,10 +67,10 @@ export class ListingSources {
       serviceAreas: business.serviceAreas,
       travelRadiusKm: business.travelRadiusKm,
       travelStateWide: business.travelStateWide,
-      // Business verification arrives with the verification cases.
-      verified: false,
-      verifiedAt: null,
-      idVerified: false,
+      verified: business.verifiedAt !== null,
+      verifiedAt: business.verifiedAt,
+      // The owner's identity is checked as part of the business's verification case.
+      idVerified: business.verifiedAt !== null,
       memberSince: business.memberSince,
     };
   }

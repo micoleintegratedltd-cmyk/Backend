@@ -111,8 +111,17 @@ export class ReviewService {
       });
     });
 
-    await this.deps.events.publish('artisans.listing_changed', { userId });
-    await this.notify(userId, decision, reason);
+    // When the decision comes from a verification case, this waits for the case to be saved first.
+    await this.deps.db.afterCommit(async () => {
+      await this.deps.events.publish('artisans.listing_changed', { userId });
+      await this.deps.events.publish('artisans.application_reviewed', {
+        userId,
+        reviewerId,
+        decision,
+        reason,
+      });
+      await this.notify(userId, decision, reason);
+    });
     return review;
   }
 

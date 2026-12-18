@@ -24,6 +24,15 @@ export class AccountAdminService {
     await sessions.logoutEverywhere(userId, 'admin_removed');
   }
 
+  // Field verification officers work only on the cases admin gives them. Taking the role away signs them out.
+  async setFieldVerifier(userId: string, officer: boolean): Promise<void> {
+    const { users, sessions } = this.deps;
+    await this.load(userId);
+    if (officer) return users.addRole(userId, 'field_verifier');
+    await users.removeRole(userId, 'field_verifier');
+    await sessions.logoutEverywhere(userId, 'officer_removed');
+  }
+
   async setSuspended(userId: string, suspended: boolean): Promise<void> {
     const { users, sessions } = this.deps;
     const user = await this.load(userId);
