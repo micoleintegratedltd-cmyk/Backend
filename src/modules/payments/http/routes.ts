@@ -3,7 +3,7 @@ import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { PaymentsServices } from '../application/services.js';
 import type { Payment } from '../domain/payment.js';
-import { toBankAccountView, toPaymentView, toPayoutView } from '../application/views.js';
+import { toBankAccountView, toFeeView, toPaymentView, toPayoutView } from '../application/views.js';
 import * as schema from './schemas.js';
 
 // /payments: a customer paying into escrow through Payaza's checkout.
@@ -69,8 +69,8 @@ export function bankingRoutes(services: PaymentsServices, guards: AuthGuards): R
     res.json({ data: list.map((payout) => toPayoutView(payout)) });
   });
 
-  // An artisan's earnings over a recent period, for the earnings screen.
-  router.get('/earnings', guards.requireRole('artisan'), async (req, res) => {
+  // A provider's earnings over a recent period, for the earnings screen.
+  router.get('/earnings', guards.requireProvider, async (req, res) => {
     const { period } = schema.earningsQuery.parse(req.query);
     res.json({ data: await services.earnings.forPeriod(currentAuth(req).userId, period) });
   });
@@ -106,6 +106,18 @@ export function adminPaymentRoutes(services: PaymentsServices, guards: AuthGuard
   router.post('/payouts/:id/retry', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: toPayoutView(await payouts.retry(id, currentAuth(req).userId), true) });
+  });
+
+  // AskMico's fee for artisans, sole businesses, agencies and vendors.
+  router.get('/fees', async (_req, res) => {
+    res.json({ data: (await services.fees.list()).map(toFeeView) });
+  });
+
+  router.put('/fees/:payee', async (req, res) => {
+    const { payee } = schema.feePayeeParam.parse(req.params);
+    const { percent } = schema.feeSchema.parse(req.body);
+    const rate = await services.fees.set(currentAuth(req).userId, payee, Math.round(percent * 100));
+    res.json({ data: toFeeView(rate) });
   });
 
   return router;

@@ -106,7 +106,6 @@
     "PAYAZA_PUBLIC_KEY": "REPLACE_WITH_PAYAZA_PUBLIC_KEY",
     "PAYAZA_MODE": "test",
     "PAYAZA_ACCOUNT_REFERENCE": "REPLACE_WITH_ACCOUNT_REFERENCE",
-    "PLATFORM_COMMISSION_PERCENT": "0",
     // Push notifications: "fcm" or "off". The project id and client email come from the service account file.
     "PUSH_PROVIDER": "off",
     "FCM_PROJECT_ID": "",

@@ -1,5 +1,5 @@
 import type { EventBus } from '../../../shared/events/index.js';
-import { firstName, formatNaira } from '../../../shared/kernel/index.js';
+import { firstName, formatNaira, isProviderRole } from '../../../shared/kernel/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { JobsApi } from '../../jobs/index.js';
 import type { Channel, Draft } from '../domain/notification.js';
@@ -127,7 +127,7 @@ export function subscribeNotifications(deps: {
   events.subscribe('messaging.message_sent', (event) =>
     notifier.later(async () => {
       const recipient = await identity.getUser(event.recipientId);
-      const as = recipient?.roles.includes('artisan') ? 'provider' : 'customer';
+      const as = recipient?.roles.some(isProviderRole) ? 'provider' : 'customer';
       return [
         draft(
           event.recipientId,

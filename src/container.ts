@@ -216,7 +216,6 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     guards: identity.guards,
     gateway: paymentGateway,
     fallbackBanks,
-    commissionPercent: config.commissionPercent,
     decisions,
     appUrl: config.appUrl,
   });
@@ -335,12 +334,14 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     users,
     routes: [
       ...payments.routes,
+      // Before the artisan profile routes, which only let artisans through: businesses read their requests
+      // at /artisans/me/requests too.
+      ...projects.routes,
       ...artisans.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,
       ...discovery.routes,
-      ...projects.routes,
       ...jobs.routes,
       ...reviews.routes,
       ...disputes.routes,

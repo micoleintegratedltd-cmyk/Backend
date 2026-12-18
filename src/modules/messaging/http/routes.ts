@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { partyOf, PROVIDER_ROLES } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../../identity/index.js';
@@ -14,7 +15,7 @@ export function conversationRoutes(
 ): Router {
   const router = Router();
   const { guards, uploads, identity } = deps;
-  router.use(guards.authenticate, guards.requireRole('customer', 'artisan'));
+  router.use(guards.authenticate, guards.requireRole('customer', ...PROVIDER_ROLES));
 
   router.get('/', async (req, res) => {
     const userId = currentAuth(req).userId;
@@ -25,11 +26,7 @@ export function conversationRoutes(
   router.post('/', async (req, res) => {
     const auth = currentAuth(req);
     const input = schema.openSchema.parse(req.body);
-    const conversation = await service.open(
-      auth.userId,
-      auth.role === 'artisan' ? 'provider' : 'customer',
-      input,
-    );
+    const conversation = await service.open(auth.userId, partyOf(auth.role), input);
     const [item] = (await service.list(auth.userId)).filter(
       (entry) => entry.conversation.id === conversation.id,
     );

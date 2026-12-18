@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { partyOf, PROVIDER_ROLES } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../../identity/index.js';
@@ -30,10 +31,10 @@ export function reviewRoutes(
     res.status(201).json({ data: await reviews.beginUpload(currentAuth(req).userId, file) });
   });
 
-  router.post('/', guards.requireRole('customer', 'artisan'), async (req, res) => {
+  router.post('/', guards.requireRole('customer', ...PROVIDER_ROLES), async (req, res) => {
     const auth = currentAuth(req);
     const input =
-      auth.role === 'artisan'
+      partyOf(auth.role) === 'provider'
         ? { ...schema.providerReviewSchema.parse(req.body), photos: [], voiceNote: null }
         : schema.customerReviewSchema.parse(req.body);
     const review = await reviews.post(auth.userId, input);

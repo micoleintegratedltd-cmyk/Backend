@@ -40,7 +40,6 @@ export interface AppConfig {
   } | null;
   // Null when push notifications are switched off.
   fcm: { projectId: string; clientEmail: string; privateKey: string } | null;
-  commissionPercent: number;
 }
 
 // Turns the checked environment variables into the nested config object the app uses.
@@ -91,7 +90,6 @@ export function toAppConfig(env: Env): AppConfig {
             transactionPin: env.PAYAZA_TRANSACTION_PIN ?? null,
           }
         : null,
-    commissionPercent: env.PLATFORM_COMMISSION_PERCENT,
     fcm:
       env.PUSH_PROVIDER === 'fcm'
         ? {

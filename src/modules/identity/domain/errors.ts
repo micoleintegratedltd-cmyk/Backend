@@ -33,3 +33,9 @@ export const codeExpired = () =>
   new AppError(410, 'code_expired', 'This code has expired or was used too many times. Request a new one.');
 
 export const roleNotHeld = () => new ForbiddenError('role_not_held', 'This account does not have that role.');
+
+export const roleClash = (held: string) =>
+  new DomainRuleError(
+    'role_clash',
+    `This account already works as ${held.replace('_', ' ')}. Use another email for a second kind of provider account.`,
+  );

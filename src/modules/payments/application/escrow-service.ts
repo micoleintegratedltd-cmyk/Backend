@@ -1,10 +1,11 @@
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
-import { percentOf, type Clock, type Kobo } from '../../../shared/kernel/index.js';
+import type { Clock, Kobo } from '../../../shared/kernel/index.js';
 import { accounts } from '../domain/ledger.js';
 import { allocateRefund } from '../domain/payment.js';
 import type { CardRefundRepository, PaymentRepository } from '../domain/repositories.js';
+import type { FeeService } from './fee-service.js';
 import type { Ledger } from './ledger.js';
 import type { PayoutService } from './payout-service.js';
 import type { PaymentGateway } from './ports.js';
@@ -33,7 +34,7 @@ export interface EscrowServiceDeps {
   events: EventBus;
   clock: Clock;
   logger: Logger;
-  commissionPercent: number;
+  fees: FeeService;
 }
 
 // Moves money out of a job's escrow: to the provider when work is approved, or back to the customer.
@@ -44,11 +45,12 @@ export class EscrowService {
     return this.deps.ledger.balance(accounts.escrow(jobId));
   }
 
-  // Pays the provider from escrow, keeping AskMico's commission, and queues the bank transfer.
+  // Pays the provider from escrow, keeping AskMico's fee for their kind of provider, and queues the bank
+  // transfer.
   async release(input: EscrowMovement & { providerId: string }): Promise<boolean> {
-    const { db, ledger, payouts, commissionPercent } = this.deps;
+    const { db, ledger, payouts, fees } = this.deps;
     return db.transaction(async () => {
-      const fee = percentOf(input.amountKobo, commissionPercent);
+      const fee = await fees.providerFee(input.providerId, input.amountKobo);
       const earned = input.amountKobo - fee;
       const posted = await ledger.post({
         kind: 'release',

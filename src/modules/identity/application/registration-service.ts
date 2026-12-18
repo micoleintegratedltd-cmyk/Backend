@@ -14,11 +14,11 @@ import {
 } from '../../../shared/kernel/index.js';
 import type { Mailer } from '../../../shared/mail/index.js';
 import { Email } from '../domain/email.js';
-import { codeExpired, emailTaken } from '../domain/errors.js';
+import { codeExpired, emailTaken, roleClash } from '../domain/errors.js';
 import { assertPasswordPolicy } from '../domain/password-policy.js';
 import { PhoneNumber } from '../domain/phone-number.js';
 import type { PasswordHistoryRepository, UserRepository } from '../domain/repositories.js';
-import { SIGNUP_ROLES, type Role, type SignupRole } from '../domain/roles.js';
+import { clashesWith, SIGNUP_ROLES, type Role, type SignupRole } from '../domain/roles.js';
 import { User } from '../domain/user.js';
 import type { AuthenticatedResult, AuthenticationFlow } from './authentication-flow.js';
 import { verificationCodeEmail } from './emails.js';
@@ -141,6 +141,8 @@ export class RegistrationService {
     }
     const user = await this.deps.users.findById(auth.userId);
     if (!user) throw codeExpired();
+    const clash = clashesWith(user.roles, role);
+    if (clash) throw roleClash(clash);
     if (!user.hasRole(role)) {
       await this.deps.db.transaction(async () => {
         user.addRole(role);

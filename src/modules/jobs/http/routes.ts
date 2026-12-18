@@ -1,4 +1,5 @@
 import { Router, type Response } from 'express';
+import { partyOf } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { JobsServices } from '../application/services.js';
@@ -6,12 +7,12 @@ import { toAdminJobRow, toAdminJobView } from '../application/admin-views.js';
 import { toChangeView, toJobSummary, toJobView } from '../application/views.js';
 import * as schema from './schemas.js';
 
-// /jobs: the work between one customer and one artisan, from the first quote to payment.
+// /jobs: the work between one customer and one provider, from the first quote to payment.
 export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   const router = Router();
   const { jobs, quotes, visits, work, changes, context } = services;
   const customer = guards.requireRole('customer');
-  const artisan = guards.requireRole('artisan');
+  const provider = guards.requireProvider;
   router.use(guards.authenticate);
 
   // Most actions answer with the whole job as the caller now sees it.
@@ -23,7 +24,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   router.get('/', async (req, res) => {
     const auth = currentAuth(req);
     const { status, projectId } = schema.listFilter.parse(req.query);
-    const party = auth.role === 'artisan' ? 'provider' : 'customer';
+    const party = partyOf(auth.role);
     const list = await jobs.list(auth.userId, party, status, projectId);
     const ids = list.map((job) => job.id);
     const [latest, tasks] = await Promise.all([context.quotes.latest(ids), context.work.taskCounts(ids)]);
@@ -37,11 +38,11 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   // The home screen for whoever is signed in. Registered before /:id so it isn't read as a job id.
   router.get('/dashboard', async (req, res) => {
     const auth = currentAuth(req);
-    const party = auth.role === 'artisan' ? 'provider' : 'customer';
+    const party = partyOf(auth.role);
     res.json({ data: await services.dashboard.forUser(auth.userId, party) });
   });
 
-  router.post('/', artisan, async (req, res) => {
+  router.post('/', provider, async (req, res) => {
     const { requestId } = schema.openJobSchema.parse(req.body);
     const userId = currentAuth(req).userId;
     const job = await jobs.open(userId, requestId);
@@ -70,7 +71,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   });
 
   // Quotes
-  router.post('/:id/quotes', artisan, async (req, res) => {
+  router.post('/:id/quotes', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.quoteSchema.parse(req.body);
     const userId = currentAuth(req).userId;
@@ -78,7 +79,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     await sendJob(res, userId, id, 201);
   });
 
-  router.post('/:id/quotes/keep', artisan, async (req, res) => {
+  router.post('/:id/quotes/keep', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
     await quotes.keepOriginal(userId, id);
@@ -124,7 +125,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     await sendJob(res, userId, id);
   });
 
-  router.post('/:id/visit/decline', artisan, async (req, res) => {
+  router.post('/:id/visit/decline', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { note } = schema.noteSchema.parse(req.body ?? {});
     const userId = currentAuth(req).userId;
@@ -132,14 +133,14 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     await sendJob(res, userId, id);
   });
 
-  router.post('/:id/visit/check-in', artisan, async (req, res) => {
+  router.post('/:id/visit/check-in', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
     await visits.checkIn(userId, id);
     await sendJob(res, userId, id);
   });
 
-  router.post('/:id/visit/report', artisan, async (req, res) => {
+  router.post('/:id/visit/report', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.visitReportSchema.parse(req.body);
     const userId = currentAuth(req).userId;
@@ -148,7 +149,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   });
 
   // The work
-  router.put('/:id/tasks', artisan, async (req, res) => {
+  router.put('/:id/tasks', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { tasks } = schema.tasksSchema.parse(req.body);
     const userId = currentAuth(req).userId;
@@ -156,14 +157,14 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     await sendJob(res, userId, id);
   });
 
-  router.post('/:id/start', artisan, async (req, res) => {
+  router.post('/:id/start', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
     await work.start(userId, id);
     await sendJob(res, userId, id);
   });
 
-  router.patch('/:id/tasks/:taskId', artisan, async (req, res) => {
+  router.patch('/:id/tasks/:taskId', provider, async (req, res) => {
     const { id, taskId } = schema.taskParam.parse(req.params);
     const input = schema.tickSchema.parse(req.body);
     const userId = currentAuth(req).userId;
@@ -171,7 +172,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     await sendJob(res, userId, id);
   });
 
-  router.post('/:id/updates', artisan, async (req, res) => {
+  router.post('/:id/updates', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.updateSchema.parse(req.body);
     const userId = currentAuth(req).userId;
@@ -179,7 +180,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     await sendJob(res, userId, id, 201);
   });
 
-  router.post('/:id/complete', artisan, async (req, res) => {
+  router.post('/:id/complete', provider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.completeSchema.parse(req.body);
     const userId = currentAuth(req).userId;
@@ -198,13 +199,13 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   router.post('/:id/changes', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const auth = currentAuth(req);
-    if (auth.role === 'artisan')
+    if (partyOf(auth.role) === 'provider')
       await changes.propose(auth.userId, id, schema.proposeChangeSchema.parse(req.body));
     else await changes.ask(auth.userId, id, schema.askChangeSchema.parse(req.body).description);
     await sendJob(res, auth.userId, id, 201);
   });
 
-  router.post('/:id/changes/:changeId/price', artisan, async (req, res) => {
+  router.post('/:id/changes/:changeId/price', provider, async (req, res) => {
     const { id, changeId } = schema.changeParam.parse(req.params);
     const input = schema.changePriceSchema.parse(req.body);
     const userId = currentAuth(req).userId;

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { partyOf } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards } from '../../identity/index.js';
@@ -14,7 +15,7 @@ interface Deps {
   guards: AuthGuards;
 }
 
-// /disputes: a customer's disputes and extra-money reports, and an artisan's disputes.
+// /disputes: a customer's disputes and extra-money reports, and a provider's disputes.
 export function caseRoutes({ service, cases, uploads, guards }: Deps): Router {
   const router = Router();
   const customer = guards.requireRole('customer');
@@ -27,7 +28,7 @@ export function caseRoutes({ service, cases, uploads, guards }: Deps): Router {
 
   router.get('/', async (req, res) => {
     const auth = currentAuth(req);
-    const list = await service.list(auth.userId, auth.role === 'artisan' ? 'provider' : 'customer');
+    const list = await service.list(auth.userId, partyOf(auth.role));
     res.json({ data: list.map(toCaseSummary) });
   });
 
@@ -53,7 +54,7 @@ export function caseRoutes({ service, cases, uploads, guards }: Deps): Router {
     res.json({ data: await show(currentAuth(req).userId, id) });
   });
 
-  router.post('/:id/respond', guards.requireRole('artisan'), async (req, res) => {
+  router.post('/:id/respond', guards.requireProvider, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
     await service.respond(userId, id, schema.respondSchema.parse(req.body));

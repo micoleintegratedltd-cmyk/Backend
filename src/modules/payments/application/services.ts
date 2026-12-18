@@ -8,11 +8,13 @@ import type { IdentityApi } from '../../identity/index.js';
 import { PrismaLedgerRepository } from '../infrastructure/prisma-ledger-repository.js';
 import { PrismaBankAccountRepository } from '../infrastructure/prisma-bank-account-repository.js';
 import { PrismaCardRefundRepository } from '../infrastructure/prisma-card-refund-repository.js';
+import { PrismaFeeRateRepository } from '../infrastructure/prisma-fee-rate-repository.js';
 import { PrismaPaymentRepository } from '../infrastructure/prisma-payment-repository.js';
 import { PrismaPayoutRepository } from '../infrastructure/prisma-payout-repository.js';
 import { BankAccountService } from './bank-account-service.js';
 import { EarningsService } from './earnings-service.js';
 import { EscrowService } from './escrow-service.js';
+import { FeeService } from './fee-service.js';
 import { Ledger } from './ledger.js';
 import { PaymentService } from './payment-service.js';
 import { PayoutService } from './payout-service.js';
@@ -29,7 +31,6 @@ export interface PaymentsDependencies {
   gateway: PaymentGateway | null;
   // A backup bank list for when Payaza's own list fails. Null in live mode.
   fallbackBanks: BankDirectory | null;
-  commissionPercent: number;
   decisions: DecisionLog;
   appUrl: string;
 }
@@ -41,6 +42,7 @@ export interface PaymentsServices {
   escrow: EscrowService;
   banking: BankAccountService;
   earnings: EarningsService;
+  fees: FeeService;
 }
 
 export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServices {
@@ -69,6 +71,12 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
     clock,
     deps.fallbackBanks,
   );
+  const fees = new FeeService({
+    db,
+    rates: new PrismaFeeRateRepository(db),
+    identity: deps.identity,
+    decisions: deps.decisions,
+  });
   const escrow = new EscrowService({
     db,
     ledger,
@@ -79,7 +87,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
     events,
     clock,
     logger,
-    commissionPercent: deps.commissionPercent,
+    fees,
   });
   return {
     ledger,
@@ -100,5 +108,6 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
     escrow,
     banking,
     earnings: new EarningsService(ledger, payoutRepo, clock),
+    fees,
   };
 }

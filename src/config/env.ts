@@ -66,8 +66,6 @@ const envSchema = z.object({
     .regex(/^\d{6}$/, 'must be 6 digits')
     .optional(),
 
-  PLATFORM_COMMISSION_PERCENT: z.coerce.number().min(0).max(50).default(0),
-
   // "off" until a Firebase project is set up. The key is the service account's private_key.
   PUSH_PROVIDER: z.enum(['fcm', 'off']).default('off'),
   FCM_PROJECT_ID: z.string().min(1).optional(),

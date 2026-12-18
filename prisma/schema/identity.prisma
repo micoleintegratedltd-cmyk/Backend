@@ -3,6 +3,7 @@ enum Role {
   artisan
   sme
   agency
+  agency_staff
   vendor
   field_verifier
   admin

@@ -1,3 +1,4 @@
+import type { FeeRate } from '../domain/fees.js';
 import type { BankAccount, Payment, Payout } from '../domain/payment.js';
 
 export const toPaymentView = (payment: Payment, checkoutAvailable: boolean) => ({
@@ -38,4 +39,11 @@ export const toPayoutView = (payout: Payout, forAdmin = false) => ({
   ...(forAdmin
     ? { recipientId: payout.recipientId, attempts: payout.attempts, lastError: payout.lastError }
     : {}),
+});
+
+export const toFeeView = (rate: FeeRate) => ({
+  payee: rate.payee,
+  percent: rate.basisPoints / 100,
+  updatedBy: rate.updatedBy,
+  updatedAt: rate.updatedAt,
 });

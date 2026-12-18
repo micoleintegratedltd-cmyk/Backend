@@ -1,4 +1,5 @@
 import type { Kobo } from '../../../shared/kernel/index.js';
+import type { FeePayee, FeeRate } from './fees.js';
 import type { AccountRef, JournalDraft, PostingLine } from './ledger.js';
 import type {
   BankAccount,
@@ -99,4 +100,11 @@ export interface CardRefundRepository {
 export interface BankAccountRepository {
   find(userId: string): Promise<BankAccount | null>;
   save(account: BankAccount): Promise<BankAccount>;
+}
+
+export interface FeeRateRepository {
+  list(): Promise<FeeRate[]>;
+  // The payee's rate in basis points; 0 when it was never set.
+  basisPoints(payee: FeePayee): Promise<number>;
+  set(payee: FeePayee, basisPoints: number, adminId: string): Promise<FeeRate>;
 }

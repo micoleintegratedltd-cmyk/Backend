@@ -63,7 +63,7 @@ export function projectRoutes(services: ProjectsServices, guards: AuthGuards): R
 export function requestRoutes(services: ProjectsServices, guards: AuthGuards): Router {
   const router = Router();
   const { requests, views } = services;
-  router.use(guards.authenticate, guards.requireRole('artisan'));
+  router.use(guards.authenticate, guards.requireProvider);
 
   router.get('/', async (req, res) => {
     const { status } = schema.requestFilter.parse(req.query);

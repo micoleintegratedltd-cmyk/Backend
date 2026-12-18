@@ -1,6 +1,6 @@
 import type { RouteMount } from '../../container.js';
 import { createIdentityServices, type IdentityDependencies } from './application/services.js';
-import { NotFoundError, type AuthContext } from '../../shared/kernel/index.js';
+import { NotFoundError, type AuthContext, type Role } from '../../shared/kernel/index.js';
 import { Email } from './domain/email.js';
 import type { User } from './domain/user.js';
 import { createAuthGuards, type AuthGuards } from './http/guards.js';
@@ -18,7 +18,7 @@ export interface UserSummary {
   email: string;
   phone: string | null;
   phoneVerified: boolean;
-  roles: string[];
+  roles: Role[];
   status: 'pending_verification' | 'active' | 'suspended' | 'deleted';
   emailVerified: boolean;
   createdAt: Date;

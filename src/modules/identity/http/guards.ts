@@ -1,11 +1,18 @@
 import type { RequestHandler } from 'express';
-import { ForbiddenError, UnauthorizedError, type Role } from '../../../shared/kernel/index.js';
+import {
+  ForbiddenError,
+  PROVIDER_ROLES,
+  UnauthorizedError,
+  type Role,
+} from '../../../shared/kernel/index.js';
 import type { SessionService } from '../application/session-service.js';
 
 export interface AuthGuards {
   authenticate: RequestHandler;
   optionalAuth: RequestHandler;
   requireRole(...roles: Role[]): RequestHandler;
+  // An artisan, a sole business or an agency.
+  requireProvider: RequestHandler;
 }
 
 const bearer = (header: string | undefined): string | null => {
@@ -41,5 +48,13 @@ export function createAuthGuards(sessions: SessionService): AuthGuards {
       next();
     };
 
-  return { authenticate, optionalAuth, requireRole };
+  const requireProvider: RequestHandler = (req, _res, next) => {
+    if (!req.auth) throw new UnauthorizedError();
+    if (!(PROVIDER_ROLES as readonly (Role | null)[]).includes(req.auth.role)) {
+      throw new ForbiddenError('role_required', 'Switch to your artisan or business account to do this.');
+    }
+    next();
+  };
+
+  return { authenticate, optionalAuth, requireRole, requireProvider };
 }

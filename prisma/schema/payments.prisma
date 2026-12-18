@@ -199,3 +199,25 @@ model CardRefund {
   @@map("card_refunds")
   @@schema("payments")
 }
+
+// Who AskMico takes a fee from when money is released to them.
+enum FeePayee {
+  artisan
+  sole_business
+  agency
+  vendor
+
+  @@schema("payments")
+}
+
+// AskMico's fee for each kind of payee, in basis points (800 is 8%). Admin changes it; every change is a signed
+// admin decision.
+model FeeRate {
+  payee       FeePayee @id
+  basisPoints Int      @default(0) @map("basis_points")
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("fee_rates")
+  @@schema("payments")
+}
