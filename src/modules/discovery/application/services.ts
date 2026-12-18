@@ -3,6 +3,7 @@ import type { Logger } from '../../../shared/http/logger.js';
 import type { Clock } from '../../../shared/kernel/index.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { ArtisansApi } from '../../artisans/index.js';
+import type { BusinessesApi } from '../../businesses/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { CustomersApi } from '../../customers/index.js';
 import {
@@ -10,6 +11,9 @@ import {
   PrismaSavedProviderRepository,
 } from '../infrastructure/prisma-customer-repositories.js';
 import { PrismaListingRepository } from '../infrastructure/prisma-listing-repository.js';
+import { PrismaPageStatRepository } from '../infrastructure/prisma-page-stat-repository.js';
+import { ListingSources } from './listing-sources.js';
+import { PageStatsService } from './page-stats-service.js';
 import { ProjectionService } from './projection-service.js';
 import { ProviderService } from './provider-service.js';
 import { SearchService } from './search-service.js';
@@ -20,6 +24,7 @@ export interface DiscoveryDependencies {
   logger: Logger;
   uploads: Uploads;
   artisans: ArtisansApi;
+  businesses: BusinessesApi;
   catalog: CatalogApi;
   customers: CustomersApi;
 }
@@ -28,27 +33,33 @@ export interface DiscoveryServices {
   projection: ProjectionService;
   search: SearchService;
   providers: ProviderService;
+  pageStats: PageStatsService;
 }
 
 export function createDiscoveryServices(deps: DiscoveryDependencies): DiscoveryServices {
-  const { db, clock, logger, uploads, artisans, catalog, customers } = deps;
+  const { db, clock, logger, uploads, catalog, customers } = deps;
   const listings = new PrismaListingRepository(db);
+  const sources = new ListingSources(deps.artisans, deps.businesses, clock);
+  const pageStats = new PageStatsService(new PrismaPageStatRepository(db), clock, logger);
   const search = new SearchService(
     listings,
     new PrismaRecentSearchRepository(db),
     catalog,
     customers,
+    pageStats,
     uploads,
     clock,
   );
   return {
-    projection: new ProjectionService(listings, artisans, catalog, logger),
+    projection: new ProjectionService(listings, sources, catalog, logger),
     search,
+    pageStats,
     providers: new ProviderService(
       listings,
       new PrismaSavedProviderRepository(db),
-      artisans,
+      sources,
       search,
+      pageStats,
       uploads,
       clock,
     ),

@@ -23,6 +23,10 @@ export interface EarningsSummary {
   }[];
 }
 
+// Lagos is an hour ahead of UTC all year round.
+const LAGOS_OFFSET_MS = 60 * 60 * 1000;
+const STATEMENT_LINES = 2000;
+
 // A provider's money: what they earned, what was paid out and what's still to come.
 export class EarningsService {
   constructor(
@@ -62,6 +66,32 @@ export class EarningsService {
       transactions: lines.map((line) => ({
         id: line.journalId,
         kind: line.amount > 0 ? 'earning' : 'payout',
+        jobId: line.jobId,
+        description: line.memo,
+        amountKobo: line.amount,
+        createdAt: line.createdAt,
+      })),
+    };
+  }
+
+  // Every earning and payout in one Lagos calendar month, like '2026-11', oldest first, for the monthly
+  // statement download.
+  async statement(userId: string, month: string) {
+    const [year, monthIndex] = month.split('-').map(Number) as [number, number];
+    const from = new Date(Date.UTC(year, monthIndex - 1, 1) - LAGOS_OFFSET_MS);
+    const to = new Date(Date.UTC(year, monthIndex, 1) - LAGOS_OFFSET_MS - 1);
+    const account = accounts.providerPayable(userId);
+    const [totals, lines] = await Promise.all([
+      this.ledger.repository.totals(account, { from, to }),
+      this.ledger.repository.statement(account, { from, to, limit: STATEMENT_LINES }),
+    ]);
+    return {
+      month,
+      earnedKobo: totals.added,
+      paidOutKobo: totals.removed,
+      lines: lines.reverse().map((line) => ({
+        id: line.journalId,
+        kind: line.amount > 0 ? ('earning' as const) : ('payout' as const),
         jobId: line.jobId,
         description: line.memo,
         amountKobo: line.amount,

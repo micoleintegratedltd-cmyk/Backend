@@ -47,6 +47,9 @@ export function createDiscoveryModule(
   deps.events.subscribe('artisans.listing_changed', ({ userId }) =>
     services.projection.refreshQuietly(userId),
   );
+  deps.events.subscribe('businesses.listing_changed', ({ ownerId }) =>
+    services.projection.refreshQuietly(ownerId),
+  );
   deps.events.subscribe('artisans.kyc_completed', ({ userId }) => services.projection.refreshQuietly(userId));
   deps.events.subscribe('identity.account_status_changed', ({ userId }) =>
     services.projection.refreshQuietly(userId),

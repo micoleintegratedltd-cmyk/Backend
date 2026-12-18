@@ -47,3 +47,5 @@ export const providerParam = z.object({ id: z.uuid() });
 export const compareQuery = z.object({ ids: csv(z.uuid()).pipe(z.array(z.uuid()).min(2).max(MAX_COMPARE)) });
 
 export const savedQuery = z.object({ category: z.string().trim().max(80).optional() });
+
+export const statsQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });

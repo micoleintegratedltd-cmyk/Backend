@@ -1,19 +1,19 @@
 import type { Logger } from '../../../shared/http/logger.js';
-import type { ArtisansApi } from '../../artisans/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import { searchDocument } from '../domain/listing.js';
 import type { ListingRepository } from '../domain/repositories.js';
+import type { ListingSources } from './listing-sources.js';
 
-// Keeps the search copy of each artisan in sync with their real profile.
+// Keeps the search copy of each artisan and business in sync with their real profile.
 export class ProjectionService {
   constructor(
     private readonly listings: ListingRepository,
-    private readonly artisans: ArtisansApi,
+    private readonly sources: ListingSources,
     private readonly catalog: CatalogApi,
     private readonly logger: Logger,
   ) {}
 
-  // A customer reviewed the artisan, so their rating changed.
+  // A customer reviewed the provider, so their rating changed.
   recordRating(providerId: string, rating: number, reviewCount: number, at: Date): Promise<void> {
     return this.listings.setRating(providerId, Math.round(rating * 10) / 10, reviewCount, at);
   }
@@ -23,7 +23,7 @@ export class ProjectionService {
   }
 
   async refresh(providerId: string): Promise<void> {
-    const listing = await this.artisans.getListing(providerId);
+    const listing = await this.sources.listing(providerId);
     if (!listing) {
       await this.listings.remove(providerId);
       return;
@@ -32,12 +32,14 @@ export class ProjectionService {
       listing.categoryId ? this.catalog.getCategory(listing.categoryId) : null,
       this.catalog.getServices(listing.serviceIds),
     ]);
-    const serviceNames = [...services.map((service) => service.name), ...listing.customServices];
+    const serviceNames = [
+      ...new Set([...services.map((service) => service.name), ...listing.extraServiceNames]),
+    ];
     await this.listings.upsert({
       providerId,
       fullName: listing.fullName,
       photoKey: listing.photoKey,
-      providerType: 'individual_artisan',
+      providerType: listing.providerType,
       categoryId: category?.id ?? null,
       categorySlug: category?.slug ?? null,
       categoryName: category?.name ?? null,
@@ -67,7 +69,7 @@ export class ProjectionService {
     });
   }
 
-  // Runs when an artisan changes something. If the refresh fails we log it instead of failing the artisan's
+  // Runs when a provider changes something. If the refresh fails we log it instead of failing the provider's
   // request; a rebuild fixes it later.
   async refreshQuietly(providerId: string): Promise<void> {
     try {
@@ -77,9 +79,9 @@ export class ProjectionService {
     }
   }
 
-  // Refreshes every artisan who should be in search and removes anyone who shouldn't be there anymore.
+  // Refreshes every provider who should be in search and removes anyone who shouldn't be there anymore.
   async rebuild(): Promise<{ listed: number; removed: number }> {
-    const ids = await this.artisans.listableIds();
+    const ids = await this.sources.listableIds();
     for (const id of ids) await this.refresh(id);
     const removed = await this.listings.removeAllExcept(ids);
     return { listed: ids.length, removed };

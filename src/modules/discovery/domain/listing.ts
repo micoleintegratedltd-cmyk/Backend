@@ -82,6 +82,10 @@ const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
 // The weekday and HH:MM time in Lagos. Lagos is UTC+1 all year, with no daylight saving.
+// The Lagos calendar date, like 2026-12-18, for counting things per day.
+export const lagosDate = (now: Date): string =>
+  new Date(now.getTime() + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
+
 export function lagosClock(now: Date): { day: string; time: string } {
   const local = new Date(now.getTime() + LAGOS_OFFSET_MS);
   return {

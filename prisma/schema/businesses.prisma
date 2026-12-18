@@ -1,0 +1,127 @@
+enum BusinessType {
+  sole
+  agency
+
+  @@schema("businesses")
+}
+
+enum BusinessStatus {
+  draft
+  live
+  suspended
+
+  @@schema("businesses")
+}
+
+enum BusinessServiceStatus {
+  draft
+  live
+  returned
+  rejected
+
+  @@schema("businesses")
+}
+
+enum PriceUnit {
+  per_job
+  per_visit
+  per_hour
+  per_day
+  per_home
+  per_room
+  per_apartment
+  per_square_metre
+
+  @@schema("businesses")
+}
+
+// A sole business or agency, owned by one AskMico account. The owner's user id is the provider id on every
+// project, job and payout. Contact details and the street address are encrypted.
+model Business {
+  ownerId         String         @id @map("owner_id") @db.Uuid
+  type            BusinessType
+  name            String?
+  logoKey         String?        @map("logo_key")
+  description     String?
+  categoryId      String?        @map("category_id") @db.Uuid
+  foundedYear     Int?           @map("founded_year")
+  phoneCipher     Bytes?         @map("phone_cipher")
+  emailCipher     Bytes?         @map("email_cipher")
+  addressCipher   Bytes?         @map("address_cipher")
+  baseState       String?        @map("base_state")
+  baseArea        String?        @map("base_area")
+  baseLatitude    Float?         @map("base_latitude")
+  baseLongitude   Float?         @map("base_longitude")
+  serviceAreas    String[]       @default([]) @map("service_areas")
+  travelRadiusKm  Int?           @map("travel_radius_km")
+  travelStateWide Boolean        @default(false) @map("travel_state_wide")
+  workingHours    Json?          @map("working_hours")
+  status          BusinessStatus @default(draft)
+  publishedAt     DateTime?      @map("published_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  services        BusinessService[]
+  portfolio       BusinessPortfolioPhoto[]
+
+  @@index([status])
+  @@map("businesses")
+  @@schema("businesses")
+}
+
+// One priced service on the business page, under a catalog category and subcategory. It goes live when the
+// owner publishes it; admin can return it for changes or reject it afterwards.
+model BusinessService {
+  id            String                @id @db.Uuid
+  ownerId       String                @map("owner_id") @db.Uuid
+  categoryId    String                @map("category_id") @db.Uuid
+  serviceId     String                @map("service_id") @db.Uuid
+  title         String
+  description   String?
+  included      String[]              @default([])
+  startingPrice Int?                  @map("starting_price")
+  priceUnit     PriceUnit?            @map("price_unit")
+  duration      String?
+  serviceAreas  String[]              @default([]) @map("service_areas")
+  status        BusinessServiceStatus @default(draft)
+  reviewNote    String?               @map("review_note")
+  reviewedAt    DateTime?             @map("reviewed_at") @db.Timestamptz(6)
+  publishedAt   DateTime?             @map("published_at") @db.Timestamptz(6)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  business      Business              @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade)
+  photos        BusinessServicePhoto[]
+
+  @@index([ownerId, status])
+  @@index([status, publishedAt])
+  @@map("services")
+  @@schema("businesses")
+}
+
+// A photo of the business's own work, shown under one of its services.
+model BusinessServicePhoto {
+  id        String          @id @db.Uuid
+  serviceId String          @map("service_id") @db.Uuid
+  key       String
+  sortOrder Int             @map("sort_order")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  service   BusinessService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, sortOrder])
+  @@map("service_photos")
+  @@schema("businesses")
+}
+
+// A photo of past work on the business page.
+model BusinessPortfolioPhoto {
+  id        String   @id @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  key       String
+  caption   String?
+  sortOrder Int      @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  business  Business @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade)
+
+  @@index([ownerId, sortOrder])
+  @@map("portfolio_photos")
+  @@schema("businesses")
+}

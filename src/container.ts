@@ -8,6 +8,7 @@ import {
   type KycProvider,
 } from './modules/artisans/index.js';
 import { createAuditModule, type AuditModule } from './modules/audit/index.js';
+import { createBusinessesModule, type BusinessesModule } from './modules/businesses/index.js';
 import { createCatalogModule, type CatalogModule } from './modules/catalog/index.js';
 import { createCustomersModule, type CustomersModule } from './modules/customers/index.js';
 import { createDiscoveryModule, type DiscoveryModule } from './modules/discovery/index.js';
@@ -78,6 +79,7 @@ export interface Container {
   catalog: CatalogModule;
   customers: CustomersModule;
   artisans: ArtisansModule;
+  businesses: BusinessesModule;
   discovery: DiscoveryModule;
   payments: PaymentsModule;
   projects: ProjectsModule;
@@ -181,6 +183,18 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     catalog: catalog.api,
   });
 
+  const businesses = createBusinessesModule({
+    db,
+    crypto,
+    clock,
+    events,
+    uploads,
+    decisions,
+    guards: identity.guards,
+    identity: identity.api,
+    catalog: catalog.api,
+  });
+
   const discovery = createDiscoveryModule({
     db,
     clock,
@@ -189,6 +203,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     uploads,
     guards: identity.guards,
     artisans: artisans.api,
+    businesses: businesses.api,
     catalog: catalog.api,
     customers: customers.api,
   });
@@ -322,6 +337,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     catalog,
     customers,
     artisans,
+    businesses,
     discovery,
     payments,
     projects,
@@ -338,6 +354,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       // at /artisans/me/requests too.
       ...projects.routes,
       ...artisans.routes,
+      ...businesses.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,

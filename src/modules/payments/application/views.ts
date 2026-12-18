@@ -47,3 +47,29 @@ export const toFeeView = (rate: FeeRate) => ({
   updatedBy: rate.updatedBy,
   updatedAt: rate.updatedAt,
 });
+
+// One CSV cell. Text that a spreadsheet could read as a formula is prefixed with an apostrophe.
+const csvCell = (value: string | number | null): string => {
+  if (value === null) return '';
+  if (typeof value === 'number') return String(value);
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+// A month of statement lines as CSV, amounts in naira.
+export function toStatementCsv(
+  lines: {
+    createdAt: Date;
+    kind: string;
+    jobId: string | null;
+    description: string | null;
+    amountKobo: number;
+  }[],
+): string {
+  const rows = lines.map((line) =>
+    [line.createdAt.toISOString(), line.kind, line.jobId, line.description, line.amountKobo / 100]
+      .map(csvCell)
+      .join(','),
+  );
+  return ['date,type,job,description,amount_naira', ...rows].join('\n') + '\n';
+}

@@ -30,6 +30,7 @@ const APP_SCHEMAS = [
   'disputes',
   'messaging',
   'notifications',
+  'businesses',
 ];
 
 export interface Harness {
@@ -62,7 +63,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
   const push = new InMemoryPush();
   const config = toAppConfig(loadEnv());
   const container = buildContainer(config, {
-    logger: pino({ level: 'silent' }),
+    logger: pino({ level: process.env.TEST_LOG ?? 'silent' }),
     passwordOptions: { memoryCost: 8192, timeCost: 1, parallelism: 1 },
     mailer,
     sms,

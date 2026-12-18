@@ -30,3 +30,8 @@ export const feeSchema = z.object({
     .max(MAX_FEE_BASIS_POINTS / 100)
     .refine((value) => Number.isInteger(Math.round(value * 1e6) / 1e4), 'Use at most two decimal places.'),
 });
+
+export const statementQuery = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM, like 2026-11.'),
+  format: z.enum(['json', 'csv']).default('json'),
+});

@@ -23,6 +23,12 @@ export function discoveryRoutes(services: DiscoveryServices, guards: AuthGuards)
     res.status(204).end();
   });
 
+  // How often the signed-in provider's page was opened and how often they showed up in search.
+  router.get('/me/stats', guards.authenticate, guards.requireProvider, async (req, res) => {
+    const { days } = schema.statsQuery.parse(req.query);
+    res.json({ data: await services.pageStats.lastDays(currentAuth(req).userId, days) });
+  });
+
   router.get('/providers/:id', guards.optionalAuth, async (req, res) => {
     const { id } = schema.providerParam.parse(req.params);
     res.json({ data: await services.providers.profile(id, req.auth) });

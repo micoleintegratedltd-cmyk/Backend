@@ -2,6 +2,7 @@ import type { AuthContext, Clock, GeoPoint } from '../../../shared/kernel/index.
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { CustomersApi } from '../../customers/index.js';
+import type { PageStatsService } from './page-stats-service.js';
 import {
   DEFAULT_RESULT_COUNT,
   type Availability,
@@ -54,6 +55,7 @@ export class SearchService {
     private readonly recent: RecentSearchRepository,
     private readonly catalog: CatalogApi,
     private readonly customers: CustomersApi,
+    private readonly pageStats: PageStatsService,
     private readonly uploads: Uploads,
     private readonly clock: Clock,
   ) {}
@@ -95,6 +97,7 @@ export class SearchService {
       now: this.clock.now(),
     };
     const hits = await this.listings.search(criteria);
+    await this.pageStats.recordAppearances(hits.map((hit) => hit.listing.providerId));
 
     if (auth?.role === 'customer' && (criteria.text || category)) {
       await this.recent.record(

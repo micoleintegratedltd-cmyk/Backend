@@ -27,6 +27,11 @@ export const listFilter = z.object({
   projectId: z.uuid().optional(),
 });
 
+// The quotes list groups quotes the way the provider thinks of them.
+export const quoteListFilter = z.object({
+  status: z.enum(['open', 'accepted', 'closed', 'all']).default('all'),
+});
+
 export const adminSearch = z.object({
   status: z.enum(JOB_STATUSES).optional(),
   // A booking reference like JB-7F3A91C2, or just its last eight characters.

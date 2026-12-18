@@ -23,6 +23,7 @@ export { PublicBankList } from './infrastructure/public-bank-list.js';
 export type { EarningsSummary } from './application/earnings-service.js';
 export { accounts, outgoingByAccount, toPostingLines, type JournalDraft } from './domain/ledger.js';
 export { allocateRefund } from './domain/payment.js';
+export { toStatementCsv } from './application/views.js';
 
 export type PaymentSummary = Pick<
   Payment,

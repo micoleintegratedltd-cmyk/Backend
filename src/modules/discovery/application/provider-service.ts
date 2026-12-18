@@ -5,19 +5,21 @@ import {
   type Clock,
 } from '../../../shared/kernel/index.js';
 import type { Uploads } from '../../../shared/storage/index.js';
-import type { ArtisansApi } from '../../artisans/index.js';
 import { MAX_COMPARE, nextAvailable, type SearchHit } from '../domain/listing.js';
 import type { ListingRepository, SavedProviderRepository } from '../domain/repositories.js';
+import type { ListingSources } from './listing-sources.js';
+import type { PageStatsService } from './page-stats-service.js';
 import type { SearchService } from './search-service.js';
 import { toProviderCard } from './views.js';
 
-// An artisan's public profile, comparing artisans side by side, and a customer's saved artisans.
+// A provider's public page, comparing providers side by side, and a customer's saved providers.
 export class ProviderService {
   constructor(
     private readonly listings: ListingRepository,
     private readonly saved: SavedProviderRepository,
-    private readonly artisans: ArtisansApi,
+    private readonly sources: ListingSources,
     private readonly search: SearchService,
+    private readonly pageStats: PageStatsService,
     private readonly uploads: Uploads,
     private readonly clock: Clock,
   ) {}
@@ -27,7 +29,11 @@ export class ProviderService {
     const [hit] = await this.listings.findMany([providerId], origin.point);
     if (!hit) throw new NotFoundError('Provider');
     const { listing } = hit;
-    const portfolio = await this.artisans.portfolio(providerId);
+    const [portfolio, offerings] = await Promise.all([
+      this.sources.portfolio(providerId, listing.providerType),
+      this.sources.offerings(providerId, listing.providerType),
+    ]);
+    if (auth?.userId !== providerId) await this.pageStats.recordView(providerId);
     return {
       ...(await toProviderCard(this.uploads, hit)),
       yearsOfExperience: listing.yearsOfExperience,
@@ -35,6 +41,13 @@ export class ProviderService {
       responseMinutes: null,
       bio: listing.bio,
       services: listing.serviceNames,
+      // The priced services on a business page; empty for artisans.
+      offerings: await Promise.all(
+        offerings.map(async ({ photoKeys, ...offering }) => ({
+          ...offering,
+          photoUrls: await Promise.all(photoKeys.map((key) => this.uploads.downloadUrl(key))),
+        })),
+      ),
       portfolio: await Promise.all(
         portfolio.map(async (photo) => ({
           id: photo.id,

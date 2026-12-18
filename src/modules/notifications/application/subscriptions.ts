@@ -156,6 +156,22 @@ export function subscribeNotifications(deps: {
     ]),
   );
 
+  events.subscribe('businesses.service_reviewed', (event) =>
+    notifier.later(() => [
+      draft(
+        event.ownerId,
+        'provider',
+        event.decision === 'returned' ? 'service_returned' : 'service_rejected',
+        event.decision === 'returned' ? 'Your service needs changes' : 'Your service was rejected',
+        event.decision === 'returned'
+          ? `"${event.title}" is off your business page until you fix it: ${event.note}`
+          : `"${event.title}" was removed from your business page: ${event.note}`,
+        { serviceId: event.serviceId },
+        ['email'],
+      ),
+    ]),
+  );
+
   events.subscribe('disputes.opened', (event) =>
     notifier.later(() => {
       const data = { jobId: event.jobId, caseId: event.caseId };

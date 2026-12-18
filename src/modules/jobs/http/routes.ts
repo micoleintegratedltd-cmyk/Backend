@@ -35,6 +35,35 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     });
   });
 
+  // Every job the provider has quoted, with its latest quote, newest first. Registered before /:id.
+  router.get('/quotes', provider, async (req, res) => {
+    const auth = currentAuth(req);
+    const { status } = schema.quoteListFilter.parse(req.query);
+    const groups = {
+      open: ['sent', 'changes_requested'],
+      accepted: ['accepted'],
+      closed: ['rejected', 'superseded'],
+      all: null,
+    } as const;
+    const list = await jobs.list(auth.userId, 'provider', 'all');
+    const latest = await context.quotes.latest(list.map((job) => job.id));
+    const wanted = groups[status] as readonly string[] | null;
+    const quoted = list
+      .filter((job) => latest.has(job.id) && (!wanted || wanted.includes(latest.get(job.id)!.status)))
+      .sort((a, b) => latest.get(b.id)!.sentAt.getTime() - latest.get(a.id)!.sentAt.getTime());
+    res.json({
+      data: await Promise.all(
+        quoted.map(async (job) => {
+          const quote = latest.get(job.id)!;
+          return {
+            ...(await toJobSummary(context, job, 'provider', quote, undefined)),
+            sentAt: quote.sentAt,
+          };
+        }),
+      ),
+    });
+  });
+
   // The home screen for whoever is signed in. Registered before /:id so it isn't read as a job id.
   router.get('/dashboard', async (req, res) => {
     const auth = currentAuth(req);

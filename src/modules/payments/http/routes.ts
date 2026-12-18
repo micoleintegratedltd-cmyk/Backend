@@ -3,7 +3,13 @@ import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { PaymentsServices } from '../application/services.js';
 import type { Payment } from '../domain/payment.js';
-import { toBankAccountView, toFeeView, toPaymentView, toPayoutView } from '../application/views.js';
+import {
+  toBankAccountView,
+  toFeeView,
+  toPaymentView,
+  toPayoutView,
+  toStatementCsv,
+} from '../application/views.js';
 import * as schema from './schemas.js';
 
 // /payments: a customer paying into escrow through Payaza's checkout.
@@ -73,6 +79,17 @@ export function bankingRoutes(services: PaymentsServices, guards: AuthGuards): R
   router.get('/earnings', guards.requireProvider, async (req, res) => {
     const { period } = schema.earningsQuery.parse(req.query);
     res.json({ data: await services.earnings.forPeriod(currentAuth(req).userId, period) });
+  });
+
+  // One month of earnings and payouts, as JSON or as a CSV file to download.
+  router.get('/statements', guards.requireProvider, async (req, res) => {
+    const { month, format } = schema.statementQuery.parse(req.query);
+    const statement = await services.earnings.statement(currentAuth(req).userId, month);
+    if (format === 'json') {
+      res.json({ data: statement });
+      return;
+    }
+    res.type('text/csv').attachment(`askmico-statement-${month}.csv`).send(toStatementCsv(statement.lines));
   });
 
   return router;

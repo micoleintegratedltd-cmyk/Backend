@@ -34,3 +34,15 @@ export interface RecentSearchRepository {
   list(customerId: string, limit: number): Promise<RecentSearch[]>;
   clear(customerId: string): Promise<void>;
 }
+
+export interface PageStatTotals {
+  views: number;
+  appearances: number;
+}
+
+export interface PageStatRepository {
+  // Days are Lagos calendar days, written as YYYY-MM-DD.
+  addView(providerId: string, day: string): Promise<void>;
+  addAppearances(providerIds: string[], day: string): Promise<void>;
+  totals(providerId: string, fromDay: string, toDay: string): Promise<PageStatTotals>;
+}

@@ -86,3 +86,16 @@ model ProviderStats {
   @@map("provider_stats")
   @@schema("discovery")
 }
+
+// How often a provider's page was opened and how often they showed up in search, one row per provider per
+// Lagos day.
+model ProviderPageStat {
+  providerId  String   @map("provider_id") @db.Uuid
+  day         DateTime @db.Date
+  views       Int      @default(0)
+  appearances Int      @default(0)
+
+  @@id([providerId, day])
+  @@map("provider_page_stats")
+  @@schema("discovery")
+}
