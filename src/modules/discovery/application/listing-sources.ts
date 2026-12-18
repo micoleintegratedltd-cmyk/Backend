@@ -1,7 +1,7 @@
 import type { Clock, GeoPoint } from '../../../shared/kernel/index.js';
 import type { ArtisansApi } from '../../artisans/index.js';
 import type { BusinessesApi, PublicOffering } from '../../businesses/index.js';
-import type { ProviderType, WorkingDay } from '../domain/listing.js';
+import type { ListingPlan, ProviderType, WorkingDay } from '../domain/listing.js';
 
 // One provider as the artisans or businesses module describes them, ready to copy into search.
 export interface SourceListing {
@@ -25,6 +25,7 @@ export interface SourceListing {
   verified: boolean;
   verifiedAt: Date | null;
   idVerified: boolean;
+  plan: ListingPlan;
   memberSince: Date;
 }
 
@@ -44,7 +45,7 @@ export class ListingSources {
     ]);
     if (artisan) {
       const { userId: _id, customServices, ...rest } = artisan;
-      return { ...rest, providerType: 'individual_artisan', extraServiceNames: customServices };
+      return { ...rest, providerType: 'individual_artisan', extraServiceNames: customServices, plan: 'free' };
     }
     if (!business) return null;
     return {
@@ -71,6 +72,7 @@ export class ListingSources {
       verifiedAt: business.verifiedAt,
       // The owner's identity is checked as part of the business's verification case.
       idVerified: business.verifiedAt !== null,
+      plan: business.plan,
       memberSince: business.memberSince,
     };
   }

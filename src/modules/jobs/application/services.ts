@@ -7,6 +7,7 @@ import type { CatalogApi } from '../../catalog/index.js';
 import type { DiscoveryApi } from '../../discovery/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { PaymentsApi } from '../../payments/index.js';
+import type { SubscriptionsApi } from '../../subscriptions/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
 import { PrismaChangeRepository } from '../infrastructure/prisma-change-repository.js';
 import { PrismaJobRepository } from '../infrastructure/prisma-job-repository.js';
@@ -31,6 +32,7 @@ export interface JobsDependencies {
   discovery: DiscoveryApi;
   projects: ProjectsApi;
   payments: PaymentsApi;
+  subscriptions: SubscriptionsApi;
   decisions: DecisionLog;
 }
 

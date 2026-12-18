@@ -63,6 +63,7 @@ model LedgerEntry {
 enum PaymentPurpose {
   deposit
   top_up
+  subscription
 
   @@schema("payments")
 }
@@ -78,12 +79,13 @@ enum PaymentStatus {
   @@schema("payments")
 }
 
-// Money a customer owes into a job's escrow: the deposit when they accept a quote, or a top-up when the
-// price goes up. They pay on Payaza's checkout, by card or by transfer.
+// Money someone owes: a customer's deposit or top-up into a job's escrow, or a business paying for its premium plan.
+// They pay on Payaza's checkout, by card or by transfer. A payment is for a job or for an invoice, never both.
 model Payment {
   id                String         @id @db.Uuid
   reference         String         @unique
-  jobId             String         @map("job_id") @db.Uuid
+  jobId             String?        @map("job_id") @db.Uuid
+  invoiceId         String?        @map("invoice_id") @db.Uuid
   payerId           String         @map("payer_id") @db.Uuid
   purpose           PaymentPurpose
   description       String
@@ -100,6 +102,7 @@ model Payment {
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([jobId, createdAt])
+  @@index([invoiceId])
   @@index([payerId, createdAt(sort: Desc)])
   @@index([status, createdAt])
   @@map("payments")
@@ -187,7 +190,7 @@ model CardRefund {
   id         String       @id @db.Uuid
   paymentId  String       @map("payment_id") @db.Uuid
   customerId String       @map("customer_id") @db.Uuid
-  jobId      String       @map("job_id") @db.Uuid
+  jobId      String?      @map("job_id") @db.Uuid
   amountKobo BigInt       @map("amount_kobo")
   status     RefundStatus @default(pending)
   lastError  String?      @map("last_error")

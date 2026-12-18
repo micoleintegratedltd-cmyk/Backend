@@ -3,6 +3,7 @@ import type { GeoPoint } from '../../../shared/kernel/index.js';
 import { TRAVEL_RADII_KM } from '../../artisans/index.js';
 import {
   lagosClock,
+  type ListingPlan,
   type ProviderListing,
   type SearchCriteria,
   type SearchHit,
@@ -46,6 +47,7 @@ interface ListingRow {
   verified: boolean;
   verified_at: Date | null;
   id_verified: boolean;
+  plan: string;
   rating: number;
   review_count: number;
   completed_jobs: number;
@@ -53,12 +55,17 @@ interface ListingRow {
   distance_m: number | null;
 }
 
+// Plus first, then Premium, then everyone else.
+const PLAN_RANK = Prisma.sql`CASE l.plan WHEN 'plus' THEN 2 WHEN 'premium' THEN 1 ELSE 0 END`;
+
+const toPlan = (plan: string): ListingPlan => (plan === 'plus' || plan === 'premium' ? plan : 'free');
+
 const COLUMNS = Prisma.sql`
   l.provider_id, l.full_name, l.photo_key, l.provider_type::text AS provider_type, l.category_id::text AS category_id,
   l.category_slug, l.category_name, l.service_ids::text[] AS service_ids, l.service_names, l.bio, l.years_of_experience,
   l.starting_price, l.working_hours, l.base_state, l.base_area, l.service_areas,
   ST_Y(l.location::geometry) AS latitude, ST_X(l.location::geometry) AS longitude,
-  l.travel_radius_km, l.travel_state_wide, l.verified, l.verified_at, l.id_verified,
+  l.travel_radius_km, l.travel_state_wide, l.verified, l.verified_at, l.id_verified, l.plan,
   l.rating, l.review_count, l.completed_jobs, l.member_since`;
 
 const geography = (point: GeoPoint) =>
@@ -93,6 +100,7 @@ const toHit = (row: ListingRow): SearchHit => ({
     verified: row.verified,
     verifiedAt: row.verified_at,
     idVerified: row.id_verified,
+    plan: toPlan(row.plan),
     rating: Number(row.rating),
     reviewCount: row.review_count,
     completedJobs: row.completed_jobs,
@@ -114,7 +122,7 @@ export class PrismaListingRepository implements ListingRepository {
         provider_id, full_name, photo_key, provider_type, category_id, category_slug, category_name,
         service_ids, service_names, bio, years_of_experience, starting_price, working_hours, working_days,
         base_state, base_area, service_areas, location, travel_radius_km, travel_state_wide,
-        verified, verified_at, id_verified, search_document, member_since, updated_at
+        verified, verified_at, id_verified, plan, search_document, member_since, updated_at
       ) VALUES (
         ${listing.providerId}::uuid, ${listing.fullName}, ${listing.photoKey},
         ${listing.providerType}::discovery.provider_type, ${listing.categoryId}::uuid, ${listing.categorySlug},
@@ -122,7 +130,7 @@ export class PrismaListingRepository implements ListingRepository {
         ${listing.yearsOfExperience}::int, ${listing.startingPrice}::int, ${JSON.stringify(listing.workingHours)}::jsonb,
         ${days}::text[], ${listing.baseState}, ${listing.baseArea}, ${listing.serviceAreas}::text[], ${location},
         ${listing.travelRadiusKm}::int, ${listing.travelStateWide}, ${listing.verified}, ${listing.verifiedAt},
-        ${listing.idVerified}, ${listing.searchDocument}, ${listing.memberSince}, now()
+        ${listing.idVerified}, ${listing.plan}, ${listing.searchDocument}, ${listing.memberSince}, now()
       )
       ON CONFLICT (provider_id) DO UPDATE SET
         full_name = EXCLUDED.full_name, photo_key = EXCLUDED.photo_key, provider_type = EXCLUDED.provider_type,
@@ -134,7 +142,7 @@ export class PrismaListingRepository implements ListingRepository {
         base_state = EXCLUDED.base_state, base_area = EXCLUDED.base_area, service_areas = EXCLUDED.service_areas,
         location = EXCLUDED.location, travel_radius_km = EXCLUDED.travel_radius_km,
         travel_state_wide = EXCLUDED.travel_state_wide, verified = EXCLUDED.verified,
-        verified_at = EXCLUDED.verified_at, id_verified = EXCLUDED.id_verified,
+        verified_at = EXCLUDED.verified_at, id_verified = EXCLUDED.id_verified, plan = EXCLUDED.plan,
         search_document = EXCLUDED.search_document, member_since = EXCLUDED.member_since, updated_at = now()`;
     await this.syncStats(listing.providerId);
   }
@@ -184,7 +192,7 @@ export class PrismaListingRepository implements ListingRepository {
       SELECT ${COLUMNS}, ${distance} AS distance_m
       FROM discovery.provider_listings l
       WHERE ${Prisma.join(where, ' AND ')}
-      ORDER BY l.verified DESC, l.rating DESC, distance_m ASC NULLS LAST, l.provider_id
+      ORDER BY ${PLAN_RANK} DESC, l.verified DESC, l.rating DESC, distance_m ASC NULLS LAST, l.provider_id
       LIMIT ${criteria.limit}`;
     return rows.map(toHit);
   }

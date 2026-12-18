@@ -58,6 +58,7 @@ export class ProjectionService {
       verified: listing.verified,
       verifiedAt: listing.verifiedAt,
       idVerified: listing.idVerified,
+      plan: listing.plan,
       memberSince: listing.memberSince,
       searchDocument: searchDocument([
         listing.fullName,

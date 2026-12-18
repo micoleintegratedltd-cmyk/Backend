@@ -128,6 +128,7 @@ export class PrismaBusinessRepository implements BusinessRepository {
       status: row.status,
       publishedAt: row.publishedAt,
       verifiedAt: row.verifiedAt,
+      plan: row.plan,
       createdAt: row.createdAt,
     };
   }

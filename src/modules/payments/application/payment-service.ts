@@ -5,7 +5,14 @@ import { NotFoundError, type Clock, type Kobo } from '../../../shared/kernel/ind
 import type { IdentityApi } from '../../identity/index.js';
 import { gatewayOff, invalidWebhookSignature, paymentClosed, paymentNotYours } from '../domain/errors.js';
 import { accounts } from '../domain/ledger.js';
-import { isOpen, type Payment, type PaymentPurpose, type PaymentStatus } from '../domain/payment.js';
+import {
+  isOpen,
+  subjectOf,
+  type Payment,
+  type PaymentPurpose,
+  type PaymentStatus,
+  type PaymentSubject,
+} from '../domain/payment.js';
 import type { PaymentRepository } from '../domain/repositories.js';
 import type { EscrowService } from './escrow-service.js';
 import type { Ledger } from './ledger.js';
@@ -17,12 +24,26 @@ const QUIET_MS = 10 * 60 * 1000;
 // After two days we stop asking.
 const CHECK_FOR_MS = 2 * 24 * 60 * 60 * 1000;
 
+// Job payments are always deposits or top-ups.
+function jobPurpose(payment: Payment): Exclude<PaymentPurpose, 'subscription'> {
+  if (payment.purpose === 'subscription') throw new Error(`Job payment ${payment.id} has the wrong purpose.`);
+  return payment.purpose;
+}
+
 type ReceivedMoney = Pick<CollectionResult, 'amountKobo' | 'providerReference' | 'channel'>;
 
 export interface PaymentRequest {
   jobId: string;
   payerId: string;
-  purpose: PaymentPurpose;
+  purpose: Exclude<PaymentPurpose, 'subscription'>;
+  amountKobo: Kobo;
+  description: string;
+}
+
+// A business paying a premium plan invoice.
+export interface InvoicePaymentRequest {
+  invoiceId: string;
+  payerId: string;
   amountKobo: Kobo;
   description: string;
 }
@@ -51,12 +72,29 @@ export class PaymentService {
     const { db, payments, clock } = this.deps;
     return db.transaction(async () => {
       await payments.cancelOpen(input.jobId);
-      return payments.create({ ...input, createdAt: clock.now() });
+      return payments.create({ ...input, invoiceId: null, createdAt: clock.now() });
+    });
+  }
+
+  // Asks the business to pay an invoice. Any older unpaid request for the same invoice is cancelled first.
+  async requestForInvoice(input: InvoicePaymentRequest): Promise<Payment> {
+    const { db, payments, clock } = this.deps;
+    return db.transaction(async () => {
+      await payments.cancelOpenForInvoice(input.invoiceId);
+      return payments.create({ ...input, jobId: null, purpose: 'subscription', createdAt: clock.now() });
     });
   }
 
   cancelOpen(jobId: string): Promise<number> {
     return this.deps.payments.cancelOpen(jobId);
+  }
+
+  cancelOpenForInvoice(invoiceId: string): Promise<number> {
+    return this.deps.payments.cancelOpenForInvoice(invoiceId);
+  }
+
+  find(paymentId: string): Promise<Payment | null> {
+    return this.deps.payments.find(paymentId);
   }
 
   async get(paymentId: string, payerId?: string): Promise<Payment> {
@@ -164,15 +202,17 @@ export class PaymentService {
     if (result.status === 'succeeded') await this.receive(payment.id, result);
   }
 
-  // Records money that reached Payaza and decides what happens to it. All of it goes into the job's escrow
-  // first. A full payment stays there and anything paid on top goes back. A short payment goes back and
-  // the customer is asked for the full amount again. Money for a request that was replaced or withdrawn
-  // all goes back. Safe to call more than once.
+  // Records money that reached Payaza and decides what happens to it. Job money goes into the job's escrow and
+  // invoice money into AskMico's revenue. A full payment stays there and anything paid on top goes back. A
+  // short payment goes back and the payer is asked for the full amount again. Money for a request that was
+  // replaced or withdrawn all goes back. Safe to call more than once.
   private async receive(paymentId: string, money: ReceivedMoney): Promise<void> {
-    const { db, payments, ledger, escrow, events, clock, logger } = this.deps;
+    const { db, payments, ledger, escrow, clock, logger } = this.deps;
     await db.transaction(async () => {
       const payment = await payments.lock(paymentId);
       if (!payment || payment.receivedKobo !== null) return;
+      const subject = subjectOf(payment);
+      const holding = subject.kind === 'job' ? accounts.escrow(subject.jobId) : accounts.platformRevenue();
       const received = money.amountKobo ?? payment.amountKobo;
       const wanted = isOpen(payment);
       const short = wanted && received < payment.amountKobo;
@@ -188,13 +228,14 @@ export class PaymentService {
         reference: `collect:${payment.id}`,
         jobId: payment.jobId,
         memo: payment.description,
-        movements: [{ from: accounts.collections(), to: accounts.escrow(payment.jobId), amount: received }],
+        movements: [{ from: accounts.collections(), to: holding, amount: received }],
       });
 
       const kept = wanted && !short ? payment.amountKobo : 0;
       if (received > kept) {
         await escrow.refund({
           jobId: payment.jobId,
+          from: holding,
           customerId: payment.payerId,
           paymentId: payment.id,
           amountKobo: received - kept,
@@ -207,31 +248,50 @@ export class PaymentService {
         logger.warn({ paymentId, received }, 'money arrived for a closed payment request and was sent back');
         return;
       }
-      if (short) {
-        const fresh = await this.request({
-          jobId: payment.jobId,
-          payerId: payment.payerId,
-          purpose: payment.purpose,
-          amountKobo: payment.amountKobo,
-          description: payment.description,
-        });
-        await events.publish('payments.payment_short', {
-          paymentId,
-          newPaymentId: fresh.id,
-          jobId: payment.jobId,
-          payerId: payment.payerId,
-          expectedKobo: payment.amountKobo,
-          receivedKobo: received,
-        });
-        return;
-      }
-      await events.publish('payments.payment_received', {
-        paymentId,
-        jobId: payment.jobId,
+      if (short) return this.askAgain(payment, subject, received);
+      await this.announcePaid(payment, subject);
+    });
+  }
+
+  // A short payment was sent back: ask for the full amount again on a fresh request.
+  private async askAgain(payment: Payment, subject: PaymentSubject, received: Kobo): Promise<void> {
+    const base = {
+      payerId: payment.payerId,
+      amountKobo: payment.amountKobo,
+      description: payment.description,
+    };
+    const fresh =
+      subject.kind === 'invoice'
+        ? await this.requestForInvoice({ ...base, invoiceId: subject.invoiceId })
+        : await this.request({ ...base, jobId: subject.jobId, purpose: jobPurpose(payment) });
+    await this.deps.events.publish('payments.payment_short', {
+      paymentId: payment.id,
+      newPaymentId: fresh.id,
+      jobId: payment.jobId,
+      invoiceId: payment.invoiceId,
+      payerId: payment.payerId,
+      expectedKobo: payment.amountKobo,
+      receivedKobo: received,
+    });
+  }
+
+  private async announcePaid(payment: Payment, subject: PaymentSubject): Promise<void> {
+    const { events } = this.deps;
+    if (subject.kind === 'invoice') {
+      await events.publish('payments.invoice_paid', {
+        paymentId: payment.id,
+        invoiceId: subject.invoiceId,
         payerId: payment.payerId,
-        purpose: payment.purpose,
         amountKobo: payment.amountKobo,
       });
+      return;
+    }
+    await events.publish('payments.payment_received', {
+      paymentId: payment.id,
+      jobId: subject.jobId,
+      payerId: payment.payerId,
+      purpose: jobPurpose(payment),
+      amountKobo: payment.amountKobo,
     });
   }
 

@@ -58,6 +58,7 @@ export async function describeBusiness(deps: ViewDeps, business: Business) {
     status: business.status,
     publishedAt: business.publishedAt,
     verifiedAt: business.verifiedAt,
+    plan: business.plan,
     counts: {
       services: offerings.length,
       liveServices: offerings.filter((o) => o.status === 'live').length,
@@ -73,7 +74,10 @@ export async function describeBusiness(deps: ViewDeps, business: Business) {
         step: 'verification',
         status: business.verifiedAt ? 'done' : business.status === 'live' ? 'next' : 'locked',
       },
-      { step: 'premium', status: 'locked' },
+      {
+        step: 'premium',
+        status: business.plan !== 'free' ? 'done' : business.verifiedAt ? 'next' : 'locked',
+      },
     ],
   };
 }

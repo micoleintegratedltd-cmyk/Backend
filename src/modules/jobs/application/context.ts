@@ -8,6 +8,7 @@ import type { DiscoveryApi } from '../../discovery/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { PaymentsApi } from '../../payments/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
+import type { SubscriptionsApi } from '../../subscriptions/index.js';
 import { wrongStage } from '../domain/errors.js';
 import { partyOf, type Job, type JobStatus, type Party } from '../domain/job.js';
 import type {
@@ -37,6 +38,7 @@ export interface JobsContext {
   discovery: DiscoveryApi;
   projects: ProjectsApi;
   payments: PaymentsApi;
+  subscriptions: SubscriptionsApi;
   decisions: DecisionLog;
   jobs: JobRepository;
   quotes: QuoteRepository;

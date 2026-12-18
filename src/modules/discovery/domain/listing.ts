@@ -1,5 +1,8 @@
 import type { GeoPoint } from '../../../shared/kernel/index.js';
 
+// A business's premium plan. Artisans are always on free. Paying businesses come first in search, Plus first of all.
+export type ListingPlan = 'free' | 'premium' | 'plus';
+
 export const PROVIDER_TYPES = ['individual_artisan', 'sole_business', 'agency'] as const;
 export type ProviderType = (typeof PROVIDER_TYPES)[number];
 
@@ -39,6 +42,7 @@ export interface ProviderListing {
   verified: boolean;
   verifiedAt: Date | null;
   idVerified: boolean;
+  plan: ListingPlan;
   rating: number;
   reviewCount: number;
   completedJobs: number;

@@ -32,11 +32,13 @@ export class JobService {
     private readonly steps: JobSteps,
   ) {}
 
-  // The artisan accepts a request, which opens a job for them to quote on.
+  // The provider accepts a request, which opens a job for them to quote on. A business on the Free plan uses
+  // one of its monthly leads; if it has none left, nothing changes.
   async open(providerId: string, requestId: string): Promise<Job> {
-    const { db, projects, jobs, clock } = this.ctx;
+    const { db, projects, jobs, clock, subscriptions } = this.ctx;
     return db.transaction(async () => {
       const { project } = await projects.acceptRequest(providerId, requestId);
+      await subscriptions.takeLead(providerId);
       const job = await jobs.create(
         {
           projectId: project.id,

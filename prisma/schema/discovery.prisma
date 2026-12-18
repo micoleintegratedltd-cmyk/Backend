@@ -32,6 +32,8 @@ model ProviderListing {
   travelStateWide   Boolean                                @default(false) @map("travel_state_wide")
   verified          Boolean                                @default(false)
   verifiedAt        DateTime?                              @map("verified_at") @db.Timestamptz(6)
+  // free, premium or plus. Paying businesses come first in search.
+  plan              String                                 @default("free")
   idVerified        Boolean                                @default(false) @map("id_verified")
   rating            Float                                  @default(0)
   reviewCount       Int                                    @default(0) @map("review_count")

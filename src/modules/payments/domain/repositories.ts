@@ -46,12 +46,16 @@ export interface PaymentRepository {
   findByReference(reference: string): Promise<Payment | null>;
   // Locks the row until the transaction ends.
   lock(paymentId: string): Promise<Payment | null>;
-  update(paymentId: string, changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId'>>): Promise<Payment>;
+  update(
+    paymentId: string,
+    changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId' | 'invoiceId'>>,
+  ): Promise<Payment>;
   listForJob(jobId: string): Promise<Payment[]>;
   listForPayer(payerId: string, limit: number): Promise<Payment[]>;
   // Newest first, for the admin transaction list.
   recent(filter: { status?: PaymentStatus; limit: number }): Promise<Payment[]>;
   cancelOpen(jobId: string): Promise<number>;
+  cancelOpenForInvoice(invoiceId: string): Promise<number>;
   // Pending and replaced payments with no money recorded yet, made in the window and not checked since
   // `checkedBefore`. The ones checked longest ago come first.
   dueForCheck(filter: {

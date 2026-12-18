@@ -104,3 +104,13 @@ export async function verifyPhone(h: Harness, user: SignedInUser, phone = '08034
   const code = h.sms.lastCodeFor(`+234${phone.slice(1)}`);
   await h.http.post('/api/v1/auth/phone/verify').set(bearer(user.accessToken)).send({ code }).expect(200);
 }
+
+// Access tokens are short-lived. After a test moves the clock on, this refreshes the session like the app does.
+export async function refreshSession(h: Harness, user: SignedInUser): Promise<void> {
+  const res = await h.http
+    .post('/api/v1/auth/token/refresh')
+    .send({ refreshToken: user.refreshToken })
+    .expect(200);
+  user.accessToken = res.body.data.accessToken;
+  user.refreshToken = res.body.data.refreshToken;
+}

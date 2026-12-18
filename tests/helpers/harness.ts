@@ -32,6 +32,7 @@ const APP_SCHEMAS = [
   'notifications',
   'businesses',
   'verification',
+  'subscriptions',
 ];
 
 export interface Harness {

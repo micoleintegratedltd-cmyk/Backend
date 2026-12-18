@@ -1,12 +1,14 @@
 import type { Kobo } from '../../../shared/kernel/index.js';
 
-export type PaymentPurpose = 'deposit' | 'top_up';
+export type PaymentPurpose = 'deposit' | 'top_up' | 'subscription';
 export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'underpaid';
 
 export interface Payment {
   id: string;
   reference: string;
-  jobId: string;
+  // A payment is for a job's escrow or for a premium plan invoice, never both.
+  jobId: string | null;
+  invoiceId: string | null;
   payerId: string;
   purpose: PaymentPurpose;
   description: string;
@@ -24,6 +26,15 @@ export interface Payment {
 
 // A payment can still be paid while it's pending.
 export const isOpen = (payment: Payment): boolean => payment.status === 'pending';
+
+// What the money is for. The database makes sure every payment has exactly one of the two.
+export type PaymentSubject = { kind: 'job'; jobId: string } | { kind: 'invoice'; invoiceId: string };
+
+export function subjectOf(payment: Pick<Payment, 'id' | 'jobId' | 'invoiceId'>): PaymentSubject {
+  if (payment.jobId) return { kind: 'job', jobId: payment.jobId };
+  if (payment.invoiceId) return { kind: 'invoice', invoiceId: payment.invoiceId };
+  throw new Error(`Payment ${payment.id} has neither a job nor an invoice.`);
+}
 
 export type PayoutPurpose = 'earnings' | 'refund';
 export type PayoutStatus = 'awaiting_bank_account' | 'pending' | 'processing' | 'succeeded' | 'failed';
@@ -65,7 +76,7 @@ export interface CardRefund {
   id: string;
   paymentId: string;
   customerId: string;
-  jobId: string;
+  jobId: string | null;
   amountKobo: Kobo;
   status: 'pending' | 'processing' | 'succeeded' | 'moved_to_payout';
   lastError: string | null;

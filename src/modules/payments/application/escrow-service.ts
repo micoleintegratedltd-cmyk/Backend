@@ -2,7 +2,7 @@ import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import type { Clock, Kobo } from '../../../shared/kernel/index.js';
-import { accounts } from '../domain/ledger.js';
+import { accounts, type AccountRef } from '../domain/ledger.js';
 import { allocateRefund } from '../domain/payment.js';
 import type { CardRefundRepository, PaymentRepository } from '../domain/repositories.js';
 import type { FeeService } from './fee-service.js';
@@ -18,10 +18,17 @@ export interface EscrowMovement {
   memo: string;
 }
 
-export interface EscrowRefund extends EscrowMovement {
+// Money going back to a customer. It comes out of the job's escrow unless `from` names another account, as for a
+// premium plan payment that has no job.
+export interface EscrowRefund {
+  jobId: string | null;
+  amountKobo: Kobo;
+  reference: string;
+  memo: string;
   customerId: string;
   // Sends the money back on this payment only, instead of spreading it across the job's payments.
   paymentId?: string;
+  from?: AccountRef;
 }
 
 export interface EscrowServiceDeps {
@@ -83,6 +90,8 @@ export class EscrowService {
   // refund, like a payment made by transfer, goes to the customer's bank account instead.
   async refund(input: EscrowRefund): Promise<boolean> {
     const { db, ledger, cardRefunds, payouts, clock } = this.deps;
+    const from = input.from ?? (input.jobId ? accounts.escrow(input.jobId) : null);
+    if (!from) throw new Error('A refund needs a job or an account to take the money from.');
     return db.transaction(async () => {
       const posted = await ledger.post({
         kind: 'refund',
@@ -91,7 +100,7 @@ export class EscrowService {
         memo: input.memo,
         movements: [
           {
-            from: accounts.escrow(input.jobId),
+            from,
             to: accounts.customerRefund(input.customerId),
             amount: input.amountKobo,
           },
@@ -101,7 +110,9 @@ export class EscrowService {
 
       const { parts, unmatched } = input.paymentId
         ? { parts: [{ paymentId: input.paymentId, amount: input.amountKobo }], unmatched: 0 }
-        : await this.splitAcrossPayments(input.jobId, input.amountKobo);
+        : input.jobId
+          ? await this.splitAcrossPayments(input.jobId, input.amountKobo)
+          : { parts: [], unmatched: input.amountKobo };
       for (const part of parts) {
         const refund = await cardRefunds.create(
           {

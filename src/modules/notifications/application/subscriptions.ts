@@ -276,4 +276,46 @@ export function subscribeNotifications(deps: {
       return list;
     }),
   );
+  events.subscribe('subscriptions.activity', (event) =>
+    notifier.later(() => {
+      const plan = event.plan === 'plus' ? 'Business Plus' : 'Business Premium';
+      const date = event.at ? event.at.toISOString().slice(0, 10) : null;
+      const data = { plan: event.plan, paymentId: event.paymentId ?? null };
+      const note = (type: string, title: string, body: string) => [
+        draft(event.ownerId, 'provider', type, title, body, data, ['email']),
+      ];
+      switch (event.type) {
+        case 'activated':
+          return note('plan_activated', `${plan} is on`, `Your ${plan} plan is active until ${date}.`);
+        case 'renewed':
+          return note('plan_renewed', `${plan} renewed`, `Thanks. Your ${plan} plan now runs until ${date}.`);
+        case 'renewal_due':
+          return note(
+            'plan_renewal_due',
+            `Renew ${plan}`,
+            `Your ${plan} plan renews on ${date}. Pay ${formatNaira(event.amountKobo ?? 0)} in the app to keep it.`,
+          );
+        case 'grace_started':
+          return note(
+            'plan_overdue',
+            `${plan} renewal is overdue`,
+            `Pay by ${date} to keep ${plan}. After that your business goes back to the Free plan.`,
+          );
+        case 'lapsed':
+          return note(
+            'plan_ended',
+            'You are on the Free plan',
+            `Your ${plan} plan has ended. You can upgrade again any time.`,
+          );
+        case 'cancelled':
+          return note(
+            'plan_cancelled',
+            `${plan} cancelled`,
+            `Your ${plan} plan stays on until ${date} and won't renew.`,
+          );
+        case 'resumed':
+          return note('plan_resumed', `${plan} will renew`, `Your ${plan} plan will renew on ${date}.`);
+      }
+    }),
+  );
 }

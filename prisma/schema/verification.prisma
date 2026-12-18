@@ -64,36 +64,36 @@ enum CaseDocumentStatus {
 // One verification application: an artisan, a business, a vendor or an agency worker asking AskMico to check
 // them. A field officer may visit; admin makes every decision. The officer's checks and notes are encrypted.
 model VerificationCase {
-  id                  String         @id @db.Uuid
-  subjectType         CaseSubject    @map("subject_type")
-  subjectId           String         @map("subject_id") @db.Uuid
-  status              VerificationStatus     @default(draft)
-  fieldCheck          Boolean?       @map("field_check")
-  officerId           String?        @map("officer_id") @db.Uuid
+  id                  String              @id @db.Uuid
+  subjectType         CaseSubject         @map("subject_type")
+  subjectId           String              @map("subject_id") @db.Uuid
+  status              VerificationStatus  @default(draft)
+  fieldCheck          Boolean?            @map("field_check")
+  officerId           String?             @map("officer_id") @db.Uuid
   instructions        String?
-  assignedAt          DateTime?      @map("assigned_at") @db.Timestamptz(6)
-  visitStartsAt       DateTime?      @map("visit_starts_at") @db.Timestamptz(6)
-  visitEndsAt         DateTime?      @map("visit_ends_at") @db.Timestamptz(6)
-  visitMessage        String?        @map("visit_message")
-  visitStatus         OfficerVisitStatus?   @map("visit_status")
-  visitReply          String?        @map("visit_reply")
-  visitStartedAt      DateTime?      @map("visit_started_at") @db.Timestamptz(6)
-  checksCipher        Bytes?         @map("checks_cipher")
-  notesCipher         Bytes?         @map("notes_cipher")
+  assignedAt          DateTime?           @map("assigned_at") @db.Timestamptz(6)
+  visitStartsAt       DateTime?           @map("visit_starts_at") @db.Timestamptz(6)
+  visitEndsAt         DateTime?           @map("visit_ends_at") @db.Timestamptz(6)
+  visitMessage        String?             @map("visit_message")
+  visitStatus         OfficerVisitStatus? @map("visit_status")
+  visitReply          String?             @map("visit_reply")
+  visitStartedAt      DateTime?           @map("visit_started_at") @db.Timestamptz(6)
+  checksCipher        Bytes?              @map("checks_cipher")
+  notesCipher         Bytes?              @map("notes_cipher")
   finding             FieldFinding?
-  evidenceSubmittedAt DateTime?      @map("evidence_submitted_at") @db.Timestamptz(6)
+  evidenceSubmittedAt DateTime?           @map("evidence_submitted_at") @db.Timestamptz(6)
   decision            VerificationStatus?
-  decisionReason      String?        @map("decision_reason")
-  dueAt               DateTime?      @map("due_at") @db.Timestamptz(6)
-  submittedAt         DateTime?      @map("submitted_at") @db.Timestamptz(6)
-  decidedAt           DateTime?      @map("decided_at") @db.Timestamptz(6)
-  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  decisionReason      String?             @map("decision_reason")
+  dueAt               DateTime?           @map("due_at") @db.Timestamptz(6)
+  submittedAt         DateTime?           @map("submitted_at") @db.Timestamptz(6)
+  decidedAt           DateTime?           @map("decided_at") @db.Timestamptz(6)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   documents           CaseDocument[]
   entries             CaseEntry[]
   evidence            CaseEvidence[]
 
-  @@unique([subjectId], map: "cases_one_open_per_subject", where: raw("status NOT IN ('approved', 'rejected')"))
+  @@unique([subjectId], map: "cases_one_open_per_subject", where: raw("(status <> ALL (ARRAY['approved'::verification.\"VerificationStatus\", 'rejected'::verification.\"VerificationStatus\"]))"))
   @@index([status, submittedAt])
   @@index([officerId, status])
   @@index([subjectId, createdAt(sort: Desc)])

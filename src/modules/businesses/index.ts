@@ -2,7 +2,7 @@ import type { RouteMount } from '../../container.js';
 import type { GeoPoint } from '../../shared/kernel/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import { createBusinessServices, type BusinessesDependencies } from './application/services.js';
-import type { BusinessType, WorkingDay } from './domain/business.js';
+import type { BusinessPlan, BusinessType, WorkingDay } from './domain/business.js';
 import type { PriceUnit } from './domain/offering.js';
 import { adminBusinessRoutes, businessRoutes } from './http/routes.js';
 import './domain/events.js';
@@ -32,6 +32,7 @@ export interface BusinessListing {
   travelRadiusKm: number | null;
   travelStateWide: boolean;
   verifiedAt: Date | null;
+  plan: BusinessPlan;
   memberSince: Date;
 }
 
@@ -75,6 +76,11 @@ export interface BusinessesApi {
   verificationSubject(ownerId: string): Promise<BusinessVerificationSubject | null>;
   // Set when admin approves the business's verification, cleared when it loses approval.
   setVerified(ownerId: string, verifiedAt: Date | null): Promise<void>;
+  // Who owns a business and what it needs for a premium plan, or null if the user has no business.
+  planSubject(
+    ownerId: string,
+  ): Promise<{ ownerId: string; name: string | null; verified: boolean; plan: BusinessPlan } | null>;
+  setPlan(ownerId: string, plan: BusinessPlan): Promise<void>;
 }
 
 export interface BusinessesModule {
@@ -130,6 +136,7 @@ export function createBusinessesModule(
         travelRadiusKm: business.travelRadiusKm,
         travelStateWide: business.travelStateWide,
         verifiedAt: business.verifiedAt,
+        plan: business.plan,
         memberSince: business.createdAt,
       };
     },
@@ -155,6 +162,13 @@ export function createBusinessesModule(
       };
     },
     setVerified: (ownerId, verifiedAt) => services.profiles.setVerified(ownerId, verifiedAt),
+    async planSubject(ownerId) {
+      const business = await services.businesses.find(ownerId);
+      return business
+        ? { ownerId, name: business.name, verified: business.verifiedAt !== null, plan: business.plan }
+        : null;
+    },
+    setPlan: (ownerId, plan) => services.profiles.setPlan(ownerId, plan),
   };
 
   return {

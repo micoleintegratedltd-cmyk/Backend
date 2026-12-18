@@ -12,11 +12,14 @@ declare module '../../../shared/events/event-bus.js' {
     'payments.payment_short': {
       paymentId: string;
       newPaymentId: string;
-      jobId: string;
+      jobId: string | null;
+      invoiceId: string | null;
       payerId: string;
       expectedKobo: number;
       receivedKobo: number;
     };
+    // A business paid a premium plan invoice in full. The money is AskMico's revenue.
+    'payments.invoice_paid': { paymentId: string; invoiceId: string; payerId: string; amountKobo: number };
     // Money reached a user's bank account or went back onto their card.
     'payments.money_sent': {
       id: string;

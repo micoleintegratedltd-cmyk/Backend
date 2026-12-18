@@ -5,6 +5,7 @@ export const toPaymentView = (payment: Payment, checkoutAvailable: boolean) => (
   id: payment.id,
   reference: payment.reference,
   jobId: payment.jobId,
+  invoiceId: payment.invoiceId,
   purpose: payment.purpose,
   description: payment.description,
   amountKobo: payment.amountKobo,

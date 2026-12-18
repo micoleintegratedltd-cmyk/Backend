@@ -1,0 +1,111 @@
+enum PlanCode {
+  free
+  premium
+  plus
+
+  @@schema("subscriptions")
+}
+
+enum BillingInterval {
+  monthly
+  yearly
+
+  @@schema("subscriptions")
+}
+
+enum SubscriptionStatus {
+  // Paid up for the current period.
+  active
+  // The period ended without the renewal being paid. The plan keeps working for 7 days.
+  grace
+  // Back on Free, after cancelling or not paying.
+  ended
+
+  @@schema("subscriptions")
+}
+
+enum InvoiceKind {
+  // A new plan, or a change to another plan or interval.
+  new
+  // The next period of the plan the business is on.
+  renewal
+
+  @@schema("subscriptions")
+}
+
+enum InvoiceStatus {
+  open
+  paid
+  void
+
+  @@schema("subscriptions")
+}
+
+// The price list. Admin can change the prices; new invoices use the new price and open ones keep theirs.
+model Plan {
+  code                  PlanCode @id
+  monthlyKobo           BigInt   @map("monthly_kobo")
+  // Yearly plans cost twelve months less this percentage.
+  yearlyDiscountPercent Int      @map("yearly_discount_percent")
+  updatedAt             DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("plans")
+  @@schema("subscriptions")
+}
+
+// A business's paid plan. A business with no row is on Free.
+model Subscription {
+  ownerId            String             @id @map("owner_id") @db.Uuid
+  plan               PlanCode
+  interval           BillingInterval
+  status             SubscriptionStatus
+  currentPeriodStart DateTime           @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime           @map("current_period_end") @db.Timestamptz(6)
+  // The business cancelled: the plan runs to the end of the period and then goes back to Free.
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  graceEndsAt        DateTime?          @map("grace_ends_at") @db.Timestamptz(6)
+  createdAt          DateTime           @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+  @@schema("subscriptions")
+}
+
+// What a business owes for one period of a plan. It is paid through a payment in the payments module.
+model Invoice {
+  id          String          @id @db.Uuid
+  ownerId     String          @map("owner_id") @db.Uuid
+  plan        PlanCode
+  interval    BillingInterval
+  kind        InvoiceKind
+  // The plan's price, less any credit for unused time on the plan being replaced.
+  priceKobo   BigInt          @map("price_kobo")
+  creditKobo  BigInt          @default(0) @map("credit_kobo")
+  amountKobo  BigInt          @map("amount_kobo")
+  status      InvoiceStatus   @default(open)
+  paymentId   String?         @map("payment_id") @db.Uuid
+  // For a renewal, the period it pays for. A new plan's period starts when it is paid.
+  periodStart DateTime?       @map("period_start") @db.Timestamptz(6)
+  periodEnd   DateTime?       @map("period_end") @db.Timestamptz(6)
+  dueAt       DateTime?       @map("due_at") @db.Timestamptz(6)
+  paidAt      DateTime?       @map("paid_at") @db.Timestamptz(6)
+  createdAt   DateTime        @map("created_at") @db.Timestamptz(6)
+
+  // At most one unpaid invoice per business, so two checkouts can't both be paid.
+  @@unique([ownerId], map: "invoices_one_open_per_owner", where: raw("(status = 'open'::subscriptions.\"InvoiceStatus\")"))
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@map("invoices")
+  @@schema("subscriptions")
+}
+
+// Leads a business on Free has taken in one Lagos calendar month, like 2026-12.
+model LeadUsage {
+  ownerId String @map("owner_id") @db.Uuid
+  month   String
+  count   Int    @default(0)
+
+  @@id([ownerId, month])
+  @@map("lead_usage")
+  @@schema("subscriptions")
+}

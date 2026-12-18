@@ -58,6 +58,7 @@ export class ProviderService {
       trust: {
         verified: listing.verified,
         idVerified: listing.idVerified,
+        plan: listing.plan,
         rating: listing.rating,
         completedJobs: listing.completedJobs,
         responseRate: null,

@@ -33,6 +33,7 @@ import { createProjectsModule, type ProjectsModule } from './modules/projects/in
 import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
 import { createUsersModule, type UsersModule } from './modules/users/index.js';
 import { createVerificationModule, type VerificationModule } from './modules/verification/index.js';
+import { createSubscriptionsModule, type SubscriptionsModule } from './modules/subscriptions/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -84,6 +85,7 @@ export interface Container {
   discovery: DiscoveryModule;
   verification: VerificationModule;
   payments: PaymentsModule;
+  subscriptions: SubscriptionsModule;
   projects: ProjectsModule;
   jobs: JobsModule;
   reviews: ReviewsModule;
@@ -252,6 +254,17 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     appUrl: config.appUrl,
   });
 
+  const subscriptions = createSubscriptionsModule({
+    db,
+    clock,
+    events,
+    logger,
+    decisions,
+    guards: identity.guards,
+    businesses: businesses.api,
+    payments: payments.api,
+  });
+
   const projects = createProjectsModule({
     db,
     crypto,
@@ -276,6 +289,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     discovery: discovery.api,
     projects: projects.api,
     payments: payments.api,
+    subscriptions: subscriptions.api,
     decisions,
   });
 
@@ -358,6 +372,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     discovery,
     verification,
     payments,
+    subscriptions,
     projects,
     jobs,
     reviews,
@@ -374,6 +389,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...artisans.routes,
       ...businesses.routes,
       ...verification.routes,
+      ...subscriptions.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,
@@ -393,6 +409,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       await disputes.sweep();
       await payments.sweep();
       await verification.sweep();
+      await subscriptions.sweep();
     },
     shutdown: async () => {
       await live.stop();

@@ -19,6 +19,7 @@ import {
   type BusinessContact,
   type PortfolioPhoto,
   type WorkingDay,
+  type BusinessPlan,
 } from '../domain/business.js';
 import { businessSuspended, outsideNigeria, pageIncomplete, portfolioFull } from '../domain/errors.js';
 import { missingForPublish } from '../domain/offering.js';
@@ -120,6 +121,14 @@ export class BusinessProfileService {
   async setVerified(ownerId: string, verifiedAt: Date | null): Promise<void> {
     await this.get(ownerId);
     await this.deps.businesses.update(ownerId, { verifiedAt });
+    await this.listingChanged(ownerId);
+  }
+
+  // The business's premium plan changed: paid, lapsed or cancelled.
+  async setPlan(ownerId: string, plan: BusinessPlan): Promise<void> {
+    const current = await this.get(ownerId);
+    if (current.plan === plan) return;
+    await this.deps.businesses.update(ownerId, { plan });
     await this.listingChanged(ownerId);
   }
 

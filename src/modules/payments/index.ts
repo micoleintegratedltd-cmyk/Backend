@@ -3,7 +3,7 @@ import type { Kobo } from '../../shared/kernel/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import type { EscrowMovement, EscrowRefund } from './application/escrow-service.js';
 import type { EarningsSummary } from './application/earnings-service.js';
-import type { PaymentRequest } from './application/payment-service.js';
+import type { InvoicePaymentRequest, PaymentRequest } from './application/payment-service.js';
 import { createPaymentsServices, type PaymentsDependencies } from './application/services.js';
 import type { Payment } from './domain/payment.js';
 import { adminPaymentRoutes, bankingRoutes, payazaWebhookRoutes, paymentRoutes } from './http/routes.js';
@@ -27,7 +27,16 @@ export { toStatementCsv } from './application/views.js';
 
 export type PaymentSummary = Pick<
   Payment,
-  'id' | 'reference' | 'jobId' | 'purpose' | 'amountKobo' | 'status' | 'channel' | 'settledAt' | 'createdAt'
+  | 'id'
+  | 'reference'
+  | 'jobId'
+  | 'invoiceId'
+  | 'purpose'
+  | 'amountKobo'
+  | 'status'
+  | 'channel'
+  | 'settledAt'
+  | 'createdAt'
 >;
 
 // What other modules can ask the payments module to do with money.
@@ -35,6 +44,10 @@ export interface PaymentsApi {
   // Asks the customer to pay. Replaces any older unpaid request for the same job.
   request(input: PaymentRequest): Promise<PaymentSummary>;
   cancelOpen(jobId: string): Promise<void>;
+  // Asks a business to pay a premium plan invoice. Replaces any older unpaid request for the same invoice.
+  requestForInvoice(input: InvoicePaymentRequest): Promise<PaymentSummary>;
+  cancelOpenForInvoice(invoiceId: string): Promise<void>;
+  find(paymentId: string): Promise<PaymentSummary | null>;
   listForJob(jobId: string): Promise<PaymentSummary[]>;
   escrowBalance(jobId: string): Promise<Kobo>;
   release(input: EscrowMovement & { providerId: string }): Promise<boolean>;
@@ -57,6 +70,7 @@ const summary = (payment: Payment): PaymentSummary => ({
   id: payment.id,
   reference: payment.reference,
   jobId: payment.jobId,
+  invoiceId: payment.invoiceId,
   purpose: payment.purpose,
   amountKobo: payment.amountKobo,
   status: payment.status,
@@ -72,6 +86,14 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
     request: async (input) => summary(await services.payments.request(input)),
     cancelOpen: async (jobId) => {
       await services.payments.cancelOpen(jobId);
+    },
+    requestForInvoice: async (input) => summary(await services.payments.requestForInvoice(input)),
+    cancelOpenForInvoice: async (invoiceId) => {
+      await services.payments.cancelOpenForInvoice(invoiceId);
+    },
+    find: async (paymentId) => {
+      const payment = await services.payments.find(paymentId);
+      return payment ? summary(payment) : null;
     },
     listForJob: async (jobId) => (await services.payments.listForJob(jobId)).map(summary),
     escrowBalance: (jobId) => services.escrow.balance(jobId),

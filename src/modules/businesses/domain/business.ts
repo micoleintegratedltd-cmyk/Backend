@@ -4,6 +4,8 @@ export const BUSINESS_TYPES = ['sole', 'agency'] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export type BusinessStatus = 'draft' | 'live' | 'suspended';
+// The premium plan the business is on. The subscriptions module sets it.
+export type BusinessPlan = 'free' | 'premium' | 'plus';
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
@@ -44,6 +46,7 @@ export interface Business {
   status: BusinessStatus;
   publishedAt: Date | null;
   verifiedAt: Date | null;
+  plan: BusinessPlan;
   createdAt: Date;
 }
 
