@@ -302,6 +302,10 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     db,
     crypto,
     clock,
+    events,
+    logger,
+    jobs: jobs.api,
+    payments: payments.api,
     uploads,
     mailer,
     appUrl: config.appUrl,
@@ -442,6 +446,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       await payments.sweep();
       await verification.sweep();
       await subscriptions.sweep();
+      await agencies.sweep();
     },
     shutdown: async () => {
       await live.stop();

@@ -1,3 +1,4 @@
+import type { Assignment, AssignmentStatus, StaffReport, WorkSubmission } from './assignments.js';
 import type { AgencyRole, Permission, RoleKind } from './roles.js';
 import type { StaffMember, StaffStatus, Weekday } from './staff.js';
 
@@ -98,4 +99,55 @@ export interface PermissionRequestRepository {
   lock(requestId: string): Promise<PermissionRequest | null>;
   list(agencyId: string, status?: PermissionRequest['status']): Promise<PermissionRequest[]>;
   decide(requestId: string, status: 'approved' | 'rejected', at: Date): Promise<PermissionRequest>;
+}
+
+export interface AssignmentRepository {
+  create(
+    assignment: Omit<Assignment, 'id' | 'status' | 'declineReason' | 'respondedAt'>,
+  ): Promise<Assignment>;
+  find(agencyId: string, assignmentId: string): Promise<Assignment | null>;
+  lock(assignmentId: string): Promise<Assignment | null>;
+  // The person's live assignment on the job, if any.
+  liveFor(jobId: string, staffId: string): Promise<Assignment | null>;
+  listForJob(jobId: string): Promise<Assignment[]>;
+  listForStaff(staffId: string, statuses: AssignmentStatus[], limit: number): Promise<Assignment[]>;
+  // Live assignments per staff member, for how busy each one is.
+  liveCounts(agencyId: string): Promise<Map<string, number>>;
+  overdue(now: Date, limit: number): Promise<Assignment[]>;
+  update(
+    assignmentId: string,
+    changes: Partial<Pick<Assignment, 'status' | 'lead' | 'declineReason' | 'respondedAt'>>,
+  ): Promise<Assignment>;
+}
+
+export interface SubmissionRepository {
+  create(
+    submission: Pick<WorkSubmission, 'agencyId' | 'jobId' | 'staffId' | 'note' | 'photoKeys' | 'createdAt'>,
+  ): Promise<WorkSubmission>;
+  pendingFor(jobId: string): Promise<WorkSubmission | null>;
+  lock(submissionId: string): Promise<WorkSubmission | null>;
+  listForJob(jobId: string): Promise<WorkSubmission[]>;
+  review(
+    submissionId: string,
+    review: Pick<WorkSubmission, 'status' | 'reviewNote' | 'reviewedBy' | 'reviewedAt'>,
+  ): Promise<WorkSubmission>;
+}
+
+export interface ReportRepository {
+  create(report: Omit<StaffReport, 'id'>): Promise<StaffReport>;
+  listForJob(jobId: string): Promise<StaffReport[]>;
+}
+
+export interface AgencyNote {
+  id: string;
+  agencyId: string;
+  authorId: string;
+  jobId: string | null;
+  body: string;
+  createdAt: Date;
+}
+
+export interface NoteRepository {
+  create(note: Omit<AgencyNote, 'id'>): Promise<AgencyNote>;
+  list(agencyId: string, limit: number): Promise<AgencyNote[]>;
 }

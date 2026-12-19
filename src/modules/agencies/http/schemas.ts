@@ -50,3 +50,85 @@ export const uploadSchema = z.object({
 export const keySchema = z.object({ key: z.string().min(10).max(300) });
 
 export const requestListQuery = z.object({ status: z.enum(['pending', 'approved', 'rejected']).optional() });
+
+export const teamSchema = z.object({
+  team: z
+    .array(z.object({ staffId: z.uuid(), lead: z.boolean().default(false) }))
+    .min(1)
+    .max(10),
+});
+
+export const replaceSchema = z.object({ staffId: z.uuid() });
+
+export const jobParam = z.object({ jobId: z.uuid() });
+export const assignmentParams = z.object({ jobId: z.uuid(), assignmentId: z.uuid() });
+export const taskParams = z.object({ jobId: z.uuid(), taskId: z.uuid() });
+
+export const declineSchema = z.object({ reason: text(3, 300) });
+
+const key = z.string().min(10).max(300);
+
+export const tasksSchema = z.object({
+  tasks: z
+    .array(
+      z.object({
+        title: text(2, 120),
+        estimateMinutes: z
+          .number()
+          .int()
+          .min(5)
+          .max(24 * 60)
+          .nullable()
+          .default(null),
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+
+export const tickSchema = z.object({
+  done: z.boolean(),
+  note: text(1, 500)
+    .nullish()
+    .transform((v) => v ?? null),
+  photo: key.nullish().transform((v) => v ?? null),
+});
+
+export const progressSchema = z.object({ note: text(2, 1000), photos: z.array(key).max(10).default([]) });
+
+export const submitWorkSchema = z.object({
+  note: text(3, 1000)
+    .nullish()
+    .transform((v) => v ?? null),
+  photos: z.array(key).min(1).max(20),
+});
+
+export const problemSchema = z.object({ body: text(5, 1000) });
+
+export const reviewNoteSchema = z.object({
+  note: text(3, 1000)
+    .nullish()
+    .transform((v) => v ?? null),
+});
+export const returnSchema = z.object({ note: text(3, 1000) });
+
+export const earningsQuery = z.object({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((value) => [7, 30, 90, 365].includes(value), 'Choose 7, 30, 90 or 365 days.')
+    .default(30),
+});
+
+export const statementQuery = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month like 2026-12.'),
+  format: z.enum(['json', 'csv']).default('json'),
+});
+
+export const noteSchema = z.object({
+  body: text(3, 1000),
+  jobId: z
+    .uuid()
+    .nullish()
+    .transform((v) => v ?? null),
+});

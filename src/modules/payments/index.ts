@@ -2,7 +2,8 @@ import type { RouteMount } from '../../container.js';
 import type { Kobo } from '../../shared/kernel/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import type { EscrowMovement, EscrowRefund } from './application/escrow-service.js';
-import type { EarningsSummary } from './application/earnings-service.js';
+import type { EarningsService, EarningsSummary } from './application/earnings-service.js';
+import { toPayoutView } from './application/views.js';
 import type { InvoicePaymentRequest, PaymentRequest } from './application/payment-service.js';
 import { createPaymentsServices, type PaymentsDependencies } from './application/services.js';
 import type { Payment } from './domain/payment.js';
@@ -53,6 +54,10 @@ export interface PaymentsApi {
   release(input: EscrowMovement & { providerId: string }): Promise<boolean>;
   refund(input: EscrowRefund): Promise<boolean>;
   earnings(userId: string, from: Date): Promise<EarningsSummary>;
+  // The provider's money for one Lagos month, like 2026-12.
+  statement(userId: string, month: string): ReturnType<EarningsService['statement']>;
+  // Transfers to the user's bank, newest first.
+  payouts(userId: string): Promise<ReturnType<typeof toPayoutView>[]>;
   hasBankAccount(userId: string): Promise<boolean>;
   // Whether customers can pay right now, which needs Payaza to be set up.
   checkoutAvailable(): boolean;
@@ -100,6 +105,9 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
     release: (input) => services.escrow.release(input),
     refund: (input) => services.escrow.refund(input),
     earnings: (userId, from) => services.earnings.summary(userId, from),
+    statement: (userId, month) => services.earnings.statement(userId, month),
+    payouts: async (userId) =>
+      (await services.payouts.listForRecipient(userId)).map((payout) => toPayoutView(payout)),
     hasBankAccount: async (userId) => (await services.banking.get(userId)) !== null,
     checkoutAvailable: () => services.payments.checkoutAvailable,
   };

@@ -41,3 +41,31 @@ export const roleInUse = () =>
 
 export const roleLocked = () =>
   new ConflictError('role_locked', 'The standard roles can be renamed or narrowed, not deleted.');
+
+export const notAgencyJob = () =>
+  new ForbiddenError('not_agency_job', 'This job does not belong to your agency.');
+
+export const jobNotStaffable = () =>
+  new ConflictError(
+    'job_not_staffable',
+    'Staff can be put on a job once the customer has paid and until it is done.',
+  );
+
+export const staffNotSuitable = (name: string, why: string) =>
+  new DomainRuleError('staff_not_suitable', `${name} can't take this job: ${why}.`);
+
+export const oneLead = () => new DomainRuleError('one_lead', 'Pick exactly one lead for the team.');
+
+export const notOnJob = () => new ForbiddenError('not_on_job', 'You are not on this job.');
+
+export const wrongAssignmentStatus = (doing: string) =>
+  new ConflictError('assignment_status', `This assignment can't ${doing} now.`);
+
+export const submissionPending = () =>
+  new ConflictError('submission_pending', 'Your work is already waiting for the agency to review it.');
+
+export const noSubmission = () =>
+  new ConflictError('no_submission', 'There is no finished work waiting for review.');
+
+export const tasksNotDone = () =>
+  new DomainRuleError('tasks_unfinished', 'Tick every task before you mark the work as done.');

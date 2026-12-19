@@ -49,6 +49,12 @@ export const CONFIRM_WINDOW_HOURS = 24;
 // A change that adds more than this share of the agreed price is checked by AskMico first.
 export const CHANGE_REVIEW_PERCENT = 10;
 
+// Someone from an agency working on the job. Customers see first names only.
+export interface TeamMember {
+  firstName: string;
+  lead: boolean;
+}
+
 export interface Job {
   id: string;
   projectId: string;
@@ -68,6 +74,7 @@ export interface Job {
   visitCheckedInAt: Date | null;
   visitFindings: string | null;
   visitExtraMaterials: string | null;
+  team: TeamMember[];
   startedAt: Date | null;
   completionRequestedAt: Date | null;
   completionNote: string | null;

@@ -55,6 +55,8 @@ model Job {
   visitCheckedInAt      DateTime? @map("visit_checked_in_at") @db.Timestamptz(6)
   visitFindings         String?   @map("visit_findings")
   visitExtraMaterials   String?   @map("visit_extra_materials")
+  // For agency jobs: the staff on it, first names only, as the customer sees them.
+  team                  Json      @default("[]")
   startedAt             DateTime? @map("started_at") @db.Timestamptz(6)
   completionRequestedAt DateTime? @map("completion_requested_at") @db.Timestamptz(6)
   completionNote        String?   @map("completion_note")

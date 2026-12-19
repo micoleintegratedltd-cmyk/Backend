@@ -1,3 +1,4 @@
+import type { Assignment, WorkSubmission } from '../domain/assignments.js';
 import type { AgencyChange, PermissionRequest } from '../domain/repositories.js';
 import type { AgencyRole } from '../domain/roles.js';
 import type { StaffMember } from '../domain/staff.js';
@@ -56,4 +57,27 @@ export const toRequestView = (request: PermissionRequest) => ({
   status: request.status,
   decidedAt: request.decidedAt,
   createdAt: request.createdAt,
+});
+
+export const toAssignmentView = (assignment: Assignment, member: StaffMember | null) => ({
+  id: assignment.id,
+  jobId: assignment.jobId,
+  staff: member ? { id: member.id, fullName: member.fullName } : null,
+  lead: assignment.lead,
+  status: assignment.status,
+  declineReason: assignment.declineReason,
+  respondBy: assignment.respondBy,
+  respondedAt: assignment.respondedAt,
+  createdAt: assignment.createdAt,
+});
+
+export const toSubmissionView = (submission: WorkSubmission, photoUrls: string[]) => ({
+  id: submission.id,
+  staffId: submission.staffId,
+  note: submission.note,
+  photos: photoUrls,
+  status: submission.status,
+  reviewNote: submission.reviewNote,
+  reviewedAt: submission.reviewedAt,
+  createdAt: submission.createdAt,
 });

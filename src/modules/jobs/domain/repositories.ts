@@ -1,5 +1,5 @@
 import type { EarlyPayout } from './early-payout.js';
-import type { Job, JobStatus, Party } from './job.js';
+import type { Job, JobStatus, Party, TeamMember } from './job.js';
 import type { Quote } from './quote.js';
 import type {
   ChangeRequest,
@@ -17,7 +17,9 @@ export type NewJob = Pick<
   'projectId' | 'requestId' | 'customerId' | 'providerId' | 'title' | 'categoryId' | 'serviceId'
 >;
 
-export type JobChanges = Partial<Omit<Job, 'id' | 'projectId' | 'requestId' | 'customerId' | 'providerId'>>;
+export type JobChanges = Partial<
+  Omit<Job, 'id' | 'projectId' | 'requestId' | 'customerId' | 'providerId' | 'team'>
+>;
 
 export interface ProviderJobStats {
   quotesSent: number;
@@ -29,6 +31,8 @@ export interface JobRepository {
   create(job: NewJob, at: Date): Promise<Job>;
   // First quotes the provider sent since the date, how many customers accepted, and jobs finished since then.
   providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
+  // The agency staff on the job, as the customer sees them.
+  setTeam(jobId: string, team: TeamMember[]): Promise<void>;
   find(jobId: string): Promise<Job | null>;
   lock(jobId: string): Promise<Job | null>;
   update(jobId: string, changes: JobChanges, at: Date): Promise<Job>;

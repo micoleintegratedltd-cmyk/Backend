@@ -97,3 +97,96 @@ model PermissionRequest {
   @@map("permission_requests")
   @@schema("agencies")
 }
+
+enum AssignmentStatus {
+  // Told about the job; has 2 hours to answer.
+  notified
+  acknowledged
+  declined
+  // Didn't answer in time.
+  expired
+  // Taken off the job by the agency.
+  released
+
+  @@schema("agencies")
+}
+
+// A member of staff put on one of the agency's jobs.
+model Assignment {
+  id            String           @id @db.Uuid
+  agencyId      String           @map("agency_id") @db.Uuid
+  jobId         String           @map("job_id") @db.Uuid
+  staffId       String           @map("staff_id") @db.Uuid
+  lead          Boolean          @default(false)
+  status        AssignmentStatus @default(notified)
+  declineReason String?          @map("decline_reason")
+  assignedBy    String           @map("assigned_by") @db.Uuid
+  respondBy     DateTime         @map("respond_by") @db.Timestamptz(6)
+  respondedAt   DateTime?        @map("responded_at") @db.Timestamptz(6)
+  createdAt     DateTime         @map("created_at") @db.Timestamptz(6)
+
+  // A person is on a job once at a time.
+  @@unique([jobId, staffId], map: "assignments_one_live_per_staff", where: raw("(status = ANY (ARRAY['notified'::agencies.\"AssignmentStatus\", 'acknowledged'::agencies.\"AssignmentStatus\"]))"))
+  @@index([jobId, createdAt])
+  @@index([staffId, status])
+  @@index([status, respondBy])
+  @@map("assignments")
+  @@schema("agencies")
+}
+
+enum SubmissionStatus {
+  pending
+  approved
+  returned
+
+  @@schema("agencies")
+}
+
+// Staff saying the work is done, with proof. The agency approves it before the customer is asked to confirm.
+model WorkSubmission {
+  id         String           @id @db.Uuid
+  agencyId   String           @map("agency_id") @db.Uuid
+  jobId      String           @map("job_id") @db.Uuid
+  staffId    String           @map("staff_id") @db.Uuid
+  note       String?
+  photoKeys  String[]         @map("photo_keys")
+  status     SubmissionStatus @default(pending)
+  reviewNote String?          @map("review_note")
+  reviewedBy String?          @map("reviewed_by") @db.Uuid
+  reviewedAt DateTime?        @map("reviewed_at") @db.Timestamptz(6)
+  createdAt  DateTime         @map("created_at") @db.Timestamptz(6)
+
+  // One submission waiting for review per job.
+  @@unique([jobId], map: "submissions_one_pending_per_job", where: raw("(status = 'pending'::agencies.\"SubmissionStatus\")"))
+  @@index([jobId, createdAt])
+  @@map("work_submissions")
+  @@schema("agencies")
+}
+
+// A problem a member of staff reported from a job, for the agency to sort out.
+model StaffReport {
+  id        String   @id @db.Uuid
+  agencyId  String   @map("agency_id") @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  staffId   String   @map("staff_id") @db.Uuid
+  body      String
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([jobId, createdAt])
+  @@map("staff_reports")
+  @@schema("agencies")
+}
+
+// A note from the accountant (or anyone with money access) to the owner, about the books or one job.
+model AgencyNote {
+  id        String   @id @db.Uuid
+  agencyId  String   @map("agency_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  jobId     String?  @map("job_id") @db.Uuid
+  body      String
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([agencyId, createdAt(sort: Desc)])
+  @@map("notes")
+  @@schema("agencies")
+}

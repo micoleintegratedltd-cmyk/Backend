@@ -3,13 +3,16 @@ import type { Kobo } from '../../shared/kernel/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import { createJobsServices, type JobsDependencies } from './application/services.js';
 import { adminJobRoutes, jobRoutes } from './http/routes.js';
-import type { DisputeOutcome, Job } from './domain/job.js';
+import type { DisputeOutcome, Job, TeamMember } from './domain/job.js';
+import type { PresignedUpload } from '../../shared/storage/index.js';
+import { toWorkView } from './application/work-view.js';
 import type { ProviderJobStats } from './domain/repositories.js';
 import './domain/events.js';
 
 export { JOB_UPLOAD } from './application/context.js';
 
-export type { JobStatus, Party, DisputeOutcome } from './domain/job.js';
+export type { JobStatus, Party, DisputeOutcome, TeamMember } from './domain/job.js';
+export type WorkView = Awaited<ReturnType<typeof toWorkView>>;
 export type { ProviderJobStats } from './domain/repositories.js';
 
 export type JobSummary = Pick<
@@ -23,6 +26,8 @@ export type JobSummary = Pick<
   | 'agreedTotalKobo'
   | 'transportKobo'
   | 'completedAt'
+  | 'categoryId'
+  | 'visitStartsAt'
 >;
 
 // What other modules can ask the jobs module for.
@@ -37,6 +42,34 @@ export interface JobsApi {
   ): Promise<{ providerKobo: Kobo; customerKobo: Kobo }>;
   // First quotes sent and won, and jobs finished, since the date. For the business reports.
   providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
+  // For agency staff. The agencies module checks the person is on the job and allowed first; each call acts
+  // as the agency that owns the job.
+  workView(jobId: string): Promise<WorkView | null>;
+  setTeam(jobId: string, team: TeamMember[]): Promise<void>;
+  beginUpload(
+    providerId: string,
+    jobId: string,
+    file: { contentType: string; size: number },
+  ): Promise<PresignedUpload>;
+  checkIn(providerId: string, jobId: string): Promise<void>;
+  setTasks(
+    providerId: string,
+    jobId: string,
+    tasks: { title: string; estimateMinutes: number | null }[],
+  ): Promise<void>;
+  start(providerId: string, jobId: string): Promise<void>;
+  tickTask(
+    providerId: string,
+    jobId: string,
+    taskId: string,
+    input: { done: boolean; note: string | null; photo: string | null },
+  ): Promise<void>;
+  postUpdate(providerId: string, jobId: string, input: { note: string; photos: string[] }): Promise<void>;
+  complete(
+    providerId: string,
+    jobId: string,
+    input: { note: string | null; photos: string[] },
+  ): Promise<void>;
 }
 
 const summary = (job: Job): JobSummary => ({
@@ -49,6 +82,8 @@ const summary = (job: Job): JobSummary => ({
   agreedTotalKobo: job.agreedTotalKobo,
   transportKobo: job.transportKobo,
   completedAt: job.completedAt,
+  categoryId: job.categoryId,
+  visitStartsAt: job.visitStartsAt,
 });
 
 export interface JobsModule {
@@ -74,6 +109,30 @@ export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }
     freeze: async (customerId, jobId) => summary(await services.work.freeze(customerId, jobId)),
     settleDispute: (jobId, decision) => services.work.settleDispute(jobId, decision),
     providerStats: (providerId, since) => services.context.jobs.providerStats(providerId, since),
+    async workView(jobId) {
+      const job = await services.context.jobs.find(jobId);
+      return job ? toWorkView(services.context, job) : null;
+    },
+    setTeam: (jobId, team) => services.context.jobs.setTeam(jobId, team),
+    beginUpload: (providerId, jobId, file) => services.work.beginUpload(providerId, jobId, file),
+    checkIn: async (providerId, jobId) => {
+      await services.visits.checkIn(providerId, jobId);
+    },
+    setTasks: async (providerId, jobId, tasks) => {
+      await services.work.setTasks(providerId, jobId, tasks);
+    },
+    start: async (providerId, jobId) => {
+      await services.work.start(providerId, jobId);
+    },
+    tickTask: async (providerId, jobId, taskId, input) => {
+      await services.work.tick(providerId, jobId, taskId, input);
+    },
+    postUpdate: async (providerId, jobId, input) => {
+      await services.work.postUpdate(providerId, jobId, input);
+    },
+    complete: async (providerId, jobId, input) => {
+      await services.work.complete(providerId, jobId, input);
+    },
   };
 
   return {

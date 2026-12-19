@@ -1,13 +1,25 @@
 import type { Database } from '../../../shared/database/index.js';
 import { newId } from '../../../shared/kernel/index.js';
 import type { Job as JobRow } from '../../../generated/prisma/client.js';
-import type { Job, JobStatus } from '../domain/job.js';
+import type { Job, JobStatus, TeamMember } from '../domain/job.js';
 import type { JobChanges, JobRepository, NewJob, ProviderJobStats } from '../domain/repositories.js';
 import type { JobActivity } from '../domain/work.js';
 import { big, json, kobo } from './prisma-values.js';
 
+const isMember = (value: unknown): value is TeamMember =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as TeamMember).firstName === 'string' &&
+  typeof (value as TeamMember).lead === 'boolean';
+
+const teamOf = (value: unknown): TeamMember[] => {
+  const items: unknown[] = Array.isArray(value) ? value : [];
+  return items.filter(isMember);
+};
+
 const toJob = (row: JobRow): Job => ({
   ...row,
+  team: teamOf(row.team),
   agreedTotalKobo: kobo(row.agreedTotalKobo),
   pendingTotalKobo: kobo(row.pendingTotalKobo),
   transportKobo: kobo(row.transportKobo),
@@ -50,6 +62,13 @@ export class PrismaJobRepository implements JobRepository {
   async lock(jobId: string): Promise<Job | null> {
     await this.db.client.$queryRaw`SELECT id FROM jobs.jobs WHERE id = ${jobId}::uuid FOR UPDATE`;
     return this.find(jobId);
+  }
+
+  async setTeam(jobId: string, team: TeamMember[]): Promise<void> {
+    await this.db.client.job.update({
+      where: { id: jobId },
+      data: { team: json(team.map((member) => ({ firstName: member.firstName, lead: member.lead }))) },
+    });
   }
 
   async update(jobId: string, changes: JobChanges, at: Date): Promise<Job> {

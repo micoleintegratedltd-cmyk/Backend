@@ -286,6 +286,8 @@ export async function toJobView(ctx: JobsContext, job: Job, party: Party) {
     updates: updates.map((update) => ({ id: update.id, note: update.note, createdAt: update.createdAt })),
     files: fileViews,
     changes: changes.map(toChangeView),
+    // Agency jobs only: the staff on it, first names only.
+    team: job.team,
     earlyPayouts: earlyPayouts.map((payout) => ({
       id: payout.id,
       amountKobo: payout.amountKobo,

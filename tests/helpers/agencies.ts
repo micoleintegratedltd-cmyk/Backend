@@ -26,13 +26,19 @@ export function inviteToken(h: Harness, email: string): string {
 let people = 0;
 
 // Invites someone with the given role. Returns the staff record and the email the invite went to.
-export async function invite(h: Harness, by: SignedInUser, roleId: string, fullName = 'Halima Bello') {
+export async function invite(
+  h: Harness,
+  by: SignedInUser,
+  roleId: string,
+  fullName = 'Halima Bello',
+  skills: string[] = [],
+) {
   people += 1;
   const email = `staff.${Date.now()}.${people}@gmail.com`;
   const res = await h.http
     .post('/api/v1/agency/staff')
     .set(bearer(by.accessToken))
-    .send({ fullName, email, roleId, skills: [], workingDays: ['mon', 'tue', 'wed', 'thu', 'fri'] })
+    .send({ fullName, email, roleId, skills, workingDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] })
     .expect(201);
   return { staffId: res.body.data.id as string, email };
 }
@@ -75,9 +81,10 @@ export async function activeStaff(
   owner: SignedInUser,
   kind: RoleKind,
   fullName = 'Halima Bello',
+  skills: string[] = [],
 ) {
   const roles = await agencyRoles(h, owner);
-  const { staffId, email } = await invite(h, owner, roles[kind]!, fullName);
+  const { staffId, email } = await invite(h, owner, roles[kind]!, fullName, skills);
   const member = await join(h, email, fullName);
   await uploadId(h, member);
   await h.http.post(`/api/v1/agency/staff/${staffId}/activate`).set(bearer(owner.accessToken)).expect(200);

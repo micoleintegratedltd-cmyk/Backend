@@ -337,4 +337,65 @@ export function subscribeNotifications(deps: {
       }
     }),
   );
+  events.subscribe('agencies.activity', (event) =>
+    notifier.later(() => {
+      const data = { jobId: event.jobId };
+      const staff = (type: string, title: string, body: string) =>
+        event.staffUserId ? [draft(event.staffUserId, 'provider', type, title, body, data, ['sms'])] : [];
+      const owner = (type: string, title: string, body: string) => [
+        draft(event.agencyId, 'provider', type, title, body, data, ['email']),
+      ];
+      const name = event.staffName.split(' ')[0] ?? event.staffName;
+      switch (event.type) {
+        case 'assigned':
+          return staff(
+            'job_assigned',
+            'New job assigned',
+            'You have a new job. Acknowledge it within 2 hours.',
+          );
+        case 'declined':
+          return owner(
+            'assignment_declined',
+            `${name} declined a job`,
+            `Reason: ${event.note ?? 'none given'}. Pick someone else.`,
+          );
+        case 'expired':
+          return owner(
+            'assignment_expired',
+            `${name} didn't answer`,
+            'The 2 hours to acknowledge ran out. Pick someone else.',
+          );
+        case 'work_submitted':
+          return owner(
+            'work_submitted',
+            `${name} finished a job`,
+            'Check the proof, then approve it or send it back.',
+          );
+        case 'work_returned':
+          return staff(
+            'work_returned',
+            'Work sent back',
+            event.note ?? 'The agency needs you to fix something.',
+          );
+        case 'work_approved':
+          return staff(
+            'work_approved',
+            'Work approved',
+            'The agency approved your work. The customer will now confirm.',
+          );
+        case 'problem_reported':
+          return owner(
+            'staff_problem',
+            `${name} reported a problem`,
+            event.note ?? 'Open the job to see it.',
+          );
+        case 'finance_note':
+          return owner(
+            'finance_note',
+            `A note from ${name}`,
+            event.note ?? 'Open your finance notes to read it.',
+          );
+      }
+    }),
+  );
 }
