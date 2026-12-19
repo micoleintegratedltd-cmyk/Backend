@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
 import { NotFoundError } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
+import { SHOP_CATEGORY_NAMES, SHOP_CATEGORY_SLUGS } from '../../vendors/index.js';
 import { onSale } from '../domain/product.js';
+import type { ProductSearch } from '../domain/repositories.js';
 import type { ProductsServices } from '../application/services.js';
 import { toProductSummary, toProductView, toPublicProduct } from '../application/views.js';
 import * as schema from './schemas.js';
@@ -132,6 +134,47 @@ export function adminProductRoutes(services: ProductsServices, guards: AuthGuard
 export function shopRoutes(services: ProductsServices): Router {
   const router = Router();
   const { products, repo, vendors } = services;
+
+  // Products customers can buy, from stores they can see.
+  const findOnSale = async (filter: Omit<ProductSearch, 'vendorIds'> & { vendorId?: string }) => {
+    const found = await repo.search({
+      ...filter,
+      vendorIds: filter.vendorId ? [filter.vendorId] : undefined,
+    });
+    const open = await vendors.publicIds(found.map((product) => product.vendorId));
+    return Promise.all(found.filter((p) => open.has(p.vendorId)).map((p) => toPublicProduct(products, p)));
+  };
+
+  router.get('/categories', (_req, res) => {
+    res.json({ data: SHOP_CATEGORY_SLUGS.map((slug) => ({ slug, name: SHOP_CATEGORY_NAMES[slug] })) });
+  });
+
+  // The shop's front page: categories, new products and, with a location, stores nearby.
+  router.get('/home', async (req, res) => {
+    const { lat, lng } = schema.homeQuery.parse(req.query);
+    const [latest, nearby] = await Promise.all([
+      findOnSale({ limit: 12 }),
+      lat !== undefined && lng !== undefined
+        ? vendors.nearby({ latitude: lat, longitude: lng }, 25, 8)
+        : Promise.resolve([]),
+    ]);
+    res.json({
+      data: {
+        categories: SHOP_CATEGORY_SLUGS.map((slug) => ({ slug, name: SHOP_CATEGORY_NAMES[slug] })),
+        latest,
+        nearbyStores: nearby,
+      },
+    });
+  });
+
+  router.get('/products', async (req, res) => {
+    res.json({ data: await findOnSale(schema.searchQuery.parse(req.query)) });
+  });
+
+  router.get('/stores', async (req, res) => {
+    const { lat, lng, radiusKm, limit } = schema.nearbyQuery.parse(req.query);
+    res.json({ data: await vendors.nearby({ latitude: lat, longitude: lng }, radiusKm, limit) });
+  });
 
   router.get('/stores/:vendorId', async (req, res) => {
     const { vendorId } = schema.vendorParam.parse(req.params);

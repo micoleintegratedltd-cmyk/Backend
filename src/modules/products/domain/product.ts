@@ -59,5 +59,11 @@ export type StockLevel = 'in_stock' | 'low' | 'out';
 export const stockLevel = (product: Pick<Product, 'stock' | 'lowStockAt'>): StockLevel =>
   product.stock <= 0 ? 'out' : product.stock <= product.lowStockAt ? 'low' : 'in_stock';
 
+// The alert to send when stock changes: once on reaching the alert level, once more on running out.
+export function stockAlertFor(before: Product, after: Product): Exclude<StockLevel, 'in_stock'> | null {
+  const level = stockLevel(after);
+  return level === 'in_stock' || level === stockLevel(before) ? null : level;
+}
+
 // Customers see a product only when admin approved it and it is in stock. The store must be public too.
 export const onSale = (product: Product) => product.status === 'active' && product.stock > 0;

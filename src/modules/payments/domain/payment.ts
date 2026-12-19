@@ -1,14 +1,15 @@
 import type { Kobo } from '../../../shared/kernel/index.js';
 
-export type PaymentPurpose = 'deposit' | 'top_up' | 'subscription';
+export type PaymentPurpose = 'deposit' | 'top_up' | 'subscription' | 'order';
 export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'underpaid';
 
 export interface Payment {
   id: string;
   reference: string;
-  // A payment is for a job's escrow or for a premium plan invoice, never both.
+  // A payment is for exactly one of a job, a shop order or a premium plan invoice.
   jobId: string | null;
   invoiceId: string | null;
+  orderId: string | null;
   payerId: string;
   purpose: PaymentPurpose;
   description: string;
@@ -28,12 +29,16 @@ export interface Payment {
 export const isOpen = (payment: Payment): boolean => payment.status === 'pending';
 
 // What the money is for. The database makes sure every payment has exactly one of the two.
-export type PaymentSubject = { kind: 'job'; jobId: string } | { kind: 'invoice'; invoiceId: string };
+export type PaymentSubject =
+  | { kind: 'job'; jobId: string }
+  | { kind: 'order'; orderId: string }
+  | { kind: 'invoice'; invoiceId: string };
 
-export function subjectOf(payment: Pick<Payment, 'id' | 'jobId' | 'invoiceId'>): PaymentSubject {
+export function subjectOf(payment: Pick<Payment, 'id' | 'jobId' | 'invoiceId' | 'orderId'>): PaymentSubject {
   if (payment.jobId) return { kind: 'job', jobId: payment.jobId };
+  if (payment.orderId) return { kind: 'order', orderId: payment.orderId };
   if (payment.invoiceId) return { kind: 'invoice', invoiceId: payment.invoiceId };
-  throw new Error(`Payment ${payment.id} has neither a job nor an invoice.`);
+  throw new Error(`Payment ${payment.id} has no job, order or invoice.`);
 }
 
 export type PayoutPurpose = 'earnings' | 'refund';

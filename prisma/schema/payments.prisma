@@ -64,6 +64,7 @@ enum PaymentPurpose {
   deposit
   top_up
   subscription
+  order
 
   @@schema("payments")
 }
@@ -79,13 +80,15 @@ enum PaymentStatus {
   @@schema("payments")
 }
 
-// Money someone owes: a customer's deposit or top-up into a job's escrow, or a business paying for its premium plan.
-// They pay on Payaza's checkout, by card or by transfer. A payment is for a job or for an invoice, never both.
+// Money someone owes: a customer's deposit or top-up into a job's escrow, a shop order, or a business paying for
+// its premium plan. They pay on Payaza's checkout, by card or by transfer. A payment is for exactly one of a job,
+// an order or an invoice.
 model Payment {
   id                String         @id @db.Uuid
   reference         String         @unique
   jobId             String?        @map("job_id") @db.Uuid
   invoiceId         String?        @map("invoice_id") @db.Uuid
+  orderId           String?        @map("order_id") @db.Uuid
   payerId           String         @map("payer_id") @db.Uuid
   purpose           PaymentPurpose
   description       String
@@ -103,6 +106,7 @@ model Payment {
 
   @@index([jobId, createdAt])
   @@index([invoiceId])
+  @@index([orderId])
   @@index([payerId, createdAt(sort: Desc)])
   @@index([status, createdAt])
   @@map("payments")

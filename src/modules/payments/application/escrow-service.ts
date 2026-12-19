@@ -86,6 +86,45 @@ export class EscrowService {
     });
   }
 
+  // Pays a vendor from a shop order's escrow, keeping AskMico's vendor fee, and queues the bank transfer.
+  async releaseOrder(input: {
+    orderId: string;
+    vendorId: string;
+    amountKobo: Kobo;
+    reference: string;
+    memo: string;
+  }): Promise<boolean> {
+    const { db, ledger, payouts, fees } = this.deps;
+    return db.transaction(async () => {
+      const fee = await fees.providerFee(input.vendorId, input.amountKobo);
+      const earned = input.amountKobo - fee;
+      const posted = await ledger.post({
+        kind: 'release',
+        reference: input.reference,
+        jobId: null,
+        memo: input.memo,
+        movements: [
+          {
+            from: accounts.escrow(input.orderId),
+            to: accounts.providerPayable(input.vendorId),
+            amount: earned,
+          },
+          { from: accounts.escrow(input.orderId), to: accounts.platformRevenue(), amount: fee },
+        ],
+      });
+      if (posted && earned > 0) {
+        await payouts.queue({
+          recipientId: input.vendorId,
+          purpose: 'earnings',
+          jobId: null,
+          paymentId: null,
+          amountKobo: earned,
+        });
+      }
+      return posted;
+    });
+  }
+
   // Gives money back to the customer through Payaza, onto the card they paid with. Anything Payaza can't
   // refund, like a payment made by transfer, goes to the customer's bank account instead.
   async refund(input: EscrowRefund): Promise<boolean> {

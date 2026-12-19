@@ -76,13 +76,16 @@ export function bankingRoutes(services: PaymentsServices, guards: AuthGuards): R
   });
 
   // A provider's earnings over a recent period, for the earnings screen.
-  router.get('/earnings', guards.requireProvider, async (req, res) => {
+  // Earnings and statements are for everyone AskMico pays out: artisans, businesses, agencies and vendors.
+  const paidOut = guards.requireRole('artisan', 'sme', 'agency', 'vendor');
+
+  router.get('/earnings', paidOut, async (req, res) => {
     const { period } = schema.earningsQuery.parse(req.query);
     res.json({ data: await services.earnings.forPeriod(currentAuth(req).userId, period) });
   });
 
   // One month of earnings and payouts, as JSON or as a CSV file to download.
-  router.get('/statements', guards.requireProvider, async (req, res) => {
+  router.get('/statements', paidOut, async (req, res) => {
     const { month, format } = schema.statementQuery.parse(req.query);
     const statement = await services.earnings.statement(currentAuth(req).userId, month);
     if (format === 'json') {

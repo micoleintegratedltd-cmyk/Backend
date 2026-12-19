@@ -437,4 +437,89 @@ export function subscribeNotifications(deps: {
       ),
     ]),
   );
+  events.subscribe('orders.activity', (event) =>
+    notifier.later(() => {
+      const ref = typeof event.data['reference'] === 'string' ? event.data['reference'] : 'your order';
+      const data = { orderId: event.orderId };
+      const customer = (type: string, title: string, body: string, channels: Channel[] = []) =>
+        draft(event.customerId, 'customer', type, title, body, data, channels);
+      const vendor = (type: string, title: string, body: string, channels: Channel[] = []) =>
+        draft(event.vendorId, 'provider', type, title, body, data, channels);
+      const refunded = formatNaira(Number(event.data['refundedKobo'] ?? 0));
+      switch (event.type) {
+        case 'order_paid':
+          return [
+            customer(
+              'order_paid',
+              'Payment received',
+              `We have your payment for ${ref}. The store will confirm it soon.`,
+            ),
+            vendor('order_new', `New order ${ref}`, 'A customer paid. Accept it within 2 hours.', [
+              'sms',
+              'email',
+            ]),
+          ];
+        case 'order_accepted':
+          return [customer('order_accepted', 'Order accepted', `The store is preparing ${ref}.`)];
+        case 'order_rejected':
+          return [
+            customer(
+              'order_rejected',
+              'Order not accepted',
+              `The store couldn't fill ${ref}. ${refunded} is on its way back to you.`,
+              ['email'],
+            ),
+          ];
+        case 'order_expired':
+          return [
+            customer(
+              'order_expired',
+              'Order refunded',
+              `The store didn't accept ${ref} in time. ${refunded} is on its way back to you.`,
+              ['email'],
+            ),
+            vendor(
+              'order_missed',
+              `Missed order ${ref}`,
+              "You didn't accept this order within 2 hours, so it was refunded.",
+            ),
+          ];
+        case 'order_unpaid':
+          return [
+            customer(
+              'order_unpaid',
+              'Order not paid',
+              `${ref} wasn't paid in time, so we let the items go. Your cart still has them.`,
+            ),
+          ];
+        case 'order_ready':
+          return [
+            customer('order_ready', 'Ready for pickup', `${ref} is ready. Pick it up from the store.`, [
+              'sms',
+            ]),
+          ];
+        case 'order_dispatched':
+          return [customer('order_dispatched', 'On its way', `${ref} is out for delivery.`, ['sms'])];
+        case 'order_delivered':
+          return [
+            customer(
+              'order_delivered',
+              'Delivered',
+              `Confirm ${ref} in the app, or report a problem within 3 days.`,
+            ),
+          ];
+        case 'order_confirmed':
+        case 'order_auto_confirmed':
+          return [
+            vendor(
+              'order_paid_out',
+              `${ref} completed`,
+              `${formatNaira(Number(event.data['paidKobo'] ?? 0))} is on its way to your bank.`,
+            ),
+          ];
+        default:
+          return [];
+      }
+    }),
+  );
 }

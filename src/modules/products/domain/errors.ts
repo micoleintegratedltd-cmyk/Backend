@@ -22,3 +22,9 @@ export const tooManyProducts = () =>
 
 export const storeNotLive = () =>
   new DomainRuleError('store_not_live', 'Publish your store before you send products for review.');
+
+export const outOfStock = (name: string) =>
+  new ConflictError(
+    'out_of_stock',
+    `${name} doesn't have enough in stock any more. Change the quantity and try again.`,
+  );

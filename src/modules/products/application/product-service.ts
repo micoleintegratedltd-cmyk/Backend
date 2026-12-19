@@ -15,7 +15,7 @@ import {
   MAX_PRODUCTS,
   missingForReview,
   REVIEWED_FIELDS,
-  stockLevel,
+  stockAlertFor,
   type Product,
   type ProductImage,
   type Specification,
@@ -176,9 +176,8 @@ export class ProductService {
 
   // Tells the vendor once when stock drops to the alert level and again when it runs out.
   private async alertOnStock(before: Product, after: Product): Promise<void> {
-    const was = stockLevel(before);
-    const now = stockLevel(after);
-    if (now === 'in_stock' || now === was) return;
+    const now = stockAlertFor(before, after);
+    if (!now) return;
     await this.deps.events.publish('products.stock_alert', {
       vendorId: after.vendorId,
       productId: after.id,

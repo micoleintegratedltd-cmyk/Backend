@@ -14,11 +14,14 @@ declare module '../../../shared/events/event-bus.js' {
       newPaymentId: string;
       jobId: string | null;
       invoiceId: string | null;
+      orderId: string | null;
       payerId: string;
       expectedKobo: number;
       receivedKobo: number;
     };
     // A business paid a premium plan invoice in full. The money is AskMico's revenue.
+    // A customer paid a shop order in full. The money is in the order's escrow.
+    'payments.order_paid': { paymentId: string; orderId: string; payerId: string; amountKobo: number };
     'payments.invoice_paid': { paymentId: string; invoiceId: string; payerId: string; amountKobo: number };
     // Money reached a user's bank account or went back onto their card.
     'payments.money_sent': {

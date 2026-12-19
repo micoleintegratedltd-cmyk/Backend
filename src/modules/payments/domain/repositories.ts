@@ -48,7 +48,7 @@ export interface PaymentRepository {
   lock(paymentId: string): Promise<Payment | null>;
   update(
     paymentId: string,
-    changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId' | 'invoiceId'>>,
+    changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId' | 'invoiceId' | 'orderId'>>,
   ): Promise<Payment>;
   listForJob(jobId: string): Promise<Payment[]>;
   listForPayer(payerId: string, limit: number): Promise<Payment[]>;
@@ -56,6 +56,7 @@ export interface PaymentRepository {
   recent(filter: { status?: PaymentStatus; limit: number }): Promise<Payment[]>;
   cancelOpen(jobId: string): Promise<number>;
   cancelOpenForInvoice(invoiceId: string): Promise<number>;
+  cancelOpenForOrder(orderId: string): Promise<number>;
   // Pending and replaced payments with no money recorded yet, made in the window and not checked since
   // `checkedBefore`. The ones checked longest ago come first.
   dueForCheck(filter: {

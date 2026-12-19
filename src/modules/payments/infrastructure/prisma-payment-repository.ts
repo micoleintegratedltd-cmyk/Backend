@@ -43,7 +43,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
 
   async update(
     paymentId: string,
-    changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId' | 'invoiceId'>>,
+    changes: Partial<Omit<Payment, 'id' | 'reference' | 'jobId' | 'invoiceId' | 'orderId'>>,
   ) {
     const { amountKobo, receivedKobo, ...rest } = changes;
     const row = await this.db.client.payment.update({
@@ -93,6 +93,14 @@ export class PrismaPaymentRepository implements PaymentRepository {
   async cancelOpenForInvoice(invoiceId: string): Promise<number> {
     const { count } = await this.db.client.payment.updateMany({
       where: { invoiceId, status: 'pending' },
+      data: { status: 'cancelled' },
+    });
+    return count;
+  }
+
+  async cancelOpenForOrder(orderId: string): Promise<number> {
+    const { count } = await this.db.client.payment.updateMany({
+      where: { orderId, status: 'pending' },
       data: { status: 'cancelled' },
     });
     return count;

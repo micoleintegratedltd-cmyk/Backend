@@ -9,5 +9,7 @@ export interface VendorRepository {
   // Creates an empty store the first time the vendor opens it.
   ensure(ownerId: string): Promise<Vendor>;
   lock(ownerId: string): Promise<void>;
+  // Stores customers can see: live and verified.
+  listPublic(): Promise<Vendor[]>;
   update(ownerId: string, changes: VendorChanges): Promise<Vendor>;
 }

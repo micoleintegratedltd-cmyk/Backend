@@ -1,0 +1,84 @@
+import type { Kobo } from '../../../shared/kernel/index.js';
+
+export type OrderStatus =
+  | 'awaiting_payment'
+  | 'paid'
+  | 'accepted'
+  | 'ready_for_pickup'
+  | 'dispatched'
+  | 'delivered'
+  | 'completed'
+  | 'rejected'
+  | 'expired'
+  | 'cancelled'
+  | 'unpaid';
+
+export type Fulfilment = 'pickup' | 'standard' | 'same_day';
+
+export interface OrderItem {
+  id: string;
+  productId: string;
+  name: string;
+  sku: string | null;
+  imageKey: string | null;
+  unitKobo: Kobo;
+  quantity: number;
+}
+
+export interface Order {
+  id: string;
+  customerId: string;
+  vendorId: string;
+  status: OrderStatus;
+  fulfilment: Fulfilment;
+  itemsKobo: Kobo;
+  deliveryKobo: Kobo;
+  totalKobo: Kobo;
+  deliveryArea: string | null;
+  address: string | null;
+  note: string | null;
+  paymentId: string | null;
+  holdUntil: Date | null;
+  paidAt: Date | null;
+  acceptBy: Date | null;
+  acceptedAt: Date | null;
+  rejectReason: string | null;
+  readyAt: Date | null;
+  dispatchedAt: Date | null;
+  riderName: string | null;
+  riderPhone: string | null;
+  deliveredAt: Date | null;
+  confirmBy: Date | null;
+  completedAt: Date | null;
+  cancelledAt: Date | null;
+  cancelReason: string | null;
+  createdAt: Date;
+  items: OrderItem[];
+}
+
+// Stock is held this long while the customer pays.
+export const HOLD_MINUTES = 30;
+// The vendor has this long to accept a paid order, or the money goes back.
+export const ACCEPT_HOURS = 2;
+// After delivery the customer has this long to confirm or raise an issue before it confirms itself.
+export const CONFIRM_DAYS = 3;
+
+export const MAX_QUANTITY = 99;
+export const MAX_CART_LINES = 50;
+
+// Orders that took the customer's money and are still going.
+export const OPEN_STATUSES: OrderStatus[] = [
+  'paid',
+  'accepted',
+  'ready_for_pickup',
+  'dispatched',
+  'delivered',
+];
+// Orders that count as sales: paid, and not sent back.
+export const SOLD_STATUSES: OrderStatus[] = [...OPEN_STATUSES, 'completed'];
+
+export const orderReference = (order: Pick<Order, 'id'>) =>
+  `ORD-${order.id.replaceAll('-', '').slice(-8).toUpperCase()}`;
+
+// Areas match without minding case or extra spaces.
+export const sameArea = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

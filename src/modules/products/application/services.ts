@@ -8,6 +8,7 @@ import type { ProductRepository } from '../domain/repositories.js';
 import { PrismaProductRepository } from '../infrastructure/prisma-product-repository.js';
 import { ProductService } from './product-service.js';
 import { ProductReviewService } from './review-service.js';
+import { StockService } from './stock-service.js';
 
 export interface ProductsDependencies {
   db: Database;
@@ -23,6 +24,7 @@ export interface ProductsServices {
   repo: ProductRepository;
   products: ProductService;
   reviews: ProductReviewService;
+  stock: StockService;
 }
 
 export function createProductsServices(deps: ProductsDependencies): ProductsServices {
@@ -33,5 +35,6 @@ export function createProductsServices(deps: ProductsDependencies): ProductsServ
     repo,
     products: new ProductService({ db, products: repo, vendors, uploads, events, clock }),
     reviews: new ProductReviewService({ db, products: repo, decisions, events, clock }),
+    stock: new StockService({ db, products: repo, events }),
   };
 }

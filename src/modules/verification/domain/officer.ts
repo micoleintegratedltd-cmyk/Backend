@@ -1,4 +1,6 @@
-import type { GeoPoint } from '../../../shared/kernel/index.js';
+import { distanceKm, type GeoPoint } from '../../../shared/kernel/index.js';
+
+export { distanceKm };
 
 // Officers further than this from a case aren't picked automatically; admin can still assign one.
 export const AUTO_ASSIGN_RADIUS_KM = 30;
@@ -16,19 +18,6 @@ export interface FieldOfficer {
 export interface OfficerLoad {
   officer: FieldOfficer;
   activeCases: number;
-}
-
-const EARTH_RADIUS_KM = 6371;
-const radians = (degrees: number) => (degrees * Math.PI) / 180;
-
-// Straight-line distance between two points, in kilometres.
-export function distanceKm(a: GeoPoint, b: GeoPoint): number {
-  const dLat = radians(b.latitude - a.latitude);
-  const dLng = radians(b.longitude - a.longitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
 }
 
 // Picks the officer for a case: active, with room for another case, and either within the radius of the

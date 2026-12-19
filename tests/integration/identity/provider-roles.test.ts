@@ -84,7 +84,9 @@ describe('provider account types', () => {
       .set(bearer(customer.accessToken))
       .expect(403);
     expect(refused.body.code).toBe('role_required');
+    // Vendors are paid out, so they see their earnings, but they don't take job requests.
     const vendor = await signUpVerified(h, { role: 'vendor' });
-    await h.http.get('/api/v1/banking/earnings').set(bearer(vendor.accessToken)).expect(403);
+    await h.http.get('/api/v1/artisans/me/requests').set(bearer(vendor.accessToken)).expect(403);
+    await h.http.get('/api/v1/banking/earnings').set(bearer(vendor.accessToken)).expect(200);
   });
 });

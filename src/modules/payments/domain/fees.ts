@@ -21,5 +21,6 @@ export const feeOn = (amount: Kobo, basisPoints: number): Kobo => Math.floor((am
 export const payeeForRoles = (roles: readonly Role[]): FeePayee => {
   if (roles.includes('agency')) return 'agency';
   if (roles.includes('sme')) return 'sole_business';
+  if (roles.includes('vendor')) return 'vendor';
   return 'artisan';
 };

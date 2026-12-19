@@ -36,6 +36,14 @@ export class PrismaVendorRepository implements VendorRepository {
       .$queryRaw`SELECT owner_id FROM vendors.vendors WHERE owner_id = ${ownerId}::uuid FOR UPDATE`;
   }
 
+  async listPublic(): Promise<Vendor[]> {
+    const rows = await this.db.client.vendor.findMany({
+      where: { status: 'live', verifiedAt: { not: null } },
+      orderBy: [{ verifiedAt: 'asc' }, { ownerId: 'asc' }],
+    });
+    return rows.map((row) => this.toVendor(row));
+  }
+
   async update(ownerId: string, changes: VendorChanges): Promise<Vendor> {
     const { basePoint, contact, pickupHours, sameDayFeeKobo, standardFeeKobo, ...plain } = changes;
     const row = await this.db.client.vendor.update({

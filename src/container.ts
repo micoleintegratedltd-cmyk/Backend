@@ -38,6 +38,7 @@ import { createInsightsModule, type InsightsModule } from './modules/insights/in
 import { createAgenciesModule, type AgenciesModule } from './modules/agencies/index.js';
 import { createVendorsModule, type VendorsModule } from './modules/vendors/index.js';
 import { createProductsModule, type ProductsModule } from './modules/products/index.js';
+import { createOrdersModule, type OrdersModule } from './modules/orders/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -94,6 +95,7 @@ export interface Container {
   agencies: AgenciesModule;
   vendors: VendorsModule;
   products: ProductsModule;
+  orders: OrdersModule;
   projects: ProjectsModule;
   jobs: JobsModule;
   reviews: ReviewsModule;
@@ -332,6 +334,20 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     subscriptions: subscriptions.api,
   });
 
+  const orders = createOrdersModule({
+    db,
+    crypto,
+    clock,
+    events,
+    logger,
+    guards: identity.guards,
+    identity: identity.api,
+    customers: customers.api,
+    vendors: vendors.api,
+    products: products.api,
+    payments: payments.api,
+  });
+
   const insights = createInsightsModule({
     clock,
     guards: identity.guards,
@@ -426,6 +442,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     agencies,
     vendors,
     products,
+    orders,
     projects,
     jobs,
     reviews,
@@ -445,6 +462,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...subscriptions.routes,
       ...insights.routes,
       ...agencies.routes,
+      ...orders.routes,
       ...products.routes,
       ...vendors.routes,
       ...identity.routes,
@@ -468,6 +486,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       await verification.sweep();
       await subscriptions.sweep();
       await agencies.sweep();
+      await orders.sweep();
     },
     shutdown: async () => {
       await live.stop();

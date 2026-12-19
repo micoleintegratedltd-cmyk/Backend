@@ -57,4 +57,26 @@ export const keySchema = z.object({ key: z.string().min(10).max(300) });
 
 export const rejectSchema = z.object({ note: text(3, 1000) });
 
+const point = {
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+};
+
+export const searchQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  category: z.enum(SHOP_CATEGORY_SLUGS).optional(),
+  minKobo: z.coerce.number().int().min(0).optional(),
+  maxKobo: z.coerce.number().int().min(0).optional(),
+  vendorId: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(24),
+});
+
+export const nearbyQuery = z.object({
+  ...point,
+  radiusKm: z.coerce.number().min(1).max(100).default(25),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const homeQuery = z.object(point).partial();
+
 export const queueQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });

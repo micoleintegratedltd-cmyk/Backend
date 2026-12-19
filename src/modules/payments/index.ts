@@ -4,10 +4,15 @@ import type { AuthGuards } from '../identity/index.js';
 import type { EscrowMovement, EscrowRefund } from './application/escrow-service.js';
 import type { EarningsService, EarningsSummary } from './application/earnings-service.js';
 import { toPayoutView } from './application/views.js';
-import type { InvoicePaymentRequest, PaymentRequest } from './application/payment-service.js';
+import type {
+  InvoicePaymentRequest,
+  OrderPaymentRequest,
+  PaymentRequest,
+} from './application/payment-service.js';
 import { createPaymentsServices, type PaymentsDependencies } from './application/services.js';
 import type { Payment } from './domain/payment.js';
 import { adminPaymentRoutes, bankingRoutes, payazaWebhookRoutes, paymentRoutes } from './http/routes.js';
+import { accounts } from './domain/ledger.js';
 import './domain/events.js';
 
 export type {
@@ -32,6 +37,7 @@ export type PaymentSummary = Pick<
   | 'reference'
   | 'jobId'
   | 'invoiceId'
+  | 'orderId'
   | 'purpose'
   | 'amountKobo'
   | 'status'
@@ -49,6 +55,26 @@ export interface PaymentsApi {
   requestForInvoice(input: InvoicePaymentRequest): Promise<PaymentSummary>;
   cancelOpenForInvoice(invoiceId: string): Promise<void>;
   find(paymentId: string): Promise<PaymentSummary | null>;
+  // Shop orders: the customer pays into the order's escrow, the vendor is paid from it, and refunds go
+  // back onto the payment they came from.
+  requestForOrder(input: OrderPaymentRequest): Promise<PaymentSummary>;
+  cancelOpenForOrder(orderId: string): Promise<void>;
+  orderEscrow(orderId: string): Promise<Kobo>;
+  releaseOrder(input: {
+    orderId: string;
+    vendorId: string;
+    amountKobo: Kobo;
+    reference: string;
+    memo: string;
+  }): Promise<boolean>;
+  refundOrder(input: {
+    orderId: string;
+    customerId: string;
+    paymentId: string;
+    amountKobo: Kobo;
+    reference: string;
+    memo: string;
+  }): Promise<boolean>;
   listForJob(jobId: string): Promise<PaymentSummary[]>;
   escrowBalance(jobId: string): Promise<Kobo>;
   release(input: EscrowMovement & { providerId: string }): Promise<boolean>;
@@ -76,6 +102,7 @@ const summary = (payment: Payment): PaymentSummary => ({
   reference: payment.reference,
   jobId: payment.jobId,
   invoiceId: payment.invoiceId,
+  orderId: payment.orderId,
   purpose: payment.purpose,
   amountKobo: payment.amountKobo,
   status: payment.status,
@@ -100,6 +127,14 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
       const payment = await services.payments.find(paymentId);
       return payment ? summary(payment) : null;
     },
+    requestForOrder: async (input) => summary(await services.payments.requestForOrder(input)),
+    cancelOpenForOrder: async (orderId) => {
+      await services.payments.cancelOpenForOrder(orderId);
+    },
+    orderEscrow: (orderId) => services.escrow.balance(orderId),
+    releaseOrder: (input) => services.escrow.releaseOrder(input),
+    refundOrder: ({ orderId, ...input }) =>
+      services.escrow.refund({ ...input, jobId: null, from: accounts.escrow(orderId) }),
     listForJob: async (jobId) => (await services.payments.listForJob(jobId)).map(summary),
     escrowBalance: (jobId) => services.escrow.balance(jobId),
     release: (input) => services.escrow.release(input),

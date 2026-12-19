@@ -8,7 +8,7 @@ import type {
 import { SHOP_CATEGORY_SLUGS, type ShopCategory } from '../../vendors/index.js';
 import { skuTaken } from '../domain/errors.js';
 import type { Product, ProductImage, ProductStatus, Specification, StockLevel } from '../domain/product.js';
-import type { ProductChanges, ProductRepository } from '../domain/repositories.js';
+import type { ProductChanges, ProductRepository, ProductSearch } from '../domain/repositories.js';
 
 const WITH_IMAGES = { images: { orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }] } };
 
@@ -151,6 +151,54 @@ export class PrismaProductRepository implements ProductRepository {
       this.db.client.product.update({ where: { id }, data: data(changes), include: WITH_IMAGES }),
     );
     return toProduct(row);
+  }
+
+  async findMany(ids: string[]): Promise<Product[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db.client.product.findMany({ where: { id: { in: ids } }, include: WITH_IMAGES });
+    return rows.map(toProduct);
+  }
+
+  async take(id: string, quantity: number): Promise<Product | null> {
+    const taken = await this.db.client.$executeRaw`
+      UPDATE products.products SET stock = stock - ${quantity}, updated_at = now()
+      WHERE id = ${id}::uuid AND status = 'active' AND stock >= ${quantity}`;
+    return taken === 1 ? this.find(id) : null;
+  }
+
+  async giveBack(id: string, quantity: number): Promise<Product | null> {
+    await this.db.client.$executeRaw`
+      UPDATE products.products SET stock = stock + ${quantity}, updated_at = now() WHERE id = ${id}::uuid`;
+    return this.find(id);
+  }
+
+  // Products on sale, matching words in the name or description, newest first.
+  async search(filter: ProductSearch): Promise<Product[]> {
+    const words = filter.q?.trim();
+    const rows = await this.db.client.product.findMany({
+      where: {
+        status: 'active',
+        stock: { gt: 0 },
+        category: filter.category,
+        vendorId: filter.vendorIds ? { in: filter.vendorIds } : undefined,
+        priceKobo: {
+          ...(filter.minKobo !== undefined ? { gte: BigInt(filter.minKobo) } : {}),
+          ...(filter.maxKobo !== undefined ? { lte: BigInt(filter.maxKobo) } : {}),
+        },
+        ...(words
+          ? {
+              OR: [
+                { name: { contains: words, mode: 'insensitive' as const } },
+                { description: { contains: words, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      },
+      include: WITH_IMAGES,
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: filter.limit,
+    });
+    return rows.map(toProduct);
   }
 
   async addImage(id: string, key: string): Promise<ProductImage> {

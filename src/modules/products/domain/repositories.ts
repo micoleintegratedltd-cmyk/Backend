@@ -4,6 +4,15 @@ export type ProductChanges = Partial<
   Omit<Product, 'id' | 'vendorId' | 'createdAt' | 'updatedAt' | 'images'>
 > & { deletedAt?: Date | null };
 
+export interface ProductSearch {
+  q?: string;
+  category?: string;
+  minKobo?: number;
+  maxKobo?: number;
+  vendorIds?: string[];
+  limit: number;
+}
+
 export interface ProductRepository {
   create(
     product: Pick<Product, 'vendorId' | 'name'> & ProductChanges & { createdAt: Date },
@@ -22,5 +31,11 @@ export interface ProductRepository {
   countByStatus(vendorId: string): Promise<Map<ProductStatus, number>>;
   update(id: string, changes: ProductChanges): Promise<Product>;
   addImage(id: string, key: string): Promise<ProductImage>;
+  findMany(ids: string[]): Promise<Product[]>;
+  // Takes stock for an order, but only if enough is on sale. Returns the product after, or null if not.
+  take(id: string, quantity: number): Promise<Product | null>;
+  // Puts stock back from an order that didn't go ahead.
+  giveBack(id: string, quantity: number): Promise<Product | null>;
+  search(filter: ProductSearch): Promise<Product[]>;
   removeImage(id: string, imageId: string): Promise<ProductImage | null>;
 }

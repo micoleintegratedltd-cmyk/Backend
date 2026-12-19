@@ -24,9 +24,13 @@ const QUIET_MS = 10 * 60 * 1000;
 // After two days we stop asking.
 const CHECK_FOR_MS = 2 * 24 * 60 * 60 * 1000;
 
+type JobPurpose = Exclude<PaymentPurpose, 'subscription' | 'order'>;
+
 // Job payments are always deposits or top-ups.
-function jobPurpose(payment: Payment): Exclude<PaymentPurpose, 'subscription'> {
-  if (payment.purpose === 'subscription') throw new Error(`Job payment ${payment.id} has the wrong purpose.`);
+function jobPurpose(payment: Payment): JobPurpose {
+  if (payment.purpose !== 'deposit' && payment.purpose !== 'top_up') {
+    throw new Error(`Job payment ${payment.id} has the wrong purpose.`);
+  }
   return payment.purpose;
 }
 
@@ -35,7 +39,15 @@ type ReceivedMoney = Pick<CollectionResult, 'amountKobo' | 'providerReference' |
 export interface PaymentRequest {
   jobId: string;
   payerId: string;
-  purpose: Exclude<PaymentPurpose, 'subscription'>;
+  purpose: JobPurpose;
+  amountKobo: Kobo;
+  description: string;
+}
+
+// A customer paying a shop order.
+export interface OrderPaymentRequest {
+  orderId: string;
+  payerId: string;
   amountKobo: Kobo;
   description: string;
 }
@@ -72,7 +84,7 @@ export class PaymentService {
     const { db, payments, clock } = this.deps;
     return db.transaction(async () => {
       await payments.cancelOpen(input.jobId);
-      return payments.create({ ...input, invoiceId: null, createdAt: clock.now() });
+      return payments.create({ ...input, invoiceId: null, orderId: null, createdAt: clock.now() });
     });
   }
 
@@ -81,7 +93,13 @@ export class PaymentService {
     const { db, payments, clock } = this.deps;
     return db.transaction(async () => {
       await payments.cancelOpenForInvoice(input.invoiceId);
-      return payments.create({ ...input, jobId: null, purpose: 'subscription', createdAt: clock.now() });
+      return payments.create({
+        ...input,
+        jobId: null,
+        orderId: null,
+        purpose: 'subscription',
+        createdAt: clock.now(),
+      });
     });
   }
 
@@ -91,6 +109,25 @@ export class PaymentService {
 
   cancelOpenForInvoice(invoiceId: string): Promise<number> {
     return this.deps.payments.cancelOpenForInvoice(invoiceId);
+  }
+
+  // Asks the customer to pay a shop order into its escrow. Any older unpaid request for it is cancelled first.
+  async requestForOrder(input: OrderPaymentRequest): Promise<Payment> {
+    const { db, payments, clock } = this.deps;
+    return db.transaction(async () => {
+      await payments.cancelOpenForOrder(input.orderId);
+      return payments.create({
+        ...input,
+        jobId: null,
+        invoiceId: null,
+        purpose: 'order',
+        createdAt: clock.now(),
+      });
+    });
+  }
+
+  cancelOpenForOrder(orderId: string): Promise<number> {
+    return this.deps.payments.cancelOpenForOrder(orderId);
   }
 
   find(paymentId: string): Promise<Payment | null> {
@@ -212,7 +249,12 @@ export class PaymentService {
       const payment = await payments.lock(paymentId);
       if (!payment || payment.receivedKobo !== null) return;
       const subject = subjectOf(payment);
-      const holding = subject.kind === 'job' ? accounts.escrow(subject.jobId) : accounts.platformRevenue();
+      const holding =
+        subject.kind === 'job'
+          ? accounts.escrow(subject.jobId)
+          : subject.kind === 'order'
+            ? accounts.escrow(subject.orderId)
+            : accounts.platformRevenue();
       const received = money.amountKobo ?? payment.amountKobo;
       const wanted = isOpen(payment);
       const short = wanted && received < payment.amountKobo;
@@ -263,12 +305,15 @@ export class PaymentService {
     const fresh =
       subject.kind === 'invoice'
         ? await this.requestForInvoice({ ...base, invoiceId: subject.invoiceId })
-        : await this.request({ ...base, jobId: subject.jobId, purpose: jobPurpose(payment) });
+        : subject.kind === 'order'
+          ? await this.requestForOrder({ ...base, orderId: subject.orderId })
+          : await this.request({ ...base, jobId: subject.jobId, purpose: jobPurpose(payment) });
     await this.deps.events.publish('payments.payment_short', {
       paymentId: payment.id,
       newPaymentId: fresh.id,
       jobId: payment.jobId,
       invoiceId: payment.invoiceId,
+      orderId: payment.orderId,
       payerId: payment.payerId,
       expectedKobo: payment.amountKobo,
       receivedKobo: received,
@@ -281,6 +326,15 @@ export class PaymentService {
       await events.publish('payments.invoice_paid', {
         paymentId: payment.id,
         invoiceId: subject.invoiceId,
+        payerId: payment.payerId,
+        amountKobo: payment.amountKobo,
+      });
+      return;
+    }
+    if (subject.kind === 'order') {
+      await events.publish('payments.order_paid', {
+        paymentId: payment.id,
+        orderId: subject.orderId,
         payerId: payment.payerId,
         amountKobo: payment.amountKobo,
       });
