@@ -12,7 +12,7 @@ import * as schema from './schemas.js';
 export function applicantRoutes(services: VerificationServices, guards: AuthGuards): Router {
   const router = Router();
   const { applicants } = services;
-  router.use(guards.authenticate, guards.requireRole('artisan', 'sme', 'agency'));
+  router.use(guards.authenticate, guards.requireRole('artisan', 'sme', 'agency', 'vendor'));
 
   const send = async (userId: string) => {
     const verification = await applicants.current(userId);

@@ -23,7 +23,10 @@ export const tooManyDocuments = () =>
   new DomainRuleError('document_limit', `You can upload up to ${MAX_DOCUMENTS} documents.`);
 
 export const pageNotLive = () =>
-  new DomainRuleError('page_not_live', 'Publish your business page before you apply for verification.');
+  new DomainRuleError(
+    'page_not_live',
+    'Publish your business page or store before you apply for verification.',
+  );
 
 export const notApplicant = () =>
   new ForbiddenError('role_required', 'Only businesses apply for verification here.');

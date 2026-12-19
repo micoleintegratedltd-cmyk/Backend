@@ -28,6 +28,9 @@ export function createVerificationModule(
   events.subscribe('businesses.reverification_needed', ({ ownerId }) =>
     services.decisions.reverificationNeeded(ownerId),
   );
+  events.subscribe('vendors.reverification_needed', ({ ownerId }) =>
+    services.decisions.reverificationNeeded(ownerId),
+  );
 
   return {
     sweep: async () => {

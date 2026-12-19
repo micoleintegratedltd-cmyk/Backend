@@ -398,4 +398,43 @@ export function subscribeNotifications(deps: {
       }
     }),
   );
+  events.subscribe('products.reviewed', (event) =>
+    notifier.later(() => [
+      event.decision === 'approved'
+        ? draft(
+            event.vendorId,
+            'provider',
+            'product_approved',
+            'Product approved',
+            `"${event.name}" is now on sale.`,
+            {
+              productId: event.productId,
+            },
+          )
+        : draft(
+            event.vendorId,
+            'provider',
+            'product_rejected',
+            'Product needs changes',
+            `"${event.name}" was not approved: ${event.note ?? 'see the product for details'}. Fix it and send it again.`,
+            { productId: event.productId },
+            ['email'],
+          ),
+    ]),
+  );
+
+  events.subscribe('products.stock_alert', (event) =>
+    notifier.later(() => [
+      draft(
+        event.vendorId,
+        'provider',
+        event.level === 'out' ? 'stock_out' : 'stock_low',
+        event.level === 'out' ? 'Out of stock' : 'Running low',
+        event.level === 'out'
+          ? `"${event.name}" is out of stock and hidden from customers until you restock.`
+          : `Only ${event.stock} left of "${event.name}".`,
+        { productId: event.productId },
+      ),
+    ]),
+  );
 }

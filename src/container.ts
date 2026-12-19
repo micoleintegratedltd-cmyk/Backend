@@ -36,6 +36,8 @@ import { createVerificationModule, type VerificationModule } from './modules/ver
 import { createSubscriptionsModule, type SubscriptionsModule } from './modules/subscriptions/index.js';
 import { createInsightsModule, type InsightsModule } from './modules/insights/index.js';
 import { createAgenciesModule, type AgenciesModule } from './modules/agencies/index.js';
+import { createVendorsModule, type VendorsModule } from './modules/vendors/index.js';
+import { createProductsModule, type ProductsModule } from './modules/products/index.js';
 import {
   createIdentityModule,
   GoogleAuthLibraryVerifier,
@@ -90,6 +92,8 @@ export interface Container {
   subscriptions: SubscriptionsModule;
   insights: InsightsModule;
   agencies: AgenciesModule;
+  vendors: VendorsModule;
+  products: ProductsModule;
   projects: ProjectsModule;
   jobs: JobsModule;
   reviews: ReviewsModule;
@@ -216,6 +220,18 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     customers: customers.api,
   });
 
+  const vendors = createVendorsModule({ db, crypto, clock, events, uploads, guards: identity.guards });
+
+  const products = createProductsModule({
+    db,
+    clock,
+    events,
+    uploads,
+    decisions,
+    guards: identity.guards,
+    vendors: vendors.api,
+  });
+
   const verification = createVerificationModule({
     db,
     crypto,
@@ -229,6 +245,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     catalog: catalog.api,
     artisans: artisans.api,
     businesses: businesses.api,
+    vendors: vendors.api,
   });
 
   const paymentGateway =
@@ -407,6 +424,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     subscriptions,
     insights,
     agencies,
+    vendors,
+    products,
     projects,
     jobs,
     reviews,
@@ -426,6 +445,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...subscriptions.routes,
       ...insights.routes,
       ...agencies.routes,
+      ...products.routes,
+      ...vendors.routes,
       ...identity.routes,
       ...catalog.routes,
       ...customers.routes,

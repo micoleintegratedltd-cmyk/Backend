@@ -9,6 +9,7 @@ import type { ArtisansApi } from '../../artisans/index.js';
 import type { BusinessesApi } from '../../businesses/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { IdentityApi } from '../../identity/index.js';
+import type { VendorsApi } from '../../vendors/index.js';
 import type { CaseRepository } from '../domain/repositories.js';
 import { PrismaCaseRepository } from '../infrastructure/prisma-case-repository.js';
 import { PrismaOfficerRepository } from '../infrastructure/prisma-officer-repository.js';
@@ -31,6 +32,7 @@ export interface VerificationDependencies {
   catalog: CatalogApi;
   artisans: ArtisansApi;
   businesses: BusinessesApi;
+  vendors: VendorsApi;
 }
 
 export interface VerificationServices {
@@ -54,6 +56,7 @@ export function createVerificationServices(deps: VerificationDependencies): Veri
     businesses: deps.businesses,
     catalog: deps.catalog,
     identity,
+    vendors: deps.vendors,
   });
   return {
     uploads,

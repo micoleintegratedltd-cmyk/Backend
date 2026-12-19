@@ -99,7 +99,7 @@ export class ApplicantService {
       const verification = await cases.latestFor(userId);
       if (!verification || !isEditable(verification)) throw wrongStatus('be sent');
       await cases.lock(verification.id);
-      if (!(await this.deps.subjects.businessIsLive(userId))) throw pageNotLive();
+      if (!(await this.deps.subjects.isLive(verification.subjectType, userId))) throw pageNotLive();
       const documents = await cases.listDocuments(verification.id);
       if (documents.some((doc) => doc.status === 'replace')) throw documentsNeedReplacing();
       const kinds = new Set(documents.map((doc) => doc.kind));

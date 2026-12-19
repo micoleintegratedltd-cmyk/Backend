@@ -116,5 +116,13 @@ export interface VerificationCase {
 
 export const isOpen = (status: CaseStatus): boolean => !CLOSED.includes(status);
 
+// Who applies through the verification centre with their own documents. Artisans apply through their
+// application instead.
 export const subjectTypeForRoles = (roles: readonly string[]): SubjectType | null =>
-  roles.includes('agency') ? 'agency' : roles.includes('sme') ? 'sole_business' : null;
+  roles.includes('agency')
+    ? 'agency'
+    : roles.includes('sme')
+      ? 'sole_business'
+      : roles.includes('vendor')
+        ? 'vendor'
+        : null;

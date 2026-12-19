@@ -3,7 +3,8 @@ import type { ArtisansApi } from '../../artisans/index.js';
 import type { BusinessesApi } from '../../businesses/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { IdentityApi } from '../../identity/index.js';
-import type { Decision, VerificationCase } from '../domain/case.js';
+import type { VendorsApi } from '../../vendors/index.js';
+import type { Decision, SubjectType, VerificationCase } from '../domain/case.js';
 
 // Who or what a case is about, as the officer and admin see it. The address is only for them.
 export interface SubjectDetails {
@@ -27,6 +28,7 @@ export class Subjects {
       businesses: BusinessesApi;
       catalog: CatalogApi;
       identity: IdentityApi;
+      vendors: VendorsApi;
     },
   ) {}
 
@@ -54,6 +56,20 @@ export class Subjects {
         filedDocuments: documents,
       };
     }
+    if (verification.subjectType === 'vendor') {
+      const store = await this.deps.vendors.verificationSubject(verification.subjectId);
+      return {
+        name: store?.name ?? null,
+        ownerName: owner?.fullName ?? null,
+        category: null,
+        services: [],
+        address: store?.address ?? null,
+        state: store?.baseState ?? null,
+        area: store?.baseArea ?? null,
+        point: store?.basePoint ?? null,
+        filedDocuments: [],
+      };
+    }
     const business = await businesses.verificationSubject(verification.subjectId);
     const category = business?.categoryId ? await catalog.getCategory(business.categoryId) : null;
     return {
@@ -69,7 +85,9 @@ export class Subjects {
     };
   }
 
-  async businessIsLive(ownerId: string): Promise<boolean> {
+  // Whether the business page or vendor store is live, which it must be before applying.
+  async isLive(type: SubjectType, ownerId: string): Promise<boolean> {
+    if (type === 'vendor') return (await this.deps.vendors.verificationSubject(ownerId))?.live ?? false;
     return (await this.deps.businesses.verificationSubject(ownerId))?.live ?? false;
   }
 
@@ -91,14 +109,18 @@ export class Subjects {
       );
       return;
     }
-    await this.deps.businesses.setVerified(verification.subjectId, decision === 'approved' ? at : null);
+    await this.verified(verification, decision === 'approved' ? at : null);
   }
 
   // Takes the verified badge away when a correction window closes. Artisans already hold a rejected
   // application by then, so nothing changes for them.
   async lapse(verification: VerificationCase): Promise<void> {
-    if (verification.subjectType !== 'artisan') {
-      await this.deps.businesses.setVerified(verification.subjectId, null);
-    }
+    if (verification.subjectType !== 'artisan') await this.verified(verification, null);
+  }
+
+  private verified(verification: VerificationCase, at: Date | null): Promise<void> {
+    return verification.subjectType === 'vendor'
+      ? this.deps.vendors.setVerified(verification.subjectId, at)
+      : this.deps.businesses.setVerified(verification.subjectId, at);
   }
 }

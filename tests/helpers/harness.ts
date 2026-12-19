@@ -34,6 +34,8 @@ const APP_SCHEMAS = [
   'verification',
   'subscriptions',
   'agencies',
+  'vendors',
+  'products',
 ];
 
 export interface Harness {

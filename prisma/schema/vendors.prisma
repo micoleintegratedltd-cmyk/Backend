@@ -1,0 +1,42 @@
+enum VendorStatus {
+  draft
+  live
+  suspended
+
+  @@schema("vendors")
+}
+
+// A vendor's store: what customers see on the store page and next to every product. Contact details and the
+// store address are encrypted.
+model Vendor {
+  ownerId         String       @id @map("owner_id") @db.Uuid
+  name            String?
+  description     String?
+  // Shop categories the vendor sells in.
+  categories      String[]
+  phoneCipher     Bytes?       @map("phone_cipher")
+  emailCipher     Bytes?       @map("email_cipher")
+  addressCipher   Bytes?       @map("address_cipher")
+  baseState       String?      @map("base_state")
+  baseArea        String?      @map("base_area")
+  baseLatitude    Float?       @map("base_latitude")
+  baseLongitude   Float?       @map("base_longitude")
+  // Opening hours for pickup, like the business working hours.
+  pickupHours     Json         @default("[]") @map("pickup_hours")
+  offersPickup    Boolean      @default(true) @map("offers_pickup")
+  // The vendor delivers themselves, to these areas, at these fees.
+  deliveryAreas   String[]     @map("delivery_areas")
+  sameDayFeeKobo  BigInt?      @map("same_day_fee_kobo")
+  standardFeeKobo BigInt?      @map("standard_fee_kobo")
+  logoKey         String?      @map("logo_key")
+  coverKey        String?      @map("cover_key")
+  status          VendorStatus @default(draft)
+  publishedAt     DateTime?    @map("published_at") @db.Timestamptz(6)
+  verifiedAt      DateTime?    @map("verified_at") @db.Timestamptz(6)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("vendors")
+  @@schema("vendors")
+}
