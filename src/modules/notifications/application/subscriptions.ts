@@ -517,6 +517,79 @@ export function subscribeNotifications(deps: {
               `${formatNaira(Number(event.data['paidKobo'] ?? 0))} is on its way to your bank.`,
             ),
           ];
+        case 'cancel_requested':
+          return [
+            vendor(
+              'order_cancel_request',
+              `Cancel request for ${ref}`,
+              'The customer wants to cancel this order. Agree or decline in the app.',
+              ['sms'],
+            ),
+          ];
+        case 'cancel_declined':
+          return [
+            customer(
+              'order_cancel_declined',
+              'Cancel request declined',
+              `The store is going ahead with ${ref}.`,
+            ),
+          ];
+        case 'order_cancelled':
+          return event.data['by'] === 'vendor'
+            ? [
+                customer(
+                  'order_cancelled',
+                  'Order cancelled',
+                  `The store cancelled ${ref}. ${refunded} is on its way back to you.`,
+                  ['email'],
+                ),
+              ]
+            : [vendor('order_cancelled', `${ref} cancelled`, 'The customer cancelled this order.')];
+        case 'issue_reported':
+          return [
+            vendor(
+              'order_issue',
+              `Problem with ${ref}`,
+              'The customer reported a problem. Send a replacement or give some money back.',
+              ['sms', 'email'],
+            ),
+          ];
+        case 'issue_replacing':
+          return [
+            customer('order_issue_replacing', 'Replacement on the way', `The store is replacing ${ref}.`),
+          ];
+        case 'issue_refunded':
+          return [
+            customer('order_issue_refunded', 'Part refund', `The store gave back ${refunded} for ${ref}.`),
+          ];
+        case 'issue_escalated':
+          return [
+            vendor(
+              'order_issue_escalated',
+              `AskMico is reviewing ${ref}`,
+              'The customer asked AskMico to decide. The money stays held until then.',
+            ),
+          ];
+        case 'issue_decided':
+          return [
+            customer('order_issue_decided', 'AskMico decided', `${refunded} of ${ref} comes back to you.`, [
+              'email',
+            ]),
+            vendor(
+              'order_issue_decided',
+              'AskMico decided',
+              `${formatNaira(Number(event.data['paidKobo'] ?? 0))} of ${ref} is paid to you.`,
+              ['email'],
+            ),
+          ];
+        case 'order_reviewed':
+          return [
+            vendor(
+              'order_reviewed',
+              'New review',
+              `A customer rated your store ${Number(event.data['rating'] ?? 0)} stars.`,
+            ),
+          ];
         default:
           return [];
       }

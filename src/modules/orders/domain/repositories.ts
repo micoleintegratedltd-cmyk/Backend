@@ -62,3 +62,47 @@ export interface OrderRepository {
   addEvent(orderId: string, event: OrderEvent): Promise<void>;
   events(orderId: string): Promise<OrderEvent[]>;
 }
+
+export type IssueStatus = 'open' | 'replacing' | 'partly_refunded' | 'escalated' | 'resolved';
+
+export interface OrderIssue {
+  id: string;
+  orderId: string;
+  reason: string;
+  note: string | null;
+  status: IssueStatus;
+  vendorNote: string | null;
+  refundedKobo: Kobo;
+  decisionNote: string | null;
+  decidedBy: string | null;
+  respondedAt: Date | null;
+  escalatedAt: Date | null;
+  resolvedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface IssueRepository {
+  create(issue: Pick<OrderIssue, 'orderId' | 'reason' | 'note' | 'createdAt'>): Promise<OrderIssue>;
+  find(orderId: string): Promise<OrderIssue | null>;
+  list(statuses: IssueStatus[], limit: number): Promise<OrderIssue[]>;
+  update(
+    orderId: string,
+    changes: Partial<Omit<OrderIssue, 'id' | 'orderId' | 'createdAt'>>,
+  ): Promise<OrderIssue>;
+}
+
+export interface Review {
+  orderId: string;
+  customerId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: Date;
+}
+
+export interface ReviewRepository {
+  hasReviewed(orderId: string): Promise<boolean>;
+  addVendorReview(review: Review & { vendorId: string }): Promise<void>;
+  addProductReview(review: Review & { productId: string }): Promise<void>;
+  forProduct(productId: string, limit: number): Promise<Review[]>;
+  forVendor(vendorId: string, limit: number): Promise<Review[]>;
+}

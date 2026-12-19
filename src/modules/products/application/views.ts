@@ -5,6 +5,12 @@ import type { ProductService } from './product-service.js';
 const images = (service: ProductService, product: Product) =>
   Promise.all(product.images.map(async (image) => ({ id: image.id, url: await service.fileUrl(image.key) })));
 
+// The average star rating to one decimal place, or null before the first review.
+const ratingOf = (product: Product) => ({
+  average: product.ratingCount > 0 ? Math.round((product.ratingSum / product.ratingCount) * 10) / 10 : null,
+  count: product.ratingCount,
+});
+
 const category = (product: Product) =>
   product.category ? { slug: product.category, name: SHOP_CATEGORY_NAMES[product.category] } : null;
 
@@ -41,6 +47,7 @@ export const toPublicProduct = async (service: ProductService, product: Product)
   sku: product.sku,
   priceKobo: product.priceKobo,
   inStock: product.stock,
+  rating: ratingOf(product),
   images: await images(service, product),
 });
 

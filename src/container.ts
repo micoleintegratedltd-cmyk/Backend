@@ -340,6 +340,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     clock,
     events,
     logger,
+    decisions,
     guards: identity.guards,
     identity: identity.api,
     customers: customers.api,
@@ -388,6 +389,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     guards: identity.guards,
     identity: identity.api,
     projects: projects.api,
+    vendors: vendors.api,
   });
 
   const push =

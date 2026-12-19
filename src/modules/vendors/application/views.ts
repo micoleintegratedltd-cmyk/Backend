@@ -61,6 +61,10 @@ export async function toPublicStore(store: StoreService, vendor: Vendor) {
     logoUrl,
     coverUrl,
     verified: true,
+    rating: {
+      average: vendor.ratingCount > 0 ? Math.round((vendor.ratingSum / vendor.ratingCount) * 10) / 10 : null,
+      count: vendor.ratingCount,
+    },
     verifiedAt: vendor.verifiedAt,
     memberSince: vendor.createdAt,
   };

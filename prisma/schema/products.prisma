@@ -26,6 +26,9 @@ model Product {
   stock          Int            @default(0)
   // Stock at or below this counts as low.
   lowStockAt     Int            @default(5) @map("low_stock_at")
+  // Ratings from reviews, kept as a running total.
+  ratingSum      Int            @default(0) @map("rating_sum")
+  ratingCount    Int            @default(0) @map("rating_count")
   status         ProductStatus  @default(draft)
   reviewNote     String?        @map("review_note")
   submittedAt    DateTime?      @map("submitted_at") @db.Timestamptz(6)

@@ -1,6 +1,8 @@
 import type { Vendor, VendorContact } from './vendor.js';
 
-export type VendorChanges = Partial<Omit<Vendor, 'ownerId' | 'createdAt' | 'contact'>> & {
+export type VendorChanges = Partial<
+  Omit<Vendor, 'ownerId' | 'createdAt' | 'contact' | 'ratingSum' | 'ratingCount'>
+> & {
   contact?: Partial<VendorContact>;
 };
 
@@ -11,5 +13,6 @@ export interface VendorRepository {
   lock(ownerId: string): Promise<void>;
   // Stores customers can see: live and verified.
   listPublic(): Promise<Vendor[]>;
+  addRating(ownerId: string, rating: number): Promise<void>;
   update(ownerId: string, changes: VendorChanges): Promise<Vendor>;
 }

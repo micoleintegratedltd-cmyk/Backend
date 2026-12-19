@@ -11,6 +11,7 @@ export type OrderStatus =
   | 'rejected'
   | 'expired'
   | 'cancelled'
+  | 'issue'
   | 'unpaid';
 
 export type Fulfilment = 'pickup' | 'standard' | 'same_day';
@@ -52,6 +53,9 @@ export interface Order {
   completedAt: Date | null;
   cancelledAt: Date | null;
   cancelReason: string | null;
+  // After dispatch the customer can only ask to cancel; the vendor agrees or says no.
+  cancelRequestedAt: Date | null;
+  cancelRequestNote: string | null;
   createdAt: Date;
   items: OrderItem[];
 }

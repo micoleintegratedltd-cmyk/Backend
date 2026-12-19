@@ -1,6 +1,11 @@
+// project: a customer and an artisan or business about one project. shop: a customer and a store.
+export type ConversationKind = 'project' | 'shop';
+
 export interface Conversation {
   id: string;
-  projectId: string;
+  kind: ConversationKind;
+  // Null for shop conversations.
+  projectId: string | null;
   customerId: string;
   providerId: string;
   title: string;

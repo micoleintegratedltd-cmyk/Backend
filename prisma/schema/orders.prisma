@@ -25,6 +25,8 @@ enum OrderStatus {
   // The vendor didn't accept in time; the money goes back.
   expired
   cancelled
+  // The customer reported a problem after delivery; the money waits until it is sorted out.
+  issue
   // The customer didn't pay before the stock hold ran out.
   unpaid
 
@@ -41,35 +43,38 @@ enum Fulfilment {
 
 // One vendor's part of a checkout. Money is in kobo. The delivery address and rider phone are encrypted.
 model Order {
-  id               String      @id @db.Uuid
-  customerId       String      @map("customer_id") @db.Uuid
-  vendorId         String      @map("vendor_id") @db.Uuid
-  status           OrderStatus
-  fulfilment       Fulfilment
-  itemsKobo        BigInt      @map("items_kobo")
-  deliveryKobo     BigInt      @map("delivery_kobo")
-  totalKobo        BigInt      @map("total_kobo")
-  deliveryArea     String?     @map("delivery_area")
-  addressCipher    Bytes?      @map("address_cipher")
-  note             String?
-  paymentId        String?     @map("payment_id") @db.Uuid
-  holdUntil        DateTime?   @map("hold_until") @db.Timestamptz(6)
-  paidAt           DateTime?   @map("paid_at") @db.Timestamptz(6)
-  acceptBy         DateTime?   @map("accept_by") @db.Timestamptz(6)
-  acceptedAt       DateTime?   @map("accepted_at") @db.Timestamptz(6)
-  rejectReason     String?     @map("reject_reason")
-  readyAt          DateTime?   @map("ready_at") @db.Timestamptz(6)
-  dispatchedAt     DateTime?   @map("dispatched_at") @db.Timestamptz(6)
-  riderName        String?     @map("rider_name")
-  riderPhoneCipher Bytes?      @map("rider_phone_cipher")
-  deliveredAt      DateTime?   @map("delivered_at") @db.Timestamptz(6)
-  confirmBy        DateTime?   @map("confirm_by") @db.Timestamptz(6)
-  completedAt      DateTime?   @map("completed_at") @db.Timestamptz(6)
-  cancelledAt      DateTime?   @map("cancelled_at") @db.Timestamptz(6)
-  cancelReason     String?     @map("cancel_reason")
-  createdAt        DateTime    @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
-  items            OrderItem[]
+  id                String      @id @db.Uuid
+  customerId        String      @map("customer_id") @db.Uuid
+  vendorId          String      @map("vendor_id") @db.Uuid
+  status            OrderStatus
+  fulfilment        Fulfilment
+  itemsKobo         BigInt      @map("items_kobo")
+  deliveryKobo      BigInt      @map("delivery_kobo")
+  totalKobo         BigInt      @map("total_kobo")
+  deliveryArea      String?     @map("delivery_area")
+  addressCipher     Bytes?      @map("address_cipher")
+  note              String?
+  paymentId         String?     @map("payment_id") @db.Uuid
+  holdUntil         DateTime?   @map("hold_until") @db.Timestamptz(6)
+  paidAt            DateTime?   @map("paid_at") @db.Timestamptz(6)
+  acceptBy          DateTime?   @map("accept_by") @db.Timestamptz(6)
+  acceptedAt        DateTime?   @map("accepted_at") @db.Timestamptz(6)
+  rejectReason      String?     @map("reject_reason")
+  readyAt           DateTime?   @map("ready_at") @db.Timestamptz(6)
+  dispatchedAt      DateTime?   @map("dispatched_at") @db.Timestamptz(6)
+  riderName         String?     @map("rider_name")
+  riderPhoneCipher  Bytes?      @map("rider_phone_cipher")
+  deliveredAt       DateTime?   @map("delivered_at") @db.Timestamptz(6)
+  confirmBy         DateTime?   @map("confirm_by") @db.Timestamptz(6)
+  completedAt       DateTime?   @map("completed_at") @db.Timestamptz(6)
+  cancelledAt       DateTime?   @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason      String?     @map("cancel_reason")
+  // After dispatch the customer can only ask to cancel; the vendor agrees or says no.
+  cancelRequestedAt DateTime?   @map("cancel_requested_at") @db.Timestamptz(6)
+  cancelRequestNote String?     @map("cancel_request_note")
+  createdAt         DateTime    @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  items             OrderItem[]
 
   @@index([customerId, createdAt(sort: Desc)])
   @@index([vendorId, status, createdAt(sort: Desc)])
@@ -109,5 +114,71 @@ model OrderEvent {
 
   @@index([orderId, createdAt])
   @@map("events")
+  @@schema("orders")
+}
+
+enum IssueStatus {
+  // Waiting for the vendor.
+  open
+  // The vendor is sending a replacement.
+  replacing
+  // The vendor gave some money back.
+  partly_refunded
+  // The customer asked AskMico to decide.
+  escalated
+  resolved
+
+  @@schema("orders")
+}
+
+// A problem the customer reported after delivery, and how it was sorted out.
+model OrderIssue {
+  id           String      @id @db.Uuid
+  orderId      String      @unique @map("order_id") @db.Uuid
+  reason       String
+  note         String?
+  status       IssueStatus @default(open)
+  vendorNote   String?     @map("vendor_note")
+  refundedKobo BigInt      @default(0) @map("refunded_kobo")
+  decisionNote String?     @map("decision_note")
+  decidedBy    String?     @map("decided_by") @db.Uuid
+  respondedAt  DateTime?   @map("responded_at") @db.Timestamptz(6)
+  escalatedAt  DateTime?   @map("escalated_at") @db.Timestamptz(6)
+  resolvedAt   DateTime?   @map("resolved_at") @db.Timestamptz(6)
+  createdAt    DateTime    @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("issues")
+  @@schema("orders")
+}
+
+// The customer's rating of something they bought, once per order.
+model ProductReview {
+  id         String   @id @db.Uuid
+  orderId    String   @map("order_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  rating     Int
+  comment    String?
+  createdAt  DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@unique([orderId, productId])
+  @@index([productId, createdAt(sort: Desc)])
+  @@map("product_reviews")
+  @@schema("orders")
+}
+
+// The customer's rating of the store, once per order.
+model VendorReview {
+  id         String   @id @db.Uuid
+  orderId    String   @unique @map("order_id") @db.Uuid
+  vendorId   String   @map("vendor_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  rating     Int
+  comment    String?
+  createdAt  DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@index([vendorId, createdAt(sort: Desc)])
+  @@map("vendor_reviews")
   @@schema("orders")
 }

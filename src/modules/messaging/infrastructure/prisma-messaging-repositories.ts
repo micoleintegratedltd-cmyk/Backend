@@ -1,37 +1,57 @@
 import { fieldContext, type FieldCipher } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import { newId } from '../../../shared/kernel/index.js';
-import type { Message as MessageRow } from '../../../generated/prisma/client.js';
+import type {
+  Conversation as ConversationRow,
+  Message as MessageRow,
+} from '../../../generated/prisma/client.js';
 import type { Conversation, Message, Side } from '../domain/conversation.js';
 import type { ConversationRepository, MessageRepository } from '../domain/repositories.js';
 
 const BODY = 'messaging.messages.body';
 
+const toConversation = (row: ConversationRow): Conversation => ({
+  ...row,
+  kind: row.kind === 'shop' ? 'shop' : 'project',
+});
+
 export class PrismaConversationRepository implements ConversationRepository {
   constructor(private readonly db: Database) {}
 
+  // Opens the pair's conversation, or returns the one they already have. A project chat is one per project and
+  // provider; a shop chat is one per customer and store.
   async findOrCreate(
     conversation: Omit<Conversation, 'id' | 'lastMessageAt' | 'customerLastReadId' | 'providerLastReadId'>,
   ): Promise<Conversation> {
     const client = this.db.client;
     await client.conversation.createMany({ data: [{ ...conversation, id: newId() }], skipDuplicates: true });
-    return client.conversation.findUniqueOrThrow({
-      where: {
-        projectId_providerId: { projectId: conversation.projectId, providerId: conversation.providerId },
-      },
-    });
+    const row =
+      conversation.kind === 'shop'
+        ? await client.conversation.findFirstOrThrow({
+            where: { kind: 'shop', customerId: conversation.customerId, providerId: conversation.providerId },
+          })
+        : await client.conversation.findFirstOrThrow({
+            where: {
+              kind: 'project',
+              projectId: conversation.projectId,
+              providerId: conversation.providerId,
+            },
+          });
+    return toConversation(row);
   }
 
-  find(conversationId: string): Promise<Conversation | null> {
-    return this.db.client.conversation.findUnique({ where: { id: conversationId } });
+  async find(conversationId: string): Promise<Conversation | null> {
+    const row = await this.db.client.conversation.findUnique({ where: { id: conversationId } });
+    return row ? toConversation(row) : null;
   }
 
-  listFor(userId: string, limit: number): Promise<Conversation[]> {
-    return this.db.client.conversation.findMany({
+  async listFor(userId: string, limit: number): Promise<Conversation[]> {
+    const rows = await this.db.client.conversation.findMany({
       where: { OR: [{ customerId: userId }, { providerId: userId }] },
       orderBy: [{ lastMessageAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       take: limit,
     });
+    return rows.map(toConversation);
   }
 
   // Only ever moves the read marker forward.

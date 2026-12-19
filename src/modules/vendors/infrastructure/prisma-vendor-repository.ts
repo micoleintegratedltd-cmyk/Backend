@@ -36,6 +36,13 @@ export class PrismaVendorRepository implements VendorRepository {
       .$queryRaw`SELECT owner_id FROM vendors.vendors WHERE owner_id = ${ownerId}::uuid FOR UPDATE`;
   }
 
+  async addRating(ownerId: string, rating: number): Promise<void> {
+    await this.db.client.vendor.update({
+      where: { ownerId },
+      data: { ratingSum: { increment: rating }, ratingCount: { increment: 1 } },
+    });
+  }
+
   async listPublic(): Promise<Vendor[]> {
     const rows = await this.db.client.vendor.findMany({
       where: { status: 'live', verifiedAt: { not: null } },
@@ -93,6 +100,8 @@ export class PrismaVendorRepository implements VendorRepository {
       sameDayFeeKobo: kobo(row.sameDayFeeKobo),
       standardFeeKobo: kobo(row.standardFeeKobo),
       logoKey: row.logoKey,
+      ratingSum: row.ratingSum,
+      ratingCount: row.ratingCount,
       coverKey: row.coverKey,
       status: row.status,
       publishedAt: row.publishedAt,

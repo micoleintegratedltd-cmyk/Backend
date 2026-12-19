@@ -29,6 +29,9 @@ model Vendor {
   sameDayFeeKobo  BigInt?      @map("same_day_fee_kobo")
   standardFeeKobo BigInt?      @map("standard_fee_kobo")
   logoKey         String?      @map("logo_key")
+  // Ratings from reviews, kept as a running total.
+  ratingSum       Int          @default(0) @map("rating_sum")
+  ratingCount     Int          @default(0) @map("rating_count")
   coverKey        String?      @map("cover_key")
   status          VendorStatus @default(draft)
   publishedAt     DateTime?    @map("published_at") @db.Timestamptz(6)

@@ -1,4 +1,4 @@
-import { ConflictError, DomainRuleError } from '../../../shared/kernel/index.js';
+import { ConflictError, DomainRuleError, formatNaira } from '../../../shared/kernel/index.js';
 import { MAX_CART_LINES, MAX_QUANTITY } from './order.js';
 
 export const notOnSale = (name: string) =>
@@ -38,3 +38,21 @@ export const wrongOrderStatus = (doing: string) =>
 
 export const wrongFulfilment = (doing: string) =>
   new ConflictError('order_fulfilment', `This order can't ${doing}: it isn't set up that way.`);
+
+export const wrongIssueStatus = (doing: string) =>
+  new ConflictError('issue_status', `This problem report can't ${doing} right now.`);
+
+// A store's part refund must leave something in escrow; AskMico can decide to give all of it back.
+export const refundTooLarge = (heldKobo: number, part: boolean) =>
+  new DomainRuleError(
+    'refund_too_large',
+    part
+      ? `A part refund must be less than the ${formatNaira(heldKobo)} held. Ask AskMico for a full refund.`
+      : `Only ${formatNaira(heldKobo)} is held for this order.`,
+  );
+
+export const alreadyReviewed = () =>
+  new ConflictError('already_reviewed', 'You already reviewed this order.');
+
+export const notInOrder = () =>
+  new DomainRuleError('not_in_order', 'You can only review products from this order.');

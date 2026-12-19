@@ -1,7 +1,7 @@
 import type { Logger } from '../../../shared/http/logger.js';
 import { wrongFulfilment } from '../domain/errors.js';
 import { ACCEPT_HOURS, CONFIRM_DAYS, type Order } from '../domain/order.js';
-import type { CartRepository, OrderChanges } from '../domain/repositories.js';
+import type { CartRepository, IssueRepository, OrderChanges } from '../domain/repositories.js';
 import type { OrderSteps, OrdersContext } from './order-steps.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -18,7 +18,7 @@ const DAY_MS = 24 * HOUR_MS;
 // the customer confirms and the vendor is paid. The timer handles the cases where someone doesn't act.
 export class OrderService {
   constructor(
-    private readonly ctx: OrdersContext & { cart: CartRepository; logger: Logger },
+    private readonly ctx: OrdersContext & { cart: CartRepository; issues: IssueRepository; logger: Logger },
     private readonly steps: OrderSteps,
   ) {}
 
@@ -181,6 +181,11 @@ export class OrderService {
 
   private async complete(order: Order, actor: 'customer' | 'system', actorId: string | null): Promise<Order> {
     const paidKobo = await this.steps.payVendor(order);
+    // A replacement or part refund that the customer is now happy with is settled.
+    const issue = await this.ctx.issues.find(order.id);
+    if (issue && issue.status !== 'resolved') {
+      await this.ctx.issues.update(order.id, { status: 'resolved', resolvedAt: this.ctx.clock.now() });
+    }
     const completed = await this.ctx.orders.update(order.id, {
       status: 'completed',
       completedAt: this.ctx.clock.now(),

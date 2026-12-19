@@ -40,6 +40,8 @@ export interface VendorsApi {
   setVerified(ownerId: string, verifiedAt: Date | null): Promise<void>;
   // The store's name, whether or not customers can see it now. For orders already placed.
   storeName(ownerId: string): Promise<string | null>;
+  // Adds a customer's star rating from a review.
+  addRating(ownerId: string, rating: number): Promise<void>;
 }
 
 export interface VendorsModule {
@@ -105,6 +107,7 @@ export function createVendorsModule(deps: VendorsDependencies & { guards: AuthGu
         : null;
     },
     setVerified: (ownerId, verifiedAt) => services.store.setVerified(ownerId, verifiedAt),
+    addRating: (ownerId, rating) => services.vendors.addRating(ownerId, rating),
     storeName: async (ownerId) => (await services.vendors.find(ownerId))?.name ?? null,
   };
   return { api, routes: [{ path: '/vendors/me', router: storeRoutes(services, deps.guards) }] };

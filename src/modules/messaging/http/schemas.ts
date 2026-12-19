@@ -7,7 +7,11 @@ export const uploadSchema = z.object({
   size: z.number().int().positive(),
 });
 
-export const openSchema = z.object({ projectId: z.uuid(), providerId: z.uuid().optional() });
+// A project chat names the project (and, for the customer, the provider); a shop chat names the store.
+export const openSchema = z.union([
+  z.object({ projectId: z.uuid(), providerId: z.uuid().optional() }),
+  z.object({ vendorId: z.uuid() }),
+]);
 
 export const pageQuery = z.object({
   before: z.uuid().optional(),

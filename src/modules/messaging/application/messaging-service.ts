@@ -3,6 +3,7 @@ import type { EventBus } from '../../../shared/events/index.js';
 import { NotFoundError, ValidationError, type Clock } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
+import type { VendorsApi } from '../../vendors/index.js';
 import {
   hideContacts,
   otherPartyOf,
@@ -35,6 +36,7 @@ export interface MessagingDeps {
   conversations: ConversationRepository;
   messages: MessageRepository;
   projects: ProjectsApi;
+  vendors: VendorsApi;
   uploads: Uploads;
   events: EventBus;
   clock: Clock;
@@ -65,10 +67,25 @@ export class MessagingService {
       throw new ValidationError([{ path: 'providerId', message: 'Pick the artisan to message.' }]);
     if (!(await this.canTalk(project.id, providerId))) throw cannotMessage();
     return conversations.findOrCreate({
+      kind: 'project',
       projectId: project.id,
       customerId: project.customerId,
       providerId,
       title: project.title,
+      createdAt: clock.now(),
+    });
+  }
+
+  // A customer opens a chat with a store customers can see. The vendor replies in it; they can't start one.
+  async openShop(customerId: string, vendorId: string): Promise<Conversation> {
+    const { vendors, conversations, clock } = this.deps;
+    if (!(await vendors.isPublic(vendorId))) throw new NotFoundError('Store');
+    return conversations.findOrCreate({
+      kind: 'shop',
+      projectId: null,
+      customerId,
+      providerId: vendorId,
+      title: (await vendors.storeName(vendorId)) ?? 'Store',
       createdAt: clock.now(),
     });
   }
@@ -111,7 +128,7 @@ export class MessagingService {
   ): Promise<Message> {
     const { db, conversations, messages, uploads, events, clock } = this.deps;
     const { conversation, side } = await this.get(userId, conversationId);
-    if (!(await this.canTalk(conversation.projectId, conversation.providerId))) throw conversationClosed();
+    if (!(await this.stillOpen(conversation))) throw conversationClosed();
     const cleaned = input.body ? hideContacts(input.body) : null;
     const attachment = input.attachmentKey
       ? await uploads.confirm(MESSAGE_UPLOAD, userId, input.attachmentKey)
@@ -174,6 +191,13 @@ export class MessagingService {
     let total = 0;
     for (const count of (await conversations.unreadCounts(userId, ids)).values()) total += count;
     return total;
+  }
+
+  // A shop chat stays open while the store is public; a project chat while the request is live.
+  private stillOpen(conversation: Conversation): Promise<boolean> {
+    return conversation.projectId
+      ? this.canTalk(conversation.projectId, conversation.providerId)
+      : this.deps.vendors.isPublic(conversation.providerId);
   }
 
   private async canTalk(projectId: string, providerId: string): Promise<boolean> {

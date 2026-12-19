@@ -1,7 +1,7 @@
 import { firstName } from '../../../shared/kernel/index.js';
 import type { ProductsApi } from '../../products/index.js';
 import { orderReference, type Order } from '../domain/order.js';
-import type { OrderEvent } from '../domain/repositories.js';
+import type { OrderEvent, OrderIssue } from '../domain/repositories.js';
 import type { CartEntry } from './cart-service.js';
 
 const items = (products: ProductsApi, order: Order) =>
@@ -34,6 +34,22 @@ const dates = (order: Order) => ({
   completedAt: order.completedAt,
 });
 
+// The problem report, if there is one, as both sides see it.
+export const toIssueView = (issue: OrderIssue | null) =>
+  issue
+    ? {
+        reason: issue.reason,
+        note: issue.note,
+        status: issue.status,
+        vendorNote: issue.vendorNote,
+        refundedKobo: issue.refundedKobo,
+        decisionNote: issue.decisionNote,
+        escalatedAt: issue.escalatedAt,
+        resolvedAt: issue.resolvedAt,
+        createdAt: issue.createdAt,
+      }
+    : null;
+
 const timeline = (events: OrderEvent[]) =>
   events.map((e) => ({ type: e.type, actor: e.actor, data: e.data, at: e.createdAt }));
 
@@ -43,6 +59,7 @@ export async function toCustomerOrder(
   order: Order,
   storeName: string | null,
   events: OrderEvent[],
+  issue: OrderIssue | null,
 ) {
   const out = order.status === 'dispatched' || order.status === 'delivered';
   return {
@@ -60,6 +77,11 @@ export async function toCustomerOrder(
     holdUntil: order.holdUntil,
     rider: out ? { name: order.riderName, phone: order.riderPhone } : null,
     rejectReason: order.rejectReason,
+    cancelReason: order.cancelReason,
+    cancelRequest: order.cancelRequestedAt
+      ? { at: order.cancelRequestedAt, note: order.cancelRequestNote }
+      : null,
+    issue: toIssueView(issue),
     ...dates(order),
     timeline: timeline(events),
   };
@@ -71,6 +93,7 @@ export async function toVendorOrder(
   order: Order,
   customerName: string | null,
   events: OrderEvent[],
+  issue: OrderIssue | null,
 ) {
   return {
     id: order.id,
@@ -85,6 +108,11 @@ export async function toVendorOrder(
     money: money(order),
     rider: order.riderName ? { name: order.riderName, phone: order.riderPhone } : null,
     rejectReason: order.rejectReason,
+    cancelReason: order.cancelReason,
+    cancelRequest: order.cancelRequestedAt
+      ? { at: order.cancelRequestedAt, note: order.cancelRequestNote }
+      : null,
+    issue: toIssueView(issue),
     ...dates(order),
     timeline: timeline(events),
   };

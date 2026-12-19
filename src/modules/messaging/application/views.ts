@@ -47,6 +47,7 @@ export async function toConversationView(
   const side: Side = conversation.customerId === userId ? 'customer' : 'provider';
   return {
     id: conversation.id,
+    kind: conversation.kind,
     projectId: conversation.projectId,
     title: conversation.title,
     with: await otherPerson(identity, conversation, side),

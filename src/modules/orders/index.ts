@@ -1,7 +1,13 @@
 import type { RouteMount } from '../../container.js';
 import type { AuthGuards } from '../identity/index.js';
 import { createOrdersServices, type OrdersDependencies } from './application/services.js';
-import { cartRoutes, customerOrderRoutes, vendorOrderRoutes } from './http/routes.js';
+import {
+  adminOrderRoutes,
+  cartRoutes,
+  customerOrderRoutes,
+  reviewRoutes,
+  vendorOrderRoutes,
+} from './http/routes.js';
 import './domain/events.js';
 
 export interface OrdersModule {
@@ -24,6 +30,8 @@ export function createOrdersModule(deps: OrdersDependencies & { guards: AuthGuar
       { path: '/cart', router: cartRoutes(services, deps.guards) },
       { path: '/orders', router: customerOrderRoutes(services, deps.guards) },
       { path: '/vendors/me', router: vendorOrderRoutes(services, deps.guards, deps.clock) },
+      { path: '/admin/orders', router: adminOrderRoutes(services, deps.guards) },
+      { path: '/shop/reviews', router: reviewRoutes(services) },
     ],
   };
 }

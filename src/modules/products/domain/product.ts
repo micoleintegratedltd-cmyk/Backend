@@ -25,6 +25,8 @@ export interface Product {
   priceKobo: Kobo | null;
   stock: number;
   lowStockAt: number;
+  ratingSum: number;
+  ratingCount: number;
   status: ProductStatus;
   reviewNote: string | null;
   submittedAt: Date | null;

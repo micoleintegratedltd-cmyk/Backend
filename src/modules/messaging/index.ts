@@ -7,6 +7,7 @@ import type { Live } from '../../shared/live/index.js';
 import type { Uploads } from '../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../identity/index.js';
 import type { ProjectsApi } from '../projects/index.js';
+import type { VendorsApi } from '../vendors/index.js';
 import { connectMessagingToLive } from './application/live-updates.js';
 import { MessagingService } from './application/messaging-service.js';
 import { conversationRoutes } from './http/routes.js';
@@ -34,6 +35,7 @@ export function createMessagingModule(deps: {
   guards: AuthGuards;
   identity: IdentityApi;
   projects: ProjectsApi;
+  vendors: VendorsApi;
 }): MessagingModule {
   const service = new MessagingService({
     ...deps,

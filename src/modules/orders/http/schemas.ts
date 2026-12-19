@@ -55,3 +55,37 @@ export const dispatchSchema = z.object({
     .trim()
     .regex(/^\+?\d{7,15}$/, 'Enter a valid phone number.'),
 });
+
+export const reasonSchema = z.object({ reason: z.string().trim().min(3).max(300) });
+
+export const answerSchema = z.object({ agree: z.boolean() });
+
+export const issueSchema = z.object({
+  reason: z.enum(['wrong_item', 'damaged', 'missing_items', 'not_as_described', 'other']),
+  note: optional(1000),
+});
+
+export const noteSchema = z.object({ note: optional(1000) });
+
+export const partRefundSchema = z.object({ amountKobo: z.number().int().min(100), note: optional(1000) });
+
+export const decisionSchema = z.object({
+  refundKobo: z.number().int().min(0),
+  note: z.string().trim().min(3).max(1000),
+});
+
+const stars = z.number().int().min(1).max(5);
+export const reviewSchema = z.object({
+  store: z.object({ rating: stars, comment: optional(1000) }),
+  products: z
+    .array(z.object({ productId: z.uuid(), rating: stars, comment: optional(1000) }))
+    .max(50)
+    .default([]),
+});
+
+export const issueListQuery = z.object({
+  status: z.enum(['open', 'replacing', 'partly_refunded', 'escalated', 'resolved']).default('escalated'),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const vendorParam = z.object({ vendorId: z.uuid() });

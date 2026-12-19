@@ -2,7 +2,9 @@
 // through the job.
 model Conversation {
   id                 String    @id @db.Uuid
-  projectId          String    @map("project_id") @db.Uuid
+  // project: about a project, with an artisan or business. shop: a customer and a store, with no project.
+  kind               String    @default("project")
+  projectId          String?   @map("project_id") @db.Uuid
   customerId         String    @map("customer_id") @db.Uuid
   providerId         String    @map("provider_id") @db.Uuid
   title              String
@@ -13,6 +15,8 @@ model Conversation {
   createdAt          DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([projectId, providerId])
+  // One shop conversation per customer and store.
+  @@unique([customerId, providerId], map: "conversations_one_shop_chat", where: raw("(kind = 'shop'::text)"))
   @@index([customerId, lastMessageAt(sort: Desc)])
   @@index([providerId, lastMessageAt(sort: Desc)])
   @@map("conversations")

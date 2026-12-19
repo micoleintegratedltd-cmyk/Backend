@@ -29,6 +29,8 @@ export interface ProductsApi {
   reserve(lines: StockLine[]): Promise<void>;
   release(lines: StockLine[]): Promise<void>;
   imageUrl(key: string): Promise<string | null>;
+  // Adds a customer's star rating from a review.
+  addRating(productId: string, rating: number): Promise<void>;
 }
 
 export interface ProductsModule {
@@ -58,6 +60,7 @@ export function createProductsModule(deps: ProductsDependencies & { guards: Auth
     },
     release: (lines) => services.stock.release(lines),
     imageUrl: (key) => services.products.fileUrl(key),
+    addRating: (productId, rating) => services.repo.addRating(productId, rating),
   };
   return {
     api,

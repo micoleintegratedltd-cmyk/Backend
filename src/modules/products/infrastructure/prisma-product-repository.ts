@@ -36,6 +36,8 @@ const toProduct = (row: ProductRow & { images: ImageRow[] }): Product => {
     priceKobo: row.priceKobo === null ? null : fromBigInt(row.priceKobo),
     stock: row.stock,
     lowStockAt: row.lowStockAt,
+    ratingSum: row.ratingSum,
+    ratingCount: row.ratingCount,
     status: row.status,
     reviewNote: row.reviewNote,
     submittedAt: row.submittedAt,
@@ -151,6 +153,13 @@ export class PrismaProductRepository implements ProductRepository {
       this.db.client.product.update({ where: { id }, data: data(changes), include: WITH_IMAGES }),
     );
     return toProduct(row);
+  }
+
+  async addRating(id: string, rating: number): Promise<void> {
+    await this.db.client.product.update({
+      where: { id },
+      data: { ratingSum: { increment: rating }, ratingCount: { increment: 1 } },
+    });
   }
 
   async findMany(ids: string[]): Promise<Product[]> {

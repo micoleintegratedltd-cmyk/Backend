@@ -1,7 +1,7 @@
 import type { Product, ProductImage, ProductStatus, StockLevel } from './product.js';
 
 export type ProductChanges = Partial<
-  Omit<Product, 'id' | 'vendorId' | 'createdAt' | 'updatedAt' | 'images'>
+  Omit<Product, 'id' | 'vendorId' | 'createdAt' | 'updatedAt' | 'images' | 'ratingSum' | 'ratingCount'>
 > & { deletedAt?: Date | null };
 
 export interface ProductSearch {
@@ -32,6 +32,7 @@ export interface ProductRepository {
   update(id: string, changes: ProductChanges): Promise<Product>;
   addImage(id: string, key: string): Promise<ProductImage>;
   findMany(ids: string[]): Promise<Product[]>;
+  addRating(id: string, rating: number): Promise<void>;
   // Takes stock for an order, but only if enough is on sale. Returns the product after, or null if not.
   take(id: string, quantity: number): Promise<Product | null>;
   // Puts stock back from an order that didn't go ahead.

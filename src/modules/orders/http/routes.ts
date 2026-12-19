@@ -62,6 +62,7 @@ const customerView = async (services: OrdersServices, order: Order) =>
     order,
     await services.vendors.storeName(order.vendorId),
     await services.orders.events(order.id),
+    await services.issues.get(order.id),
   );
 
 const vendorView = async (services: OrdersServices, order: Order) =>
@@ -70,6 +71,7 @@ const vendorView = async (services: OrdersServices, order: Order) =>
     order,
     (await services.identity.getUser(order.customerId))?.fullName ?? null,
     await services.orders.events(order.id),
+    await services.issues.get(order.id),
   );
 
 // /orders: the customer's orders.
@@ -98,6 +100,42 @@ export function customerOrderRoutes(services: OrdersServices, guards: AuthGuards
   router.post('/:id/confirm', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: await customerView(services, await lifecycle.confirm(currentAuth(req).userId, id)) });
+  });
+
+  // Free before the order is sent out; after that it asks the store.
+  router.post('/:id/cancel', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { reason } = schema.reasonSchema.parse(req.body);
+    res.json({
+      data: await customerView(
+        services,
+        await services.cancels.byCustomer(currentAuth(req).userId, id, reason),
+      ),
+    });
+  });
+
+  router.post('/:id/issue', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.issueSchema.parse(req.body);
+    res.status(201).json({
+      data: await customerView(services, await services.issues.report(currentAuth(req).userId, id, input)),
+    });
+  });
+
+  router.post('/:id/issue/escalate', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { note } = schema.noteSchema.parse(req.body);
+    res.json({
+      data: await customerView(services, await services.issues.escalate(currentAuth(req).userId, id, note)),
+    });
+  });
+
+  router.post('/:id/review', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.reviewSchema.parse(req.body);
+    res.status(201).json({
+      data: await customerView(services, await services.reviews.review(currentAuth(req).userId, id, input)),
+    });
   });
 
   return router;
@@ -148,6 +186,73 @@ export function vendorOrderRoutes(services: OrdersServices, guards: AuthGuards, 
     return lifecycle.dispatch(vendorId, id, { name: riderName, phone: riderPhone });
   });
   act('delivered', (vendorId, id) => lifecycle.delivered(vendorId, id));
+  act('cancel', (vendorId, id, body) =>
+    services.cancels.byVendor(vendorId, id, schema.reasonSchema.parse(body).reason),
+  );
+  act('cancel-request', (vendorId, id, body) =>
+    services.cancels.answer(vendorId, id, schema.answerSchema.parse(body).agree),
+  );
+  act('issue/replace', (vendorId, id, body) =>
+    services.issues.replace(vendorId, id, schema.noteSchema.parse(body).note),
+  );
+  act('issue/refund', (vendorId, id, body) => {
+    const { amountKobo, note } = schema.partRefundSchema.parse(body);
+    return services.issues.refundPart(vendorId, id, amountKobo, note);
+  });
+
+  return router;
+}
+
+// /admin/orders: problem reports customers sent to AskMico, and the decisions on them.
+export function adminOrderRoutes(services: OrdersServices, guards: AuthGuards): Router {
+  const router = Router();
+  router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.get('/issues', async (req, res) => {
+    const { status, limit } = schema.issueListQuery.parse(req.query);
+    const list = await services.issues.list([status], limit);
+    res.json({
+      data: await Promise.all(
+        list.map(async (issue) => {
+          const order = await services.orders.find(issue.orderId);
+          return {
+            order: order ? await vendorView(services, order) : null,
+            customerId: order?.customerId ?? null,
+          };
+        }),
+      ),
+    });
+  });
+
+  // Splits what is held: refundKobo goes back to the customer and the rest to the vendor.
+  router.post('/:id/decision', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { refundKobo, note } = schema.decisionSchema.parse(req.body);
+    const order = await services.issues.decide(currentAuth(req).userId, id, refundKobo, note);
+    res.json({ data: await vendorView(services, order) });
+  });
+
+  return router;
+}
+
+// /shop/reviews: what customers said about a product or a store.
+export function reviewRoutes(services: OrdersServices): Router {
+  const router = Router();
+  const view = (review: { rating: number; comment: string | null; createdAt: Date }) => ({
+    rating: review.rating,
+    comment: review.comment,
+    createdAt: review.createdAt,
+  });
+
+  router.get('/products/:productId', async (req, res) => {
+    const { productId } = schema.productParam.parse(req.params);
+    res.json({ data: (await services.reviews.forProduct(productId)).map(view) });
+  });
+
+  router.get('/stores/:vendorId', async (req, res) => {
+    const { vendorId } = schema.vendorParam.parse(req.params);
+    res.json({ data: (await services.reviews.forStore(vendorId)).map(view) });
+  });
 
   return router;
 }

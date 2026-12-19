@@ -54,6 +54,8 @@ export interface Vendor {
   standardFeeKobo: Kobo | null;
   logoKey: string | null;
   coverKey: string | null;
+  ratingSum: number;
+  ratingCount: number;
   status: VendorStatus;
   publishedAt: Date | null;
   verifiedAt: Date | null;

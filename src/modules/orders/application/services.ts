@@ -1,3 +1,4 @@
+import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { CryptoServices } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
@@ -11,7 +12,12 @@ import type { VendorsApi } from '../../vendors/index.js';
 import type { OrderRepository } from '../domain/repositories.js';
 import { PrismaCartRepository } from '../infrastructure/prisma-cart-repository.js';
 import { PrismaOrderRepository } from '../infrastructure/prisma-order-repository.js';
+import { PrismaIssueRepository } from '../infrastructure/prisma-issue-repository.js';
+import { PrismaReviewRepository } from '../infrastructure/prisma-review-repository.js';
+import { CancelService } from './cancel-service.js';
 import { CartService } from './cart-service.js';
+import { IssueService } from './issue-service.js';
+import { ReviewService } from './review-service.js';
 import { CheckoutService } from './checkout-service.js';
 import { OrderService } from './order-service.js';
 import { OrderSteps } from './order-steps.js';
@@ -22,6 +28,7 @@ export interface OrdersDependencies {
   clock: Clock;
   events: EventBus;
   logger: Logger;
+  decisions: DecisionLog;
   identity: IdentityApi;
   customers: CustomersApi;
   vendors: VendorsApi;
@@ -37,12 +44,17 @@ export interface OrdersServices {
   carts: CartService;
   checkout: CheckoutService;
   lifecycle: OrderService;
+  cancels: CancelService;
+  issues: IssueService;
+  reviews: ReviewService;
 }
 
 export function createOrdersServices(deps: OrdersDependencies): OrdersServices {
-  const { db, crypto, clock, events, logger, identity, customers, vendors, products, payments } = deps;
+  const { db, crypto, clock, events, logger, decisions, identity, customers, vendors, products, payments } =
+    deps;
   const orders = new PrismaOrderRepository(db, crypto.cipher);
   const cart = new PrismaCartRepository(db);
+  const issues = new PrismaIssueRepository(db);
   const context = { db, orders, products, payments, events, clock };
   const steps = new OrderSteps(context);
   const carts = new CartService({ cart, products, clock });
@@ -53,6 +65,9 @@ export function createOrdersServices(deps: OrdersDependencies): OrdersServices {
     orders,
     carts,
     checkout: new CheckoutService({ ...context, cart, customers, vendors }, carts, steps),
-    lifecycle: new OrderService({ ...context, cart, logger }, steps),
+    lifecycle: new OrderService({ ...context, cart, issues, logger }, steps),
+    cancels: new CancelService(context, steps),
+    issues: new IssueService({ ...context, issues, decisions }, steps),
+    reviews: new ReviewService({ ...context, reviews: new PrismaReviewRepository(db), vendors }, steps),
   };
 }
