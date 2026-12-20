@@ -2,10 +2,10 @@ import { firstName, shortRef } from '../../../shared/kernel/index.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import {
-  REQUIRED_BUSINESS_DOCUMENTS,
   type CaseDocument,
   type CaseEntry,
   type CaseEvidence,
+  type DocumentKind,
   type VerificationCase,
 } from '../domain/case.js';
 import type { SubjectDetails } from './subjects.js';
@@ -69,9 +69,10 @@ export async function toApplicantView(
   verification: VerificationCase | null,
   documents: CaseDocument[],
   entries: CaseEntry[],
+  required: DocumentKind[],
 ) {
   if (!verification) {
-    return { status: 'not_started', requiredDocuments: REQUIRED_BUSINESS_DOCUMENTS, documents: [] };
+    return { status: 'not_started', requiredDocuments: required, documents: [] };
   }
   const officer = await nameOf(deps.identity, verification.officerId);
   const kinds = new Set(documents.filter((doc) => doc.status !== 'replace').map((doc) => doc.kind));
@@ -79,8 +80,8 @@ export async function toApplicantView(
     id: verification.id,
     reference: caseReference(verification),
     status: verification.status,
-    requiredDocuments: REQUIRED_BUSINESS_DOCUMENTS,
-    missingDocuments: REQUIRED_BUSINESS_DOCUMENTS.filter((kind) => !kinds.has(kind)),
+    requiredDocuments: required,
+    missingDocuments: required.filter((kind) => !kinds.has(kind)),
     documents: await documentViews(deps.uploads, documents),
     fieldCheck: verification.fieldCheck,
     visit: verification.visit.startsAt
@@ -110,6 +111,9 @@ export async function toCaseRow(deps: ViewDeps, verification: VerificationCase, 
     area: subject.area,
     state: subject.state,
     status: verification.status,
+    // The provider's category advises a field visit.
+    fieldCheckSuggested: subject.fieldCheckRequired,
+    licenceRequired: subject.licenceRequired,
     officer: verification.officerId
       ? { id: verification.officerId, name: await nameOf(deps.identity, verification.officerId) }
       : null,

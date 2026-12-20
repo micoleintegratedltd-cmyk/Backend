@@ -35,6 +35,8 @@ const toCategory = (
   description: row.description,
   sortOrder: row.sortOrder,
   active: row.active,
+  licenceRequired: row.licenceRequired,
+  fieldCheckRequired: row.fieldCheckRequired,
   services: row.services.map(toService),
 });
 

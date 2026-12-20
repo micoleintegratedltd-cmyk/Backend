@@ -1,15 +1,19 @@
 // A trade people hire for, like Plumbing. Retired categories stay here for history but stop showing in public
 // lists.
 model Category {
-  id          String    @id @db.Uuid
-  slug        String    @unique
-  name        String
-  description String?
-  sortOrder   Int       @default(0) @map("sort_order")
-  active      Boolean   @default(true)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  services    Service[]
+  id                 String    @id @db.Uuid
+  slug               String    @unique
+  name               String
+  description        String?
+  sortOrder          Int       @default(0) @map("sort_order")
+  active             Boolean   @default(true)
+  // Providers in this category must send a licence to be verified.
+  licenceRequired    Boolean   @default(false) @map("licence_required")
+  // Verification in this category should include a field visit.
+  fieldCheckRequired Boolean   @default(false) @map("field_check_required")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  services           Service[]
 
   @@map("categories")
   @@schema("catalog")

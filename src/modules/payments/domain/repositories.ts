@@ -6,6 +6,7 @@ import type {
   BankSnapshot,
   CardRefund,
   Payment,
+  PaymentPurpose,
   PaymentStatus,
   Payout,
   PayoutStatus,
@@ -53,7 +54,7 @@ export interface PaymentRepository {
   listForJob(jobId: string): Promise<Payment[]>;
   listForPayer(payerId: string, limit: number): Promise<Payment[]>;
   // Newest first, for the admin transaction list.
-  recent(filter: { status?: PaymentStatus; limit: number }): Promise<Payment[]>;
+  recent(filter: { status?: PaymentStatus; purpose?: PaymentPurpose; limit: number }): Promise<Payment[]>;
   cancelOpen(jobId: string): Promise<number>;
   cancelOpenForInvoice(invoiceId: string): Promise<number>;
   cancelOpenForOrder(orderId: string): Promise<number>;

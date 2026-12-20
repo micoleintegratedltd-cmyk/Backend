@@ -23,7 +23,7 @@ export function createAgenciesModule(deps: AgenciesDependencies & { guards: Auth
       { path: '/agency/jobs', router: agencyJobRoutes(services, deps.guards, deps.uploads) },
       { path: '/agency/finance', router: financeRoutes(services, deps.guards) },
       { path: '/agency', router: agencyRoutes(services, deps.guards) },
-      { path: '/agency-invites', router: inviteRoutes(services, deps.guards) },
+      { path: '/agency-invites', router: inviteRoutes(services, deps.guards, deps.rateLimiter) },
     ],
   };
 }

@@ -8,8 +8,16 @@ import {
   nothingToCheckOut,
   notOnSale,
   outsideDeliveryArea,
+  tooManyUnpaid,
 } from '../domain/errors.js';
-import { HOLD_MINUTES, orderReference, sameArea, type Fulfilment, type Order } from '../domain/order.js';
+import {
+  HOLD_MINUTES,
+  MAX_UNPAID_ORDERS,
+  orderReference,
+  sameArea,
+  type Fulfilment,
+  type Order,
+} from '../domain/order.js';
 import type { CartRepository } from '../domain/repositories.js';
 import type { CartService } from './cart-service.js';
 import type { OrderSteps, OrdersContext } from './order-steps.js';
@@ -38,6 +46,8 @@ export class CheckoutService {
 
   async checkout(customerId: string, input: CheckoutInput): Promise<Order> {
     const { db, orders, products, payments, clock } = this.ctx;
+    if ((await orders.countForCustomer(customerId, 'awaiting_payment')) >= MAX_UNPAID_ORDERS)
+      throw tooManyUnpaid();
     const lines = (await this.carts.entries(customerId)).filter(
       (e) => e.product?.vendorId === input.vendorId,
     );

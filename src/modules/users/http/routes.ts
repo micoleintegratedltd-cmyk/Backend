@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { UserAdminService } from '../application/user-admin-service.js';
-import { toAccountView } from '../application/views.js';
+import { toAccountRow, toAccountView } from '../application/views.js';
 import * as schema from './schemas.js';
 
 // /admin/users: finding accounts, making and removing admins, suspending and deleting accounts.
@@ -13,6 +13,17 @@ export function adminUserRoutes(users: UserAdminService, guards: AuthGuards): Ro
   router.get('/', async (req, res) => {
     const { email } = schema.findQuery.parse(req.query);
     res.json({ data: toAccountView(await users.findByEmail(email)) });
+  });
+
+  // Accounts by type, newest first. Emails are masked in the list; open one account to see it in full.
+  router.get('/list', async (req, res) => {
+    const filter = schema.listQuery.parse(req.query);
+    res.json({ data: (await users.list(filter)).map(toAccountRow) });
+  });
+
+  // How many active accounts hold each role.
+  router.get('/counts', async (_req, res) => {
+    res.json({ data: Object.fromEntries(await users.countByRole()) });
   });
 
   router.get('/:id', async (req, res) => {

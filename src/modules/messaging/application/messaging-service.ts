@@ -4,6 +4,7 @@ import { NotFoundError, ValidationError, type Clock } from '../../../shared/kern
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
 import type { VendorsApi } from '../../vendors/index.js';
+import type { RateLimiter } from '../../../shared/http/rate-limiter.js';
 import {
   hideContacts,
   otherPartyOf,
@@ -37,6 +38,7 @@ export interface MessagingDeps {
   messages: MessageRepository;
   projects: ProjectsApi;
   vendors: VendorsApi;
+  rateLimiter: RateLimiter;
   uploads: Uploads;
   events: EventBus;
   clock: Clock;
@@ -80,6 +82,11 @@ export class MessagingService {
   async openShop(customerId: string, vendorId: string): Promise<Conversation> {
     const { vendors, conversations, clock } = this.deps;
     if (!(await vendors.isPublic(vendorId))) throw new NotFoundError('Store');
+    // Anyone can message any store, so a customer can only open so many a day.
+    await this.deps.rateLimiter.consume(`shop-chat:${customerId}`, {
+      points: 50,
+      windowSeconds: 24 * 60 * 60,
+    });
     return conversations.findOrCreate({
       kind: 'shop',
       projectId: null,

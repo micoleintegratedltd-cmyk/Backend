@@ -29,6 +29,14 @@ const MODULE_TAGS: Record<string, string> = {
   notifications: 'Notifications',
   audit: 'Admin decisions',
   users: 'Admin users',
+  businesses: 'Businesses',
+  verification: 'Verification',
+  subscriptions: 'Premium plans',
+  insights: 'Business reports',
+  agencies: 'Agency workforce',
+  vendors: 'Vendor stores',
+  products: 'Products & shop',
+  orders: 'Cart & orders',
 };
 
 async function main(): Promise<void> {

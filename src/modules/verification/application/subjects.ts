@@ -4,7 +4,13 @@ import type { BusinessesApi } from '../../businesses/index.js';
 import type { CatalogApi } from '../../catalog/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { VendorsApi } from '../../vendors/index.js';
-import type { Decision, SubjectType, VerificationCase } from '../domain/case.js';
+import {
+  REQUIRED_BUSINESS_DOCUMENTS,
+  type Decision,
+  type DocumentKind,
+  type SubjectType,
+  type VerificationCase,
+} from '../domain/case.js';
 
 // Who or what a case is about, as the officer and admin see it. The address is only for them.
 export interface SubjectDetails {
@@ -16,6 +22,9 @@ export interface SubjectDetails {
   state: string | null;
   area: string | null;
   point: GeoPoint | null;
+  // Set on the provider's category by admin: a licence must be sent, or a field visit is advised.
+  licenceRequired: boolean;
+  fieldCheckRequired: boolean;
   // Documents the artisan uploaded with their application. Businesses upload theirs to the case itself.
   filedDocuments: { id: string; kind: string; fileName: string | null; url: string }[];
 }
@@ -53,6 +62,8 @@ export class Subjects {
         state: artisan?.baseState ?? null,
         area: artisan?.baseArea ?? null,
         point: artisan?.basePoint ?? null,
+        licenceRequired: category?.licenceRequired ?? false,
+        fieldCheckRequired: category?.fieldCheckRequired ?? false,
         filedDocuments: documents,
       };
     }
@@ -67,6 +78,8 @@ export class Subjects {
         state: store?.baseState ?? null,
         area: store?.baseArea ?? null,
         point: store?.basePoint ?? null,
+        licenceRequired: false,
+        fieldCheckRequired: false,
         filedDocuments: [],
       };
     }
@@ -81,8 +94,22 @@ export class Subjects {
       state: business?.baseState ?? null,
       area: business?.baseArea ?? null,
       point: business?.basePoint ?? null,
+      licenceRequired: category?.licenceRequired ?? false,
+      fieldCheckRequired: category?.fieldCheckRequired ?? false,
       filedDocuments: [],
     };
+  }
+
+  // The documents a business or vendor must send. A business in a licensed category also sends its licence.
+  async requiredDocuments(type: SubjectType, ownerId: string): Promise<DocumentKind[]> {
+    // Artisans send their documents with their application, not to the case.
+    if (type === 'artisan') return [];
+    if (type === 'vendor') return [...REQUIRED_BUSINESS_DOCUMENTS];
+    const business = await this.deps.businesses.verificationSubject(ownerId);
+    const category = business?.categoryId ? await this.deps.catalog.getCategory(business.categoryId) : null;
+    return category?.licenceRequired
+      ? [...REQUIRED_BUSINESS_DOCUMENTS, 'licence']
+      : [...REQUIRED_BUSINESS_DOCUMENTS];
   }
 
   // Whether the business page or vendor store is live, which it must be before applying.

@@ -7,6 +7,12 @@ export const notOnSale = (name: string) =>
 export const notEnoughStock = (name: string, stock: number) =>
   new DomainRuleError('not_enough_stock', `Only ${stock} of ${name} left. Lower the quantity.`);
 
+export const tooManyUnpaid = () =>
+  new DomainRuleError(
+    'too_many_unpaid',
+    'Pay or cancel your other orders waiting for payment before you check out again.',
+  );
+
 export const cartFull = () =>
   new DomainRuleError('cart_full', `Your cart can hold up to ${MAX_CART_LINES} products.`);
 

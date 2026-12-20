@@ -29,12 +29,15 @@ export function storeRoutes(services: VendorsServices, guards: AuthGuards): Rout
     res.status(201).json({ data: await store.beginImageUpload(currentAuth(req).userId, file) });
   });
 
-  for (const which of ['logo', 'cover'] as const) {
-    router.put(`/${which}`, async (req, res) => {
-      const { key } = schema.imageSchema.parse(req.body);
-      res.json({ data: await toStoreView(store, await store.setImage(currentAuth(req).userId, which, key)) });
-    });
-  }
+  router.put('/logo', async (req, res) => {
+    const { key } = schema.imageSchema.parse(req.body);
+    res.json({ data: await toStoreView(store, await store.setImage(currentAuth(req).userId, 'logo', key)) });
+  });
+
+  router.put('/cover', async (req, res) => {
+    const { key } = schema.imageSchema.parse(req.body);
+    res.json({ data: await toStoreView(store, await store.setImage(currentAuth(req).userId, 'cover', key)) });
+  });
 
   return router;
 }

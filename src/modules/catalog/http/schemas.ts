@@ -23,6 +23,8 @@ export const updateCategorySchema = z
     description: z.string().trim().max(240).nullable().optional(),
     sortOrder: sortOrder.optional(),
     active: z.boolean().optional(),
+    licenceRequired: z.boolean().optional(),
+    fieldCheckRequired: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');
 

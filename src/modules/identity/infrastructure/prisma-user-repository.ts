@@ -23,6 +23,28 @@ export class PrismaUserRepository implements UserRepository {
     return row ? this.toDomain(row) : null;
   }
 
+  async list(filter: { role?: Role; status?: User['status']; limit: number }): Promise<User[]> {
+    const rows = await this.db.client.user.findMany({
+      where: {
+        status: filter.status ?? { not: 'deleted' },
+        ...(filter.role ? { roles: { some: { role: filter.role } } } : {}),
+      },
+      include: { roles: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: filter.limit,
+    });
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  async countByRole(): Promise<Map<Role, number>> {
+    const rows = await this.db.client.userRole.groupBy({
+      by: ['role'],
+      _count: { _all: true },
+      where: { user: { status: 'active' } },
+    });
+    return new Map(rows.map((row) => [row.role, row._count._all]));
+  }
+
   async findByEmail(email: Email): Promise<User | null> {
     const row = await this.db.client.user.findUnique({
       where: { emailIndex: this.contact.emailIndex(email) },

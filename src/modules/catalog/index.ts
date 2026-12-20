@@ -20,6 +20,12 @@ export interface CatalogCategoryRef {
   name: string;
 }
 
+// Verification asks for a licence, or a field visit, in categories marked this way.
+export interface CategoryChecks {
+  licenceRequired: boolean;
+  fieldCheckRequired: boolean;
+}
+
 export interface CatalogSelection {
   category: CatalogCategoryRef;
   services: CatalogServiceRef[];
@@ -28,7 +34,7 @@ export interface CatalogSelection {
 // What other modules can ask the catalog for.
 export interface CatalogApi {
   listCategories(): Promise<(CatalogCategoryRef & { services: CatalogServiceRef[] })[]>;
-  getCategory(id: string): Promise<CatalogCategoryRef | null>;
+  getCategory(id: string): Promise<(CatalogCategoryRef & CategoryChecks) | null>;
   // Looks up services by id, retired ones included, in the order you asked. Ids we don't know are skipped.
   getServices(ids: readonly string[]): Promise<CatalogServiceRef[]>;
   // Fails with a 422 if the category is retired or a service isn't an active part of it.
@@ -56,7 +62,13 @@ export function createCatalogModule({ db, guards }: CatalogDependencies): Catalo
     listCategories: async () => (await catalog.list()).map(toPublicCategory),
     getCategory: async (id) => {
       const category = await catalog.getById(id, true);
-      return category ? ref(category) : null;
+      return category
+        ? {
+            ...ref(category),
+            licenceRequired: category.licenceRequired,
+            fieldCheckRequired: category.fieldCheckRequired,
+          }
+        : null;
     },
     getServices: async (ids) => {
       const found = new Map((await catalog.findServices(ids)).map((service) => [service.id, service]));

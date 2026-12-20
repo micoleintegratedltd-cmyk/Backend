@@ -6,6 +6,10 @@ import type { User } from './user.js';
 
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
+  // Accounts for the admin list, newest first, optionally of one role or status.
+  list(filter: { role?: Role; status?: User['status']; limit: number }): Promise<User[]>;
+  // How many active accounts hold each role.
+  countByRole(): Promise<Map<Role, number>>;
   findByEmail(email: Email): Promise<User | null>;
   findOtherVerifiedByPhone(phone: PhoneNumber, excludeUserId: string): Promise<boolean>;
   create(user: User): Promise<void>;

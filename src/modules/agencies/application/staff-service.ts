@@ -1,6 +1,7 @@
 import { generateToken, hashToken } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import type { RateLimiter } from '../../../shared/http/rate-limiter.js';
 import type { Mailer } from '../../../shared/mail/index.js';
 import type { BusinessesApi } from '../../businesses/index.js';
 import type { IdentityApi } from '../../identity/index.js';
@@ -45,9 +46,13 @@ export interface StaffServiceDeps {
   businesses: BusinessesApi;
   subscriptions: SubscriptionsApi;
   mailer: Mailer;
+  rateLimiter: RateLimiter;
   clock: Clock;
   appUrl: string;
 }
+
+// Each invite sends an email, so an agency can only send so many an hour, resends included.
+const INVITE_LIMIT = { points: 30, windowSeconds: 60 * 60 };
 
 // The managers' side of the staff list: inviting people, activating them after their ID check, editing,
 // moving roles and removing them.
@@ -76,6 +81,7 @@ export class StaffService {
   async invite(access: AgencyAccess, input: StaffInput): Promise<StaffMember> {
     const { db, staff, subscriptions, clock } = this.deps;
     const role = await this.giveableRole(access, input.roleId);
+    await this.deps.rateLimiter.consume(`agency-invite:${access.agencyId}`, INVITE_LIMIT);
     const limit = (await subscriptions.features(access.agencyId)).staffLimit;
     const token = generateToken('inv');
     const now = clock.now();
@@ -119,6 +125,7 @@ export class StaffService {
     const { db, staff, clock } = this.deps;
     const member = await this.handled(access, staffId);
     if (member.status !== 'invited') throw wrongStaffStatus('get a new invite');
+    await this.deps.rateLimiter.consume(`agency-invite:${access.agencyId}`, INVITE_LIMIT);
     const token = generateToken('inv');
     const updated = await db.transaction(async () => {
       const saved = await staff.update(staffId, {

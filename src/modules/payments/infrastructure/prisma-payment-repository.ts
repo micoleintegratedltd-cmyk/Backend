@@ -1,7 +1,7 @@
 import type { Database } from '../../../shared/database/index.js';
 import { fromBigInt, newId, type Kobo } from '../../../shared/kernel/index.js';
 import type { Payment as PaymentRow } from '../../../generated/prisma/client.js';
-import type { Payment, PaymentStatus } from '../domain/payment.js';
+import type { Payment, PaymentPurpose, PaymentStatus } from '../domain/payment.js';
 import type { NewPayment, PaymentRepository } from '../domain/repositories.js';
 
 const toPayment = (row: PaymentRow): Payment => ({
@@ -73,9 +73,9 @@ export class PrismaPaymentRepository implements PaymentRepository {
     return rows.map(toPayment);
   }
 
-  async recent(filter: { status?: PaymentStatus; limit: number }) {
+  async recent(filter: { status?: PaymentStatus; purpose?: PaymentPurpose; limit: number }) {
     const rows = await this.db.client.payment.findMany({
-      where: { status: filter.status },
+      where: { status: filter.status, purpose: filter.purpose },
       orderBy: { createdAt: 'desc' },
       take: filter.limit,
     });

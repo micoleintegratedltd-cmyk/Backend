@@ -3,6 +3,7 @@ import type { Database } from '../../../shared/database/index.js';
 import { NotFoundError } from '../../../shared/kernel/index.js';
 import type { ArtisansApi } from '../../artisans/index.js';
 import type { CustomersApi } from '../../customers/index.js';
+import type { Role } from '../../../shared/kernel/index.js';
 import type { IdentityApi, UserSummary } from '../../identity/index.js';
 import {
   accountInUse,
@@ -31,6 +32,14 @@ export interface AccountDetails {
 // account, so there is always at least one admin left. Every change is signed into the decision log.
 export class UserAdminService {
   constructor(private readonly deps: UserAdminDependencies) {}
+
+  list(filter: { role?: Role; status?: 'pending_verification' | 'active' | 'suspended'; limit: number }) {
+    return this.deps.identity.listUsers(filter);
+  }
+
+  countByRole() {
+    return this.deps.identity.countUsersByRole();
+  }
 
   async findByEmail(email: string): Promise<AccountDetails> {
     return this.details(await this.deps.identity.findUserByEmail(email));

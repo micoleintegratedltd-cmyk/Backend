@@ -1,3 +1,5 @@
+import { maskEmail } from '../../../shared/kernel/index.js';
+import type { UserSummary } from '../../identity/index.js';
 import { canDelete, type AccountDetails } from './user-admin-service.js';
 
 export const toAccountView = (account: AccountDetails) => ({
@@ -12,4 +14,14 @@ export const toAccountView = (account: AccountDetails) => ({
   profiles: account.profiles,
   canDelete: canDelete(account),
   createdAt: account.user.createdAt,
+});
+
+// A row in the admin list of accounts. The email is masked until admin opens the account.
+export const toAccountRow = (user: UserSummary) => ({
+  id: user.id,
+  fullName: user.fullName,
+  email: maskEmail(user.email),
+  status: user.status,
+  roles: user.roles,
+  createdAt: user.createdAt,
 });

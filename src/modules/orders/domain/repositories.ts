@@ -49,6 +49,7 @@ export interface OrderRepository {
   lock(id: string): Promise<Order | null>;
   update(id: string, changes: OrderChanges): Promise<Order>;
   listForCustomer(customerId: string, statuses: OrderStatus[] | undefined, limit: number): Promise<Order[]>;
+  countForCustomer(customerId: string, status: OrderStatus): Promise<number>;
   listForVendor(vendorId: string, statuses: OrderStatus[] | undefined, limit: number): Promise<Order[]>;
   // Orders in this status whose time ran out on this column.
   due(

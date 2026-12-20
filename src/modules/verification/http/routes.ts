@@ -14,12 +14,14 @@ export function applicantRoutes(services: VerificationServices, guards: AuthGuar
   const { applicants } = services;
   router.use(guards.authenticate, guards.requireRole('artisan', 'sme', 'agency', 'vendor'));
 
-  const send = async (userId: string) => {
+  const send = async (userId: string, role: string | null) => {
     const verification = await applicants.current(userId);
     const [documents, entries] = verification
       ? await Promise.all([applicants.documents(verification), services.cases.listEntries(verification.id)])
       : [[], []];
-    return toApplicantView(services, verification, documents, entries);
+    const type = verification?.subjectType ?? subjectTypeForRoles(role ? [role] : []);
+    const required = type ? await services.subjects.requiredDocuments(type, userId) : [];
+    return toApplicantView(services, verification, documents, entries, required);
   };
 
   // Only businesses upload documents to the case; artisans send theirs with their application.
@@ -30,7 +32,7 @@ export function applicantRoutes(services: VerificationServices, guards: AuthGuar
   };
 
   router.get('/', async (req, res) => {
-    res.json({ data: await send(currentAuth(req).userId) });
+    res.json({ data: await send(currentAuth(req).userId, currentAuth(req).role) });
   });
 
   router.post('/documents/upload', async (req, res) => {
@@ -45,7 +47,7 @@ export function applicantRoutes(services: VerificationServices, guards: AuthGuar
     const type = business(auth.role);
     const input = schema.documentSchema.parse(req.body);
     await applicants.addDocument(auth.userId, type, input);
-    res.status(201).json({ data: await send(auth.userId) });
+    res.status(201).json({ data: await send(auth.userId, auth.role) });
   });
 
   router.delete('/documents/:id', async (req, res) => {
@@ -60,20 +62,20 @@ export function applicantRoutes(services: VerificationServices, guards: AuthGuar
     const auth = currentAuth(req);
     business(auth.role);
     await applicants.submit(auth.userId);
-    res.json({ data: await send(auth.userId) });
+    res.json({ data: await send(auth.userId, auth.role) });
   });
 
   router.post('/visit/confirm', async (req, res) => {
     const auth = currentAuth(req);
     await applicants.confirmVisit(auth.userId);
-    res.json({ data: await send(auth.userId) });
+    res.json({ data: await send(auth.userId, auth.role) });
   });
 
   router.post('/visit/reschedule', async (req, res) => {
     const auth = currentAuth(req);
     const { note } = schema.visitReplySchema.parse(req.body);
     await applicants.askForAnotherTime(auth.userId, note);
-    res.json({ data: await send(auth.userId) });
+    res.json({ data: await send(auth.userId, auth.role) });
   });
 
   return router;

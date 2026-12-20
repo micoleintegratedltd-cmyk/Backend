@@ -14,6 +14,8 @@ export interface Category {
   description: string | null;
   sortOrder: number;
   active: boolean;
+  licenceRequired: boolean;
+  fieldCheckRequired: boolean;
   services: Service[];
 }
 

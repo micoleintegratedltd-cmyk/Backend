@@ -4,7 +4,6 @@ import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import {
   MAX_DOCUMENTS,
-  REQUIRED_BUSINESS_DOCUMENTS,
   type CaseDocument,
   type DocumentKind,
   type SubjectType,
@@ -103,7 +102,8 @@ export class ApplicantService {
       const documents = await cases.listDocuments(verification.id);
       if (documents.some((doc) => doc.status === 'replace')) throw documentsNeedReplacing();
       const kinds = new Set(documents.map((doc) => doc.kind));
-      const missing = REQUIRED_BUSINESS_DOCUMENTS.filter((kind) => !kinds.has(kind));
+      const required = await this.deps.subjects.requiredDocuments(verification.subjectType, userId);
+      const missing = required.filter((kind) => !kinds.has(kind));
       if (missing.length > 0) throw documentsMissing(missing);
 
       const now = clock.now();

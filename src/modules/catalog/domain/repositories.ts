@@ -12,6 +12,8 @@ export interface CategoryChanges {
   description?: string | null;
   sortOrder?: number;
   active?: boolean;
+  licenceRequired?: boolean;
+  fieldCheckRequired?: boolean;
 }
 
 export interface NewService {

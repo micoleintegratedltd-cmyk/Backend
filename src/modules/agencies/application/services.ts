@@ -2,6 +2,7 @@ import type { CryptoServices } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
+import type { RateLimiter } from '../../../shared/http/rate-limiter.js';
 import type { Clock } from '../../../shared/kernel/index.js';
 import type { Mailer } from '../../../shared/mail/index.js';
 import type { Uploads } from '../../../shared/storage/index.js';
@@ -37,6 +38,7 @@ export interface AgenciesDependencies {
   logger: Logger;
   uploads: Uploads;
   mailer: Mailer;
+  rateLimiter: RateLimiter;
   appUrl: string;
   identity: IdentityApi;
   businesses: BusinessesApi;
@@ -111,6 +113,7 @@ export function createAgenciesServices(deps: AgenciesDependencies): AgenciesServ
       businesses,
       subscriptions,
       mailer,
+      rateLimiter: deps.rateLimiter,
       clock,
       appUrl,
     }),

@@ -190,7 +190,7 @@ export class PaymentService {
     return this.get(paymentId);
   }
 
-  listRecent(filter: { status?: PaymentStatus }): Promise<Payment[]> {
+  listRecent(filter: { status?: PaymentStatus; purpose?: PaymentPurpose }): Promise<Payment[]> {
     return this.deps.payments.recent({ ...filter, limit: 100 });
   }
 

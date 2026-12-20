@@ -9,7 +9,7 @@ import type { AuthGuards, IdentityApi } from '../identity/index.js';
 import type { ProjectsApi } from '../projects/index.js';
 import type { VendorsApi } from '../vendors/index.js';
 import { connectMessagingToLive } from './application/live-updates.js';
-import { MessagingService } from './application/messaging-service.js';
+import { MessagingService, type MessagingDeps } from './application/messaging-service.js';
 import { conversationRoutes } from './http/routes.js';
 import {
   PrismaConversationRepository,
@@ -36,6 +36,7 @@ export function createMessagingModule(deps: {
   identity: IdentityApi;
   projects: ProjectsApi;
   vendors: VendorsApi;
+  rateLimiter: MessagingDeps['rateLimiter'];
 }): MessagingModule {
   const service = new MessagingService({
     ...deps,

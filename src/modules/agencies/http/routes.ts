@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
+import type { RateLimiter } from '../../../shared/http/rate-limiter.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { AgenciesServices } from '../application/services.js';
 import { toAccessView, toChangeView, toRequestView, toRoleView, toStaffView } from '../application/views.js';
@@ -105,18 +106,29 @@ export function agencyRoutes(services: AgenciesServices, guards: AuthGuards): Ro
     });
   });
 
-  for (const [path, act] of [
-    ['activate', staff.activate.bind(staff)],
-    ['deactivate', staff.deactivate.bind(staff)],
-    ['remove', staff.remove.bind(staff)],
-    ['resend-invite', staff.resendInvite.bind(staff)],
-  ] as const) {
-    router.post(`/staff/:id/${path}`, async (req, res) => {
-      const me = await access.require(currentAuth(req).userId, 'manage_staff');
-      const { id } = schema.idParam.parse(req.params);
-      res.json({ data: await staffView(me.agencyId, await act(me, id)) });
-    });
-  }
+  router.post('/staff/:id/activate', async (req, res) => {
+    const me = await access.require(currentAuth(req).userId, 'manage_staff');
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await staffView(me.agencyId, await staff.activate(me, id)) });
+  });
+
+  router.post('/staff/:id/deactivate', async (req, res) => {
+    const me = await access.require(currentAuth(req).userId, 'manage_staff');
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await staffView(me.agencyId, await staff.deactivate(me, id)) });
+  });
+
+  router.post('/staff/:id/remove', async (req, res) => {
+    const me = await access.require(currentAuth(req).userId, 'manage_staff');
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await staffView(me.agencyId, await staff.remove(me, id)) });
+  });
+
+  router.post('/staff/:id/resend-invite', async (req, res) => {
+    const me = await access.require(currentAuth(req).userId, 'manage_staff');
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await staffView(me.agencyId, await staff.resendInvite(me, id)) });
+  });
 
   // Permission requests, answered by the owner.
   router.get('/permission-requests', async (req, res) => {
@@ -125,16 +137,17 @@ export function agencyRoutes(services: AgenciesServices, guards: AuthGuards): Ro
     res.json({ data: (await requests.list(me, status)).map(toRequestView) });
   });
 
-  for (const [path, approve] of [
-    ['approve', true],
-    ['reject', false],
-  ] as const) {
-    router.post(`/permission-requests/:id/${path}`, async (req, res) => {
-      const owner = await access.owner(currentAuth(req).userId);
-      const { id } = schema.idParam.parse(req.params);
-      res.json({ data: toRequestView(await requests.decide(owner, id, approve)) });
-    });
-  }
+  router.post('/permission-requests/:id/approve', async (req, res) => {
+    const owner = await access.owner(currentAuth(req).userId);
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: toRequestView(await requests.decide(owner, id, true)) });
+  });
+
+  router.post('/permission-requests/:id/reject', async (req, res) => {
+    const owner = await access.owner(currentAuth(req).userId);
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: toRequestView(await requests.decide(owner, id, false)) });
+  });
 
   // The staff member's own ID document.
   router.post('/me/id/upload', guards.requireRole('agency_staff'), async (req, res) => {
@@ -153,9 +166,15 @@ export function agencyRoutes(services: AgenciesServices, guards: AuthGuards): Ro
 
 // /agency-invites: the link in the invite email. Anyone with the link can see who it's from; joining needs
 // the invited person's own account.
-export function inviteRoutes(services: AgenciesServices, guards: AuthGuards): Router {
+export function inviteRoutes(
+  services: AgenciesServices,
+  guards: AuthGuards,
+  rateLimiter: RateLimiter,
+): Router {
   const router = Router();
   const { joining } = services;
+  // Invite links are long random tokens; this just stops anyone hammering them.
+  router.use(rateLimiter.middleware('agency-invite-link', { points: 30, windowSeconds: 15 * 60 }));
 
   router.post('/preview', async (req, res) => {
     const { token } = schema.tokenSchema.parse(req.body);

@@ -62,15 +62,15 @@ export function vendorProductRoutes(services: ProductsServices, guards: AuthGuar
     res.json({ data: await view(await products.submit(me(req), id)) });
   });
 
-  for (const [path, active] of [
-    ['activate', true],
-    ['deactivate', false],
-  ] as const) {
-    router.post(`/:id/${path}`, async (req, res) => {
-      const { id } = schema.idParam.parse(req.params);
-      res.json({ data: await view(await products.setActive(me(req), id, active)) });
-    });
-  }
+  router.post('/:id/activate', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await view(await products.setActive(me(req), id, true)) });
+  });
+
+  router.post('/:id/deactivate', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await view(await products.setActive(me(req), id, false)) });
+  });
 
   router.delete('/:id', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);

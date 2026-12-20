@@ -42,6 +42,9 @@ export interface IdentityApi {
   getSecuritySummary(userId: string): Promise<SecuritySummary>;
   // For admins: finding an account and changing its admin role or status, or deleting it.
   findUserByEmail(email: string): Promise<UserSummary | null>;
+  // For admin: accounts newest first, optionally of one role or status, and how many hold each role.
+  listUsers(filter: { role?: Role; status?: UserSummary['status']; limit: number }): Promise<UserSummary[]>;
+  countUsersByRole(): Promise<Map<Role, number>>;
   setAdmin(userId: string, admin: boolean): Promise<void>;
   setFieldVerifier(userId: string, officer: boolean): Promise<void>;
   // Gives or takes away the agency staff role. Taking it away signs the person out.
@@ -94,6 +97,12 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
       };
     },
     findUserByEmail: async (email) => toSummary(await services.users.findByEmail(Email.parse(email))),
+    listUsers: async (filter) =>
+      (await services.users.list(filter)).flatMap((user) => {
+        const summary = toSummary(user);
+        return summary ? [summary] : [];
+      }),
+    countUsersByRole: () => services.users.countByRole(),
     setAdmin: (userId, admin) => services.accountAdmin.setAdmin(userId, admin),
     setFieldVerifier: (userId, officer) => services.accountAdmin.setFieldVerifier(userId, officer),
     setAgencyStaff: (userId, staff) => services.accountAdmin.setAgencyStaff(userId, staff),

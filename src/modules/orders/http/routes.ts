@@ -170,34 +170,75 @@ export function vendorOrderRoutes(services: OrdersServices, guards: AuthGuards, 
     res.json({ data: await vendorView(services, order) });
   });
 
-  const act = (path: string, run: (vendorId: string, id: string, body: unknown) => Promise<Order>) =>
-    router.post(`/orders/:id/${path}`, async (req, res) => {
-      const { id } = schema.idParam.parse(req.params);
-      res.json({ data: await vendorView(services, await run(currentAuth(req).userId, id, req.body)) });
-    });
-
-  act('accept', (vendorId, id) => lifecycle.accept(vendorId, id));
-  act('reject', (vendorId, id, body) =>
-    lifecycle.reject(vendorId, id, schema.rejectSchema.parse(body).reason),
-  );
-  act('ready', (vendorId, id) => lifecycle.readyForPickup(vendorId, id));
-  act('dispatch', (vendorId, id, body) => {
-    const { riderName, riderPhone } = schema.dispatchSchema.parse(body);
-    return lifecycle.dispatch(vendorId, id, { name: riderName, phone: riderPhone });
+  router.post('/orders/:id/accept', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await vendorView(services, await lifecycle.accept(currentAuth(req).userId, id)) });
   });
-  act('delivered', (vendorId, id) => lifecycle.delivered(vendorId, id));
-  act('cancel', (vendorId, id, body) =>
-    services.cancels.byVendor(vendorId, id, schema.reasonSchema.parse(body).reason),
-  );
-  act('cancel-request', (vendorId, id, body) =>
-    services.cancels.answer(vendorId, id, schema.answerSchema.parse(body).agree),
-  );
-  act('issue/replace', (vendorId, id, body) =>
-    services.issues.replace(vendorId, id, schema.noteSchema.parse(body).note),
-  );
-  act('issue/refund', (vendorId, id, body) => {
-    const { amountKobo, note } = schema.partRefundSchema.parse(body);
-    return services.issues.refundPart(vendorId, id, amountKobo, note);
+
+  router.post('/orders/:id/reject', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { reason } = schema.rejectSchema.parse(req.body);
+    res.json({
+      data: await vendorView(services, await lifecycle.reject(currentAuth(req).userId, id, reason)),
+    });
+  });
+
+  router.post('/orders/:id/ready', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({
+      data: await vendorView(services, await lifecycle.readyForPickup(currentAuth(req).userId, id)),
+    });
+  });
+
+  router.post('/orders/:id/dispatch', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { riderName, riderPhone } = schema.dispatchSchema.parse(req.body);
+    res.json({
+      data: await vendorView(
+        services,
+        await lifecycle.dispatch(currentAuth(req).userId, id, { name: riderName, phone: riderPhone }),
+      ),
+    });
+  });
+
+  router.post('/orders/:id/delivered', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await vendorView(services, await lifecycle.delivered(currentAuth(req).userId, id)) });
+  });
+
+  router.post('/orders/:id/cancel', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { reason } = schema.reasonSchema.parse(req.body);
+    res.json({
+      data: await vendorView(services, await services.cancels.byVendor(currentAuth(req).userId, id, reason)),
+    });
+  });
+
+  router.post('/orders/:id/cancel-request', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { agree } = schema.answerSchema.parse(req.body);
+    res.json({
+      data: await vendorView(services, await services.cancels.answer(currentAuth(req).userId, id, agree)),
+    });
+  });
+
+  router.post('/orders/:id/issue/replace', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { note } = schema.noteSchema.parse(req.body);
+    res.json({
+      data: await vendorView(services, await services.issues.replace(currentAuth(req).userId, id, note)),
+    });
+  });
+
+  router.post('/orders/:id/issue/refund', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { amountKobo, note } = schema.partRefundSchema.parse(req.body);
+    res.json({
+      data: await vendorView(
+        services,
+        await services.issues.refundPart(currentAuth(req).userId, id, amountKobo, note),
+      ),
+    });
   });
 
   return router;

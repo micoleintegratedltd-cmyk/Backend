@@ -67,6 +67,9 @@ export const ACCEPT_HOURS = 2;
 // After delivery the customer has this long to confirm or raise an issue before it confirms itself.
 export const CONFIRM_DAYS = 3;
 
+// Each unpaid checkout holds stock, so a customer can only have this many at once.
+export const MAX_UNPAID_ORDERS = 3;
+
 export const MAX_QUANTITY = 99;
 export const MAX_CART_LINES = 50;
 

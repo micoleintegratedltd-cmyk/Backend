@@ -77,6 +77,10 @@ export class PrismaOrderRepository implements OrderRepository {
     return rows.map((row) => this.toOrder(row));
   }
 
+  countForCustomer(customerId: string, status: OrderStatus): Promise<number> {
+    return this.db.client.order.count({ where: { customerId, status } });
+  }
+
   async listForVendor(
     vendorId: string,
     statuses: OrderStatus[] | undefined,

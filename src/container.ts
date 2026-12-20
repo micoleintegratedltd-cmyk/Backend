@@ -327,6 +327,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     payments: payments.api,
     uploads,
     mailer,
+    rateLimiter,
     appUrl: config.appUrl,
     guards: identity.guards,
     identity: identity.api,
@@ -390,6 +391,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     projects: projects.api,
     vendors: vendors.api,
+    rateLimiter,
   });
 
   const push =

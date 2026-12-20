@@ -5,6 +5,8 @@ export const idParam = z.object({ id: z.uuid() });
 
 export const transactionFilter = z.object({
   status: z.enum(['pending', 'succeeded', 'failed', 'cancelled', 'underpaid']).optional(),
+  // deposit and top_up are job payments; subscription and order are premium plans and shop orders.
+  purpose: z.enum(['deposit', 'top_up', 'subscription', 'order']).optional(),
 });
 
 export const payoutFilter = z.object({
