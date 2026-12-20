@@ -1,4 +1,4 @@
-import type { Category, Service } from './catalog.js';
+import type { Category, Service, ShopCategory } from './catalog.js';
 
 export interface NewCategory {
   slug: string;
@@ -40,4 +40,22 @@ export interface CatalogRepository {
   updateCategory(id: string, changes: CategoryChanges): Promise<Category | null>;
   createService(service: NewService): Promise<Service>;
   updateService(id: string, changes: ServiceChanges): Promise<Service | null>;
+}
+
+export interface NewShopCategory {
+  slug: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface ShopCategoryChanges {
+  name?: string;
+  sortOrder?: number;
+  active?: boolean;
+}
+
+export interface ShopCategoryRepository {
+  list(options: { includeRetired: boolean }): Promise<ShopCategory[]>;
+  create(category: NewShopCategory): Promise<ShopCategory>;
+  update(id: string, changes: ShopCategoryChanges): Promise<ShopCategory | null>;
 }

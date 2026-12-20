@@ -4,10 +4,12 @@ import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../../identity/index.js';
 import type { MessagingService } from '../application/messaging-service.js';
-import { toConversationView, toMessageView } from '../application/views.js';
+import type { SupportService } from '../application/support-service.js';
+import { toConversationView, toMessageView, toSupportView } from '../application/views.js';
 import * as schema from './schemas.js';
 
-// /conversations: chats between customers and artisans. New messages arrive over the live connection
+// /conversations: chats between customers and providers, and customers and stores. Agency staff join the
+// chats of the jobs they work on. New messages arrive over the live connection
 // (/api/v1/live); ?after=<id> fetches anything missed while it was down.
 export function conversationRoutes(
   service: MessagingService,
@@ -15,7 +17,10 @@ export function conversationRoutes(
 ): Router {
   const router = Router();
   const { guards, uploads, identity } = deps;
-  router.use(guards.authenticate, guards.requireRole('customer', 'vendor', ...PROVIDER_ROLES));
+  router.use(
+    guards.authenticate,
+    guards.requireRole('customer', 'vendor', 'agency_staff', 'field_verifier', ...PROVIDER_ROLES),
+  );
 
   router.get('/', async (req, res) => {
     const userId = currentAuth(req).userId;
@@ -36,11 +41,21 @@ export function conversationRoutes(
     const conversation =
       'vendorId' in input
         ? await service.openShop(auth.userId, input.vendorId)
-        : await service.open(auth.userId, partyOf(auth.role), input);
+        : auth.role === 'agency_staff'
+          ? await service.openAsStaff(auth.userId, input.projectId)
+          : await service.open(auth.userId, partyOf(auth.role), input);
     const [item] = (await service.list(auth.userId)).filter(
       (entry) => entry.conversation.id === conversation.id,
     );
     res.json({ data: await toConversationView(identity, item!, auth.userId) });
+  });
+
+  // The person's chat with the AskMico team, started the first time.
+  router.post('/support', async (req, res) => {
+    const userId = currentAuth(req).userId;
+    const conversation = await service.openSupport(userId);
+    const [item] = (await service.list(userId)).filter((entry) => entry.conversation.id === conversation.id);
+    res.json({ data: await toConversationView(identity, item!, userId) });
   });
 
   router.post('/uploads', async (req, res) => {
@@ -52,10 +67,9 @@ export function conversationRoutes(
     const { id } = schema.idParam.parse(req.params);
     const cursor = schema.pageQuery.parse(req.query);
     const userId = currentAuth(req).userId;
-    const { conversation, side, messages } = await service.page(userId, id, cursor);
-    const data = await Promise.all(
-      messages.map((message) => toMessageView(uploads, conversation, side, userId, message)),
-    );
+    const chat = await service.page(userId, id, cursor);
+    const { messages } = chat;
+    const data = await Promise.all(messages.map((message) => toMessageView(uploads, chat, userId, message)));
     // Older pages continue from the oldest message shown.
     res.json({
       data,
@@ -68,8 +82,8 @@ export function conversationRoutes(
     const input = schema.sendSchema.parse(req.body);
     const userId = currentAuth(req).userId;
     const message = await service.send(userId, id, input);
-    const { conversation, side } = await service.get(userId, id);
-    res.status(201).json({ data: await toMessageView(uploads, conversation, side, userId, message) });
+    const chat = (await service.messageFor(userId, id, message.id))!;
+    res.status(201).json({ data: await toMessageView(uploads, chat, userId, message) });
   });
 
   router.post('/:id/read', async (req, res) => {
@@ -77,6 +91,69 @@ export function conversationRoutes(
     const { messageId } = schema.readSchema.parse(req.body ?? {});
     await service.read(currentAuth(req).userId, id, messageId);
     res.status(204).end();
+  });
+
+  return router;
+}
+
+// /admin/support: the AskMico team's support desk. Any admin can read and answer; the team shares one read
+// marker per chat.
+export function supportDeskRoutes(
+  service: MessagingService,
+  support: SupportService,
+  deps: { guards: AuthGuards; uploads: Uploads; identity: IdentityApi },
+): Router {
+  const router = Router();
+  const { guards, uploads, identity } = deps;
+  router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.get('/conversations', async (req, res) => {
+    const { status, limit } = schema.supportQueueQuery.parse(req.query);
+    const adminId = currentAuth(req).userId;
+    const list = await support.queue(adminId, status === 'resolved', limit);
+    res.json({ data: await Promise.all(list.map((item) => toSupportView(identity, item, adminId))) });
+  });
+
+  router.get('/conversations/:id/messages', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const cursor = schema.pageQuery.parse(req.query);
+    const adminId = currentAuth(req).userId;
+    const chat = await service.page(adminId, id, cursor, 'support_desk');
+    const data = await Promise.all(
+      chat.messages.map((message) => toMessageView(uploads, chat, adminId, message)),
+    );
+    res.json({
+      data,
+      nextBefore: chat.messages.length === cursor.limit && !cursor.after ? chat.messages.at(-1)!.id : null,
+    });
+  });
+
+  router.post('/conversations/:id/messages', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.sendSchema.parse(req.body);
+    const adminId = currentAuth(req).userId;
+    const message = await service.send(adminId, id, input, 'support_desk');
+    const chat = (await service.messageFor(adminId, id, message.id))!;
+    res.status(201).json({ data: await toMessageView(uploads, chat, adminId, message) });
+  });
+
+  router.post('/conversations/:id/read', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { messageId } = schema.readSchema.parse(req.body ?? {});
+    await service.read(currentAuth(req).userId, id, messageId, 'support_desk');
+    res.status(204).end();
+  });
+
+  router.post('/conversations/:id/resolve', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const conversation = await support.setResolved(id, true);
+    res.json({ data: { id: conversation.id, resolvedAt: conversation.resolvedAt } });
+  });
+
+  router.post('/conversations/:id/reopen', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const conversation = await support.setResolved(id, false);
+    res.json({ data: { id: conversation.id, resolvedAt: conversation.resolvedAt } });
   });
 
   return router;

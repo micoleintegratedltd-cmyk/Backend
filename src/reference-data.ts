@@ -1,5 +1,5 @@
 import type { PrismaClient } from './generated/prisma/client.js';
-import { seedCatalog } from './modules/catalog/index.js';
+import { seedCatalog, seedShopCategories } from './modules/catalog/index.js';
 import { newId } from './shared/kernel/index.js';
 
 const LEGAL_DOCUMENTS = [
@@ -29,11 +29,11 @@ const LEGAL_DOCUMENTS = [
   },
 ] as const;
 
-// Adds the legal documents and service categories the app needs. Existing rows are left alone, so it is safe
+// Adds the legal documents, service categories and shop categories the app needs. Existing rows are left alone, so it is safe
 // to run on every start.
 export async function seedReferenceData(
   prisma: PrismaClient,
-): Promise<{ documents: number; categories: number }> {
+): Promise<{ documents: number; categories: number; shopCategories: number }> {
   for (const doc of LEGAL_DOCUMENTS) {
     await prisma.legalDocument.upsert({
       where: { kind_version: { kind: doc.kind, version: 1 } },
@@ -46,5 +46,9 @@ export async function seedReferenceData(
       update: {},
     });
   }
-  return { documents: LEGAL_DOCUMENTS.length, categories: await seedCatalog(prisma) };
+  return {
+    documents: LEGAL_DOCUMENTS.length,
+    categories: await seedCatalog(prisma),
+    shopCategories: await seedShopCategories(prisma),
+  };
 }

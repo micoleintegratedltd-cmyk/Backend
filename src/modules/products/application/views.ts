@@ -1,4 +1,3 @@
-import { SHOP_CATEGORY_NAMES } from '../../vendors/index.js';
 import { missingForReview, stockLevel, type Product, type ProductStatus } from '../domain/product.js';
 import type { ProductService } from './product-service.js';
 
@@ -11,14 +10,11 @@ const ratingOf = (product: Product) => ({
   count: product.ratingCount,
 });
 
-const category = (product: Product) =>
-  product.category ? { slug: product.category, name: SHOP_CATEGORY_NAMES[product.category] } : null;
-
 // The vendor's view: everything, including review notes and what's missing.
 export const toProductView = async (service: ProductService, product: Product) => ({
   id: product.id,
   name: product.name,
-  category: category(product),
+  category: await service.category(product),
   description: product.description,
   specifications: product.specifications,
   sku: product.sku,
@@ -41,7 +37,7 @@ export const toPublicProduct = async (service: ProductService, product: Product)
   id: product.id,
   vendorId: product.vendorId,
   name: product.name,
-  category: category(product),
+  category: await service.category(product),
   description: product.description,
   specifications: product.specifications,
   sku: product.sku,

@@ -124,22 +124,21 @@ export function subscribeNotifications(deps: {
     ]),
   );
 
+  // Everyone on the other side of the chat hears about it; the sender's own team see it live instead.
   events.subscribe('messaging.message_sent', (event) =>
     notifier.later(async () => {
-      const recipient = await identity.getUser(event.recipientId);
-      const as = recipient?.roles.some(isProviderRole) ? 'provider' : 'customer';
-      return [
-        draft(
-          event.recipientId,
-          as,
-          'new_message',
-          `New message from ${await nameOf(event.senderId)}`,
-          event.preview,
-          {
+      const title = `New message from ${await nameOf(event.senderId)}`;
+      const drafts = [];
+      for (const recipientId of event.recipientIds) {
+        const recipient = await identity.getUser(recipientId);
+        const as = recipient?.roles.some(isProviderRole) ? 'provider' : 'customer';
+        drafts.push(
+          draft(recipientId, as, 'new_message', title, event.preview, {
             conversationId: event.conversationId,
-          },
-        ),
-      ];
+          }),
+        );
+      }
+      return drafts;
     }),
   );
 

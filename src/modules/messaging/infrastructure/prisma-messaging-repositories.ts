@@ -5,39 +5,50 @@ import type {
   Conversation as ConversationRow,
   Message as MessageRow,
 } from '../../../generated/prisma/client.js';
-import type { Conversation, Message, Side } from '../domain/conversation.js';
-import type { ConversationRepository, MessageRepository } from '../domain/repositories.js';
+import { CONVERSATION_KINDS, type Conversation, type Message, type Side } from '../domain/conversation.js';
+import type { ConversationRepository, MessageRepository, NewConversation } from '../domain/repositories.js';
 
 const BODY = 'messaging.messages.body';
 
 const toConversation = (row: ConversationRow): Conversation => ({
   ...row,
-  kind: row.kind === 'shop' ? 'shop' : 'project',
+  kind: CONVERSATION_KINDS.find((kind) => kind === row.kind) ?? 'project',
 });
+
+const NEWEST_FIRST = [
+  { lastMessageAt: { sort: 'desc' as const, nulls: 'last' as const } },
+  { createdAt: 'desc' as const },
+];
 
 export class PrismaConversationRepository implements ConversationRepository {
   constructor(private readonly db: Database) {}
 
   // Opens the pair's conversation, or returns the one they already have. A project chat is one per project and
-  // provider; a shop chat is one per customer and store.
-  async findOrCreate(
-    conversation: Omit<Conversation, 'id' | 'lastMessageAt' | 'customerLastReadId' | 'providerLastReadId'>,
-  ): Promise<Conversation> {
+  // provider, a shop chat one per customer and store, and a support chat one per person.
+  async findOrCreate(conversation: NewConversation): Promise<Conversation> {
     const client = this.db.client;
     await client.conversation.createMany({ data: [{ ...conversation, id: newId() }], skipDuplicates: true });
-    const row =
-      conversation.kind === 'shop'
-        ? await client.conversation.findFirstOrThrow({
-            where: { kind: 'shop', customerId: conversation.customerId, providerId: conversation.providerId },
-          })
-        : await client.conversation.findFirstOrThrow({
-            where: {
-              kind: 'project',
-              projectId: conversation.projectId,
-              providerId: conversation.providerId,
-            },
-          });
-    return toConversation(row);
+    const { kind, customerId, providerId, projectId } = conversation;
+    const where =
+      kind === 'project'
+        ? { kind, projectId, providerId }
+        : kind === 'shop'
+          ? { kind, customerId, providerId }
+          : { kind, customerId };
+    return toConversation(await client.conversation.findFirstOrThrow({ where }));
+  }
+
+  async listSupport(filter: { resolved: boolean }, limit: number): Promise<Conversation[]> {
+    const rows = await this.db.client.conversation.findMany({
+      where: { kind: 'support', resolvedAt: filter.resolved ? { not: null } : null },
+      orderBy: NEWEST_FIRST,
+      take: limit,
+    });
+    return rows.map(toConversation);
+  }
+
+  async setResolved(conversationId: string, at: Date | null): Promise<void> {
+    await this.db.client.conversation.update({ where: { id: conversationId }, data: { resolvedAt: at } });
   }
 
   async find(conversationId: string): Promise<Conversation | null> {
@@ -48,7 +59,20 @@ export class PrismaConversationRepository implements ConversationRepository {
   async listFor(userId: string, limit: number): Promise<Conversation[]> {
     const rows = await this.db.client.conversation.findMany({
       where: { OR: [{ customerId: userId }, { providerId: userId }] },
-      orderBy: [{ lastMessageAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+      orderBy: NEWEST_FIRST,
+      take: limit,
+    });
+    return rows.map(toConversation);
+  }
+
+  async listForProjects(
+    pairs: { projectId: string; ownerId: string }[],
+    limit: number,
+  ): Promise<Conversation[]> {
+    if (pairs.length === 0) return [];
+    const rows = await this.db.client.conversation.findMany({
+      where: { OR: pairs.map((pair) => ({ projectId: pair.projectId, providerId: pair.ownerId })) },
+      orderBy: NEWEST_FIRST,
       take: limit,
     });
     return rows.map(toConversation);

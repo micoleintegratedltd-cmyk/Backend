@@ -108,10 +108,9 @@ export class UserAdminService {
 
   private async details(user: UserSummary | null): Promise<AccountDetails> {
     if (!user) throw new NotFoundError('Account');
-    const [customer, artisan] = await Promise.all([
-      this.deps.customers.hasProfile(user.id),
-      this.deps.artisans.hasProfile(user.id),
-    ]);
+    // One after the other: inside a transaction both would share one connection.
+    const customer = await this.deps.customers.hasProfile(user.id);
+    const artisan = await this.deps.artisans.hasProfile(user.id);
     return { user, profiles: { customer, artisan } };
   }
 }

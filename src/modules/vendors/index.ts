@@ -7,8 +7,6 @@ import { isPublic } from './domain/vendor.js';
 import { storeRoutes } from './http/routes.js';
 import './domain/events.js';
 
-export { SHOP_CATEGORY_NAMES, SHOP_CATEGORY_SLUGS, type ShopCategory } from './domain/vendor.js';
-
 export type PublicStore = Awaited<ReturnType<typeof toPublicStore>>;
 
 // What other modules can ask the vendors module.

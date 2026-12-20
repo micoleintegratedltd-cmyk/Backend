@@ -59,6 +59,11 @@ export class PrismaJobRepository implements JobRepository {
     return row ? toJob(row) : null;
   }
 
+  async findForProject(projectId: string, providerId: string): Promise<Job | null> {
+    const row = await this.db.client.job.findFirst({ where: { projectId, providerId } });
+    return row ? toJob(row) : null;
+  }
+
   async lock(jobId: string): Promise<Job | null> {
     await this.db.client.$queryRaw`SELECT id FROM jobs.jobs WHERE id = ${jobId}::uuid FOR UPDATE`;
     return this.find(jobId);

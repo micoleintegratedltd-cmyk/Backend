@@ -1,18 +1,21 @@
 declare module '../../../shared/events/event-bus.js' {
   interface EventMap {
-    // Someone sent a message. The preview has contacts already hidden.
+    // Someone sent a message. The preview has contacts already hidden. Recipients are everyone on the other
+    // side; the team is the sender's own side, like the agency owner when staff write.
     'messaging.message_sent': {
       conversationId: string;
       messageId: string;
       senderId: string;
-      recipientId: string;
+      recipientIds: string[];
+      teamIds: string[];
       preview: string;
     };
-    // Someone read a conversation up to a message.
+    // Someone read a conversation up to a message. Readers are everyone on that side, since they share the
+    // read marker.
     'messaging.conversation_read': {
       conversationId: string;
-      readerId: string;
-      otherId: string;
+      readerIds: string[];
+      otherIds: string[];
       upTo: string;
     };
   }

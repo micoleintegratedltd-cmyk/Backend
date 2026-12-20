@@ -1,5 +1,11 @@
-// project: a customer and an artisan or business about one project. shop: a customer and a store.
-export type ConversationKind = 'project' | 'shop';
+// project: a customer and an artisan or business about one project. shop: a customer and a store. support:
+// one person and the AskMico team.
+export type ConversationKind = 'project' | 'shop' | 'support';
+
+export const CONVERSATION_KINDS: readonly ConversationKind[] = ['project', 'shop', 'support'];
+
+// Stands in for the AskMico team on the provider side of support chats. Any active admin can answer.
+export const SUPPORT_TEAM_ID = '00000000-0000-7000-8000-000000000001';
 
 export interface Conversation {
   id: string;
@@ -12,6 +18,8 @@ export interface Conversation {
   lastMessageAt: Date | null;
   customerLastReadId: string | null;
   providerLastReadId: string | null;
+  // Support chats only: when the team marked it sorted.
+  resolvedAt: Date | null;
   createdAt: Date;
 }
 
@@ -41,23 +49,3 @@ export const sideOf = (
 
 export const otherPartyOf = (conversation: Pick<Conversation, 'customerId' | 'providerId'>, side: Side) =>
   side === 'customer' ? conversation.providerId : conversation.customerId;
-
-const HIDDEN = '[contact hidden]';
-const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const WHATSAPP = /\b(?:https?:\/\/)?(?:wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\/\S*/gi;
-// Runs of digits, spaces, dots, dashes and brackets that hold at least 10 digits, like 0803 123 4567.
-const PHONE = /\+?\d[\d\s().-]{8,}\d/g;
-
-// Hides phone numbers, emails and WhatsApp links, so customers and artisans keep the deal on AskMico.
-export function hideContacts(text: string): { text: string; hidden: boolean } {
-  let hidden = false;
-  const mark = () => {
-    hidden = true;
-    return HIDDEN;
-  };
-  const cleaned = text
-    .replace(WHATSAPP, mark)
-    .replace(EMAIL, mark)
-    .replace(PHONE, (match) => (match.replace(/\D/g, '').length >= 10 ? mark() : match));
-  return { text: cleaned, hidden };
-}

@@ -19,6 +19,15 @@ export interface Category {
   services: Service[];
 }
 
+// A section of the shop, like Timber. Vendors and products refer to it by slug.
+export interface ShopCategory {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  active: boolean;
+}
+
 // Turns a display name into a stable URL slug, like "AC & appliances" -> "ac-and-appliances".
 export function slugify(name: string): string {
   return name

@@ -33,3 +33,9 @@ export const createServiceSchema = z.object({ name, sortOrder: sortOrder.optiona
 export const updateServiceSchema = z
   .object({ name: name.optional(), sortOrder: sortOrder.optional(), active: z.boolean().optional() })
   .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');
+
+export const createShopCategorySchema = z.object({ name, sortOrder: sortOrder.optional() });
+
+export const updateShopCategorySchema = z
+  .object({ name: name.optional(), sortOrder: sortOrder.optional(), active: z.boolean().optional() })
+  .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');

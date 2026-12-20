@@ -5,6 +5,7 @@ import supertest from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadEnv, toAppConfig } from '../../src/config/index.js';
 import { buildContainer, type Container } from '../../src/container.js';
+import { seedShopCategories } from '../../src/modules/catalog/index.js';
 import { attachLiveServer } from '../../src/shared/live/index.js';
 import { FakeGoogleVerifier } from '../doubles/fake-google-verifier.js';
 import { FakeKycProvider } from '../doubles/fake-kyc-provider.js';
@@ -127,6 +128,8 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
     },
     reset: async () => {
       await truncateAll(container);
+      // The shop's sections are reference data the app adds on start, so every test begins with them.
+      await seedShopCategories(container.db.prisma);
       mailer.clear();
       sms.clear();
       storage.clear();

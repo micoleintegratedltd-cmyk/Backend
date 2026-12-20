@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { SHOP_CATEGORY_SLUGS } from '../../vendors/index.js';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 const optional = (max: number) =>
@@ -16,7 +15,8 @@ export const imageParams = z.object({ id: z.uuid(), imageId: z.uuid() });
 
 const fields = {
   name: text(2, 120),
-  category: z.enum(SHOP_CATEGORY_SLUGS).nullable(),
+  // A shop category slug; the catalog checks it is open.
+  category: z.string().trim().min(1).max(80).nullable(),
   description: optional(3000),
   specifications: z.array(z.object({ label: text(1, 60), value: text(1, 200) })).max(30),
   sku: z
@@ -64,7 +64,7 @@ const point = {
 
 export const searchQuery = z.object({
   q: z.string().trim().max(100).optional(),
-  category: z.enum(SHOP_CATEGORY_SLUGS).optional(),
+  category: z.string().trim().min(1).max(80).optional(),
   minKobo: z.coerce.number().int().min(0).optional(),
   maxKobo: z.coerce.number().int().min(0).optional(),
   vendorId: z.uuid().optional(),

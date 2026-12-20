@@ -3,6 +3,7 @@ import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Clock } from '../../../shared/kernel/index.js';
 import type { Uploads } from '../../../shared/storage/index.js';
+import type { CatalogApi } from '../../catalog/index.js';
 import type { VendorsApi } from '../../vendors/index.js';
 import type { ProductRepository } from '../domain/repositories.js';
 import { PrismaProductRepository } from '../infrastructure/prisma-product-repository.js';
@@ -17,10 +18,12 @@ export interface ProductsDependencies {
   uploads: Uploads;
   decisions: DecisionLog;
   vendors: VendorsApi;
+  catalog: CatalogApi;
 }
 
 export interface ProductsServices {
   vendors: VendorsApi;
+  catalog: CatalogApi;
   repo: ProductRepository;
   products: ProductService;
   reviews: ProductReviewService;
@@ -28,12 +31,13 @@ export interface ProductsServices {
 }
 
 export function createProductsServices(deps: ProductsDependencies): ProductsServices {
-  const { db, clock, events, uploads, decisions, vendors } = deps;
+  const { db, clock, events, uploads, decisions, vendors, catalog } = deps;
   const repo = new PrismaProductRepository(db);
   return {
     vendors,
+    catalog,
     repo,
-    products: new ProductService({ db, products: repo, vendors, uploads, events, clock }),
+    products: new ProductService({ db, products: repo, vendors, catalog, uploads, events, clock }),
     reviews: new ProductReviewService({ db, products: repo, decisions, events, clock }),
     stock: new StockService({ db, products: repo, events }),
   };

@@ -3,14 +3,12 @@ import type { Database } from '../../../shared/database/index.js';
 import { fromBigInt } from '../../../shared/kernel/index.js';
 import type { Vendor as VendorRow } from '../../../generated/prisma/client.js';
 import type { VendorChanges, VendorRepository } from '../domain/repositories.js';
-import { SHOP_CATEGORY_SLUGS, type PickupHours, type ShopCategory, type Vendor } from '../domain/vendor.js';
+import type { PickupHours, Vendor } from '../domain/vendor.js';
 
 const PHONE = 'vendors.vendors.phone';
 const EMAIL = 'vendors.vendors.email';
 const ADDRESS = 'vendors.vendors.address';
 
-const isCategory = (value: string): value is ShopCategory =>
-  (SHOP_CATEGORY_SLUGS as readonly string[]).includes(value);
 const kobo = (value: bigint | null) => (value === null ? null : fromBigInt(value));
 const big = (value: number | null | undefined) =>
   value === undefined ? undefined : value === null ? null : BigInt(value);
@@ -82,7 +80,7 @@ export class PrismaVendorRepository implements VendorRepository {
       ownerId: row.ownerId,
       name: row.name,
       description: row.description,
-      categories: row.categories.filter(isCategory),
+      categories: row.categories,
       contact: {
         phone: this.cipher.decryptNullable(row.phoneCipher, fieldContext(PHONE, row.ownerId)),
         email: this.cipher.decryptNullable(row.emailCipher, fieldContext(EMAIL, row.ownerId)),

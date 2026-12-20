@@ -2,7 +2,8 @@ import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import { NotFoundError, type Clock, type Kobo } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
-import type { ShopCategory, VendorsApi } from '../../vendors/index.js';
+import type { CatalogApi } from '../../catalog/index.js';
+import type { VendorsApi } from '../../vendors/index.js';
 import {
   imagesFull,
   productIncomplete,
@@ -30,7 +31,7 @@ export const PRODUCT_IMAGE_UPLOAD: UploadKind = {
 
 export interface ProductInput {
   name?: string;
-  category?: ShopCategory | null;
+  category?: string | null;
   description?: string | null;
   specifications?: Specification[];
   sku?: string | null;
@@ -43,6 +44,7 @@ export interface ProductServiceDeps {
   db: Database;
   products: ProductRepository;
   vendors: VendorsApi;
+  catalog: Pick<CatalogApi, 'checkShopCategories' | 'shopCategoryNames'>;
   uploads: Uploads;
   events: EventBus;
   clock: Clock;
@@ -67,6 +69,7 @@ export class ProductService {
 
   async create(vendorId: string, input: ProductInput & { name: string }): Promise<Product> {
     const { db, products, clock } = this.deps;
+    await this.checkCategory(input);
     return db.transaction(async () => {
       const counts = await products.countByStatus(vendorId);
       const total = [...counts].filter(([status]) => status !== 'deleted').reduce((sum, [, n]) => sum + n, 0);
@@ -80,6 +83,7 @@ export class ProductService {
   async update(vendorId: string, id: string, input: ProductInput): Promise<Product> {
     const { db, products, clock } = this.deps;
     await this.get(vendorId, id);
+    await this.checkCategory(input);
     const { before, after } = await db.transaction(async () => {
       const current = (await products.lock(id))!;
       const changes: ProductChanges = { ...input };
@@ -185,5 +189,16 @@ export class ProductService {
       stock: after.stock,
       level: now,
     });
+  }
+
+  // The product's shop category with its current name.
+  async category(product: Product): Promise<{ slug: string; name: string } | null> {
+    if (!product.category) return null;
+    const names = await this.deps.catalog.shopCategoryNames();
+    return { slug: product.category, name: names.get(product.category) ?? product.category };
+  }
+
+  private async checkCategory(input: ProductInput): Promise<void> {
+    if (input.category) await this.deps.catalog.checkShopCategories([input.category], 'category');
   }
 }

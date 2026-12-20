@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
 import { NotFoundError } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
-import { SHOP_CATEGORY_NAMES, SHOP_CATEGORY_SLUGS } from '../../vendors/index.js';
 import { onSale } from '../domain/product.js';
 import type { ProductSearch } from '../domain/repositories.js';
 import type { ProductsServices } from '../application/services.js';
@@ -133,7 +132,7 @@ export function adminProductRoutes(services: ProductsServices, guards: AuthGuard
 // product only while it is approved and in stock.
 export function shopRoutes(services: ProductsServices): Router {
   const router = Router();
-  const { products, repo, vendors } = services;
+  const { products, repo, vendors, catalog } = services;
 
   // Products customers can buy, from stores they can see.
   const findOnSale = async (filter: Omit<ProductSearch, 'vendorIds'> & { vendorId?: string }) => {
@@ -145,14 +144,15 @@ export function shopRoutes(services: ProductsServices): Router {
     return Promise.all(found.filter((p) => open.has(p.vendorId)).map((p) => toPublicProduct(products, p)));
   };
 
-  router.get('/categories', (_req, res) => {
-    res.json({ data: SHOP_CATEGORY_SLUGS.map((slug) => ({ slug, name: SHOP_CATEGORY_NAMES[slug] })) });
+  router.get('/categories', async (_req, res) => {
+    res.json({ data: await catalog.shopCategories() });
   });
 
   // The shop's front page: categories, new products and, with a location, stores nearby.
   router.get('/home', async (req, res) => {
     const { lat, lng } = schema.homeQuery.parse(req.query);
-    const [latest, nearby] = await Promise.all([
+    const [categories, latest, nearby] = await Promise.all([
+      catalog.shopCategories(),
       findOnSale({ limit: 12 }),
       lat !== undefined && lng !== undefined
         ? vendors.nearby({ latitude: lat, longitude: lng }, 25, 8)
@@ -160,7 +160,7 @@ export function shopRoutes(services: ProductsServices): Router {
     ]);
     res.json({
       data: {
-        categories: SHOP_CATEGORY_SLUGS.map((slug) => ({ slug, name: SHOP_CATEGORY_NAMES[slug] })),
+        categories,
         latest,
         nearbyStores: nearby,
       },

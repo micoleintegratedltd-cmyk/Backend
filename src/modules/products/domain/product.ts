@@ -1,5 +1,4 @@
 import type { Kobo } from '../../../shared/kernel/index.js';
-import type { ShopCategory } from '../../vendors/index.js';
 
 export type ProductStatus = 'draft' | 'in_review' | 'active' | 'inactive' | 'rejected' | 'deleted';
 
@@ -18,7 +17,8 @@ export interface Product {
   id: string;
   vendorId: string;
   name: string;
-  category: ShopCategory | null;
+  // A shop category slug, from the catalog.
+  category: string | null;
   description: string | null;
   specifications: Specification[];
   sku: string | null;

@@ -42,3 +42,8 @@ export const sendSchema = z
   });
 
 export const readSchema = z.object({ messageId: z.uuid().optional() });
+
+export const supportQueueQuery = z.object({
+  status: z.enum(['open', 'resolved']).default('open'),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});

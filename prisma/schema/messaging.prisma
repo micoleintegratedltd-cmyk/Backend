@@ -1,8 +1,10 @@
-// The chat between a customer and one artisan about one project. It starts with the request and carries on
-// through the job.
+// A chat. A project chat is between a customer and one provider about one project; it starts with the request
+// and carries on through the job. A shop chat is between a customer and a store. A support chat is between
+// one person and the AskMico team.
 model Conversation {
   id                 String    @id @db.Uuid
   // project: about a project, with an artisan or business. shop: a customer and a store, with no project.
+  // support: a person and AskMico; provider_id holds the support team's fixed id.
   kind               String    @default("project")
   projectId          String?   @map("project_id") @db.Uuid
   customerId         String    @map("customer_id") @db.Uuid
@@ -12,11 +14,17 @@ model Conversation {
   // The newest message each side has read. Message ids sort by time, so everything up to it is read.
   customerLastReadId String?   @map("customer_last_read_id") @db.Uuid
   providerLastReadId String?   @map("provider_last_read_id") @db.Uuid
+  // When the support team marked a support chat sorted. Writing again reopens it.
+  resolvedAt         DateTime? @map("resolved_at") @db.Timestamptz(6)
   createdAt          DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([projectId, providerId])
   // One shop conversation per customer and store.
   @@unique([customerId, providerId], map: "conversations_one_shop_chat", where: raw("(kind = 'shop'::text)"))
+  // One support conversation per person.
+  @@unique([customerId], map: "conversations_one_support_chat", where: raw("(kind = 'support'::text)"))
+  // The support team's queue.
+  @@index([kind, lastMessageAt(sort: Desc)])
   @@index([customerId, lastMessageAt(sort: Desc)])
   @@index([providerId, lastMessageAt(sort: Desc)])
   @@map("conversations")

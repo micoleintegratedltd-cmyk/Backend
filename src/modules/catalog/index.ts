@@ -2,11 +2,18 @@ import type { RouteMount } from '../../container.js';
 import type { Database } from '../../shared/database/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import { CatalogService } from './application/catalog-service.js';
+import { ShopCategoryService } from './application/shop-category-service.js';
 import { toPublicCategory } from './application/views.js';
 import { PrismaCatalogRepository } from './infrastructure/prisma-catalog-repository.js';
+import { PrismaShopCategoryRepository } from './infrastructure/prisma-shop-category-repository.js';
 import { adminCatalogRoutes, catalogRoutes } from './http/routes.js';
 
-export { CATALOG_SEED, seedCatalog } from './infrastructure/catalog-seed.js';
+export {
+  CATALOG_SEED,
+  SHOP_CATEGORY_SEED,
+  seedCatalog,
+  seedShopCategories,
+} from './infrastructure/catalog-seed.js';
 
 export interface CatalogServiceRef {
   id: string;
@@ -26,6 +33,12 @@ export interface CategoryChecks {
   fieldCheckRequired: boolean;
 }
 
+// A section of the shop as other modules see it.
+export interface ShopCategoryRef {
+  slug: string;
+  name: string;
+}
+
 export interface CatalogSelection {
   category: CatalogCategoryRef;
   services: CatalogServiceRef[];
@@ -41,6 +54,12 @@ export interface CatalogApi {
   resolveSelection(categoryId: string, serviceIds: readonly string[]): Promise<CatalogSelection>;
   // Fails with a 422 if any of the categories is missing or retired.
   resolveCategories(categoryIds: readonly string[]): Promise<CatalogCategoryRef[]>;
+  // The open shop categories, in display order.
+  shopCategories(): Promise<ShopCategoryRef[]>;
+  // Every shop category's name by slug, retired ones included.
+  shopCategoryNames(): Promise<Map<string, string>>;
+  // Fails with a 422 on the given field if any slug isn't an open shop category.
+  checkShopCategories(slugs: readonly string[], field: string): Promise<void>;
 }
 
 export interface CatalogModule {
@@ -57,6 +76,7 @@ const ref = ({ id, slug, name }: CatalogCategoryRef | CatalogServiceRef) => ({ i
 
 export function createCatalogModule({ db, guards }: CatalogDependencies): CatalogModule {
   const catalog = new CatalogService(db, new PrismaCatalogRepository(db));
+  const shopCategories = new ShopCategoryService(new PrismaShopCategoryRepository(db));
 
   const api: CatalogApi = {
     listCategories: async () => (await catalog.list()).map(toPublicCategory),
@@ -79,13 +99,16 @@ export function createCatalogModule({ db, guards }: CatalogDependencies): Catalo
       return { category: ref(selection.category), services: selection.services.map(ref) };
     },
     resolveCategories: async (categoryIds) => catalog.resolveCategories(categoryIds),
+    shopCategories: async () => (await shopCategories.list()).map(({ slug, name }) => ({ slug, name })),
+    shopCategoryNames: () => shopCategories.nameMap(),
+    checkShopCategories: (slugs, field) => shopCategories.check(slugs, field),
   };
 
   return {
     api,
     routes: [
       { path: '/catalog', router: catalogRoutes(catalog) },
-      { path: '/admin/catalog', router: adminCatalogRoutes(catalog, guards) },
+      { path: '/admin/catalog', router: adminCatalogRoutes(catalog, shopCategories, guards) },
     ],
   };
 }

@@ -112,7 +112,9 @@ export function createBusinessesModule(
     async getListing(ownerId) {
       const business = await services.businesses.find(ownerId);
       if (!business || business.status !== 'live' || !business.name) return null;
-      const [user, live] = await Promise.all([deps.identity.getUser(ownerId), offerings(ownerId)]);
+      // One after the other, since this runs inside other modules' transactions.
+      const user = await deps.identity.getUser(ownerId);
+      const live = await offerings(ownerId);
       if (user?.status !== 'active' || live.length === 0) return null;
       const prices = live.flatMap((offering) =>
         offering.startingPrice === null ? [] : [offering.startingPrice],

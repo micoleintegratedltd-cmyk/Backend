@@ -5,6 +5,7 @@ import type { Clock } from '../../../shared/kernel/index.js';
 import { ValidationError } from '../../../shared/kernel/index.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { MessagingService } from './messaging-service.js';
+import type { SupportService } from './support-service.js';
 import { toMessageView } from './views.js';
 
 // One typing signal per person and conversation in this window; the apps send them while someone types.
@@ -17,19 +18,20 @@ export function connectMessagingToLive(deps: {
   live: Live;
   events: EventBus;
   service: MessagingService;
+  support: SupportService;
   uploads: Uploads;
   clock: Clock;
 }): void {
-  const { live, events, service, uploads, clock } = deps;
+  const { live, events, service, support, uploads, clock } = deps;
 
   events.subscribe('messaging.message_sent', async (event) => {
     const data = { conversationId: event.conversationId, messageId: event.messageId };
-    await live.signal('message', [event.senderId, event.recipientId], data);
-    await live.signal('unread', [event.recipientId]);
+    await live.signal('message', [event.senderId, ...event.teamIds, ...event.recipientIds], data);
+    await live.signal('unread', [...event.recipientIds, ...event.teamIds]);
   });
   events.subscribe('messaging.conversation_read', async (event) => {
-    await live.signal('read', [event.otherId], { conversationId: event.conversationId, upTo: event.upTo });
-    await live.signal('unread', [event.readerId]);
+    await live.signal('read', event.otherIds, { conversationId: event.conversationId, upTo: event.upTo });
+    await live.signal('unread', event.readerIds);
   });
 
   // Each person gets the message as they would from the API: whether it's theirs, whether it's been read and
@@ -38,7 +40,7 @@ export function connectMessagingToLive(deps: {
     for (const userId of userIds) {
       const found = await service.messageFor(userId, conversationId, messageId);
       if (!found) continue;
-      const message = await toMessageView(uploads, found.conversation, found.side, userId, found.message);
+      const message = await toMessageView(uploads, found, userId, found.message);
       live.hub.send(userId, { type: 'message.new', data: { conversationId, message } });
     }
   });
@@ -63,8 +65,10 @@ export function connectMessagingToLive(deps: {
     lastTyping.set(key, now);
     if (lastTyping.size > 10_000) lastTyping.clear();
     const to = await service.typingTo(userId, conversationId);
-    await live.signal('typing', [to], { conversationId, userId });
+    await live.signal('typing', to, { conversationId, userId });
   });
 
   live.counter('messages', (userId) => service.unreadTotal(userId));
+  // Admins also get the support desk's unread count.
+  live.counter('support', (userId) => support.unreadFor(userId));
 }

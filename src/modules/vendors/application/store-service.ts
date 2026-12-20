@@ -8,15 +8,10 @@ import {
   type Kobo,
 } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
+import type { CatalogApi } from '../../catalog/index.js';
 import { outsideNigeria, storeIncomplete, storeSuspended } from '../domain/errors.js';
 import type { VendorChanges, VendorRepository } from '../domain/repositories.js';
-import {
-  missingForPublish,
-  type PickupHours,
-  type ShopCategory,
-  type Vendor,
-  type VendorContact,
-} from '../domain/vendor.js';
+import { missingForPublish, type PickupHours, type Vendor, type VendorContact } from '../domain/vendor.js';
 
 export const STORE_IMAGE_UPLOAD: UploadKind = {
   prefix: 'vendors/store',
@@ -27,7 +22,7 @@ export const STORE_IMAGE_UPLOAD: UploadKind = {
 export interface StoreInput {
   name?: string;
   description?: string | null;
-  categories?: ShopCategory[];
+  categories?: string[];
   contact?: Partial<VendorContact>;
   baseState?: string | null;
   baseArea?: string | null;
@@ -41,6 +36,7 @@ export interface StoreInput {
 
 export interface StoreServiceDeps {
   db: Database;
+  catalog: Pick<CatalogApi, 'checkShopCategories' | 'shopCategoryNames'>;
   vendors: VendorRepository;
   uploads: Uploads;
   events: EventBus;
@@ -56,11 +52,18 @@ export class StoreService {
     return this.deps.vendors.ensure(ownerId);
   }
 
+  // The store's shop categories with their current names.
+  async categories(vendor: Vendor): Promise<{ slug: string; name: string }[]> {
+    const names = await this.deps.catalog.shopCategoryNames();
+    return vendor.categories.map((slug) => ({ slug, name: names.get(slug) ?? slug }));
+  }
+
   // Saves whichever fields were sent. A live store can't lose what it needs to stay live, and a verified
   // store that changes its name or address is checked again.
   async update(ownerId: string, input: StoreInput): Promise<Vendor> {
-    const { db, vendors, events } = this.deps;
+    const { db, vendors, events, catalog } = this.deps;
     await this.get(ownerId);
+    if (input.categories) await catalog.checkShopCategories(input.categories, 'categories');
     const result = await db.transaction(async () => {
       await vendors.lock(ownerId);
       const current = (await vendors.find(ownerId))!;

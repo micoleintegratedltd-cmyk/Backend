@@ -33,6 +33,8 @@ export type JobSummary = Pick<
 // What other modules can ask the jobs module for.
 export interface JobsApi {
   get(jobId: string): Promise<JobSummary | null>;
+  // The job a provider took on for a project, if any.
+  findForProject(projectId: string, providerId: string): Promise<JobSummary | null>;
   // The customer raised a dispute: the job stops and its money stays in escrow.
   freeze(customerId: string, jobId: string): Promise<JobSummary>;
   // Splits the job's escrow the way AskMico decided.
@@ -104,6 +106,10 @@ export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }
   const api: JobsApi = {
     get: async (jobId) => {
       const job = await services.context.jobs.find(jobId);
+      return job ? summary(job) : null;
+    },
+    findForProject: async (projectId, providerId) => {
+      const job = await services.context.jobs.findForProject(projectId, providerId);
       return job ? summary(job) : null;
     },
     freeze: async (customerId, jobId) => summary(await services.work.freeze(customerId, jobId)),

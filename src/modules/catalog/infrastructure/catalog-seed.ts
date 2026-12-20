@@ -161,3 +161,24 @@ export async function seedCatalog(prisma: PrismaClient): Promise<number> {
   }
   return CATALOG_SEED.length;
 }
+
+// The shop's sections at launch, in display order. Admin can rename, reorder and retire them afterwards.
+export const SHOP_CATEGORY_SEED: ReadonlyArray<{ slug: string; name: string }> = [
+  { slug: 'hardware-fittings', name: 'Hardware & fittings' },
+  { slug: 'timber', name: 'Timber' },
+  { slug: 'tools', name: 'Tools' },
+  { slug: 'paint-finishes', name: 'Paint & finishes' },
+  { slug: 'plumbing-supplies', name: 'Plumbing supplies' },
+  { slug: 'electrical', name: 'Electrical' },
+  { slug: 'building-materials', name: 'Building materials' },
+  { slug: 'cleaning-supplies', name: 'Cleaning supplies' },
+];
+
+// Adds any launch shop category that is missing. Admin's changes to existing ones are left alone.
+export async function seedShopCategories(prisma: PrismaClient): Promise<number> {
+  await prisma.shopCategory.createMany({
+    data: SHOP_CATEGORY_SEED.map((category, index) => ({ id: newId(), ...category, sortOrder: index })),
+    skipDuplicates: true,
+  });
+  return SHOP_CATEGORY_SEED.length;
+}

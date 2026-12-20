@@ -35,3 +35,18 @@ model Service {
   @@map("services")
   @@schema("catalog")
 }
+
+// A section of the shop, like Timber. Vendors and products point at it by slug, which never changes; admin can
+// rename, reorder and retire it. Retired ones stop showing but keep their name on what already uses them.
+model ShopCategory {
+  id        String   @id @db.Uuid
+  slug      String   @unique
+  name      String
+  sortOrder Int      @default(0) @map("sort_order")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("shop_categories")
+  @@schema("catalog")
+}

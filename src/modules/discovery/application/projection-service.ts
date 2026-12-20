@@ -28,10 +28,9 @@ export class ProjectionService {
       await this.listings.remove(providerId);
       return;
     }
-    const [category, services] = await Promise.all([
-      listing.categoryId ? this.catalog.getCategory(listing.categoryId) : null,
-      this.catalog.getServices(listing.serviceIds),
-    ]);
+    // One after the other: a refresh often runs inside the transaction that changed the provider.
+    const category = listing.categoryId ? await this.catalog.getCategory(listing.categoryId) : null;
+    const services = await this.catalog.getServices(listing.serviceIds);
     const serviceNames = [
       ...new Set([...services.map((service) => service.name), ...listing.extraServiceNames]),
     ];

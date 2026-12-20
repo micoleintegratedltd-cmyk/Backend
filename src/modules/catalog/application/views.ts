@@ -1,4 +1,4 @@
-import type { Category, Service } from '../domain/catalog.js';
+import type { Category, Service, ShopCategory } from '../domain/catalog.js';
 
 const toPublicService = (service: Service) => ({
   id: service.id,
@@ -25,4 +25,12 @@ export const toAdminCategory = (category: Category) => ({
   sortOrder: category.sortOrder,
   active: category.active,
   services: category.services.map(toAdminService),
+});
+
+export const toAdminShopCategory = (category: ShopCategory) => ({
+  id: category.id,
+  slug: category.slug,
+  name: category.name,
+  sortOrder: category.sortOrder,
+  active: category.active,
 });

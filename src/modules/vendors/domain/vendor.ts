@@ -1,29 +1,5 @@
 import type { GeoPoint, Kobo } from '../../../shared/kernel/index.js';
 
-// What the shop sells, as customers browse it. Vendors pick the ones they sell in.
-export const SHOP_CATEGORY_SLUGS = [
-  'hardware-fittings',
-  'timber',
-  'tools',
-  'paint-finishes',
-  'plumbing-supplies',
-  'electrical',
-  'building-materials',
-  'cleaning-supplies',
-] as const;
-export type ShopCategory = (typeof SHOP_CATEGORY_SLUGS)[number];
-
-export const SHOP_CATEGORY_NAMES: Record<ShopCategory, string> = {
-  'hardware-fittings': 'Hardware & fittings',
-  timber: 'Timber',
-  tools: 'Tools',
-  'paint-finishes': 'Paint & finishes',
-  'plumbing-supplies': 'Plumbing supplies',
-  electrical: 'Electrical',
-  'building-materials': 'Building materials',
-  'cleaning-supplies': 'Cleaning supplies',
-};
-
 export type VendorStatus = 'draft' | 'live' | 'suspended';
 
 export interface PickupHours {
@@ -42,7 +18,8 @@ export interface Vendor {
   ownerId: string;
   name: string | null;
   description: string | null;
-  categories: ShopCategory[];
+  // Shop category slugs, from the catalog.
+  categories: string[];
   contact: VendorContact;
   baseState: string | null;
   baseArea: string | null;

@@ -15,3 +15,13 @@ export const servicesUnavailable = (ids: string[]) =>
     'Some of the services you picked are not available in this category.',
     ids.map((id) => ({ path: 'serviceIds', message: `${id} is not an active service of this category.` })),
   );
+
+export const shopCategoryTaken = () =>
+  new ConflictError('shop_category_exists', 'A shop category with this name already exists.');
+
+export const shopCategoriesUnavailable = (field: string, slugs: string[]) =>
+  new DomainRuleError(
+    'shop_category_unavailable',
+    'This shop category is not available. Pick another one.',
+    slugs.map((slug) => ({ path: field, message: `${slug} is not an open shop category.` })),
+  );

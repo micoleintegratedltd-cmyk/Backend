@@ -21,6 +21,7 @@ import { PrismaReportRepository } from '../infrastructure/prisma-report-reposito
 import { PrismaSubmissionRepository } from '../infrastructure/prisma-submission-repository.js';
 import { PrismaNoteRepository } from '../infrastructure/prisma-note-repository.js';
 import { AccessService } from './access-service.js';
+import { ChatStaffService } from './chat-staff-service.js';
 import { FinanceService } from './finance-service.js';
 import { AssignmentService } from './assignment-service.js';
 import { ReviewService } from './review-service.js';
@@ -61,6 +62,7 @@ export interface AgenciesServices {
   work: StaffWorkService;
   reviews: ReviewService;
   finance: FinanceService;
+  chatStaff: ChatStaffService;
 }
 
 export function createAgenciesServices(deps: AgenciesDependencies): AgenciesServices {
@@ -97,6 +99,7 @@ export function createAgenciesServices(deps: AgenciesDependencies): AgenciesServ
     logger,
   });
   return {
+    chatStaff: new ChatStaffService({ jobs, staff: staffRepo, roles: roleRepo, assignments }),
     businesses,
     roleRepo,
     staffRepo,

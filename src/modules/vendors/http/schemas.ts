@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
-import { SHOP_CATEGORY_SLUGS } from '../domain/vendor.js';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 const optional = (max: number) =>
@@ -17,7 +16,8 @@ export const storeSchema = z
   .object({
     name: text(2, 100),
     description: optional(1000),
-    categories: z.array(z.enum(SHOP_CATEGORY_SLUGS)).min(1).max(SHOP_CATEGORY_SLUGS.length),
+    // Shop category slugs; the catalog checks they are open.
+    categories: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
     contact: z
       .object({
         phone: z

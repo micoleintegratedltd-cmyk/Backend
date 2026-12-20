@@ -88,7 +88,9 @@ export function createArtisansModule(deps: ArtisansDependencies & { guards: Auth
     async getListing(userId) {
       const profile = await services.repo.find(userId);
       if (!profile || !isListable(profile)) return null;
-      const [user, kyc] = await Promise.all([deps.identity.getUser(userId), services.kyc.latest(userId)]);
+      // One after the other, since this runs inside other modules' transactions.
+      const user = await deps.identity.getUser(userId);
+      const kyc = await services.kyc.latest(userId);
       if (user?.status !== 'active') return null;
       return {
         userId,

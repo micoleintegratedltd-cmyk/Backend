@@ -5,15 +5,11 @@ import type {
   Product as ProductRow,
   ProductImage as ImageRow,
 } from '../../../generated/prisma/client.js';
-import { SHOP_CATEGORY_SLUGS, type ShopCategory } from '../../vendors/index.js';
 import { skuTaken } from '../domain/errors.js';
 import type { Product, ProductImage, ProductStatus, Specification, StockLevel } from '../domain/product.js';
 import type { ProductChanges, ProductRepository, ProductSearch } from '../domain/repositories.js';
 
 const WITH_IMAGES = { images: { orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }] } };
-
-const isCategory = (value: string | null): value is ShopCategory =>
-  value !== null && (SHOP_CATEGORY_SLUGS as readonly string[]).includes(value);
 
 const isSpecification = (value: unknown): value is Specification =>
   typeof value === 'object' &&
@@ -29,7 +25,7 @@ const toProduct = (row: ProductRow & { images: ImageRow[] }): Product => {
     id: row.id,
     vendorId: row.vendorId,
     name: row.name,
-    category: isCategory(row.category) ? row.category : null,
+    category: row.category,
     description: row.description,
     specifications: specs.filter(isSpecification),
     sku: row.sku,

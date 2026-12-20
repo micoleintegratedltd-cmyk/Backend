@@ -222,7 +222,15 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     customers: customers.api,
   });
 
-  const vendors = createVendorsModule({ db, crypto, clock, events, uploads, guards: identity.guards });
+  const vendors = createVendorsModule({
+    db,
+    crypto,
+    clock,
+    events,
+    uploads,
+    guards: identity.guards,
+    catalog: catalog.api,
+  });
 
   const products = createProductsModule({
     db,
@@ -232,6 +240,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     decisions,
     guards: identity.guards,
     vendors: vendors.api,
+    catalog: catalog.api,
   });
 
   const verification = createVerificationModule({
@@ -391,6 +400,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     identity: identity.api,
     projects: projects.api,
     vendors: vendors.api,
+    agencies: agencies.api,
     rateLimiter,
   });
 

@@ -1,12 +1,20 @@
 import type { Conversation, Message, Side } from './conversation.js';
 
+export type NewConversation = Omit<
+  Conversation,
+  'id' | 'lastMessageAt' | 'customerLastReadId' | 'providerLastReadId' | 'resolvedAt'
+>;
+
 export interface ConversationRepository {
-  findOrCreate(
-    conversation: Omit<Conversation, 'id' | 'lastMessageAt' | 'customerLastReadId' | 'providerLastReadId'>,
-  ): Promise<Conversation>;
+  findOrCreate(conversation: NewConversation): Promise<Conversation>;
   find(conversationId: string): Promise<Conversation | null>;
   listFor(userId: string, limit: number): Promise<Conversation[]>;
+  // Project chats for these project and provider pairs, like the jobs an agency's staff member works on.
+  listForProjects(pairs: { projectId: string; ownerId: string }[], limit: number): Promise<Conversation[]>;
   markRead(conversationId: string, side: Side, messageId: string): Promise<void>;
+  // Support chats, newest activity first, open or resolved.
+  listSupport(filter: { resolved: boolean }, limit: number): Promise<Conversation[]>;
+  setResolved(conversationId: string, at: Date | null): Promise<void>;
   // Unread messages in each conversation for this user.
   unreadCounts(userId: string, conversationIds: string[]): Promise<Map<string, number>>;
 }

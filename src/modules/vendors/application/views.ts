@@ -1,9 +1,6 @@
 import { maskPhone } from '../../../shared/kernel/index.js';
-import { missingForPublish, SHOP_CATEGORY_NAMES, isPublic, type Vendor } from '../domain/vendor.js';
+import { missingForPublish, isPublic, type Vendor } from '../domain/vendor.js';
 import type { StoreService } from './store-service.js';
-
-const categoryViews = (vendor: Vendor) =>
-  vendor.categories.map((slug) => ({ slug, name: SHOP_CATEGORY_NAMES[slug] }));
 
 // The vendor's own view of their store, with everything they can edit.
 export async function toStoreView(store: StoreService, vendor: Vendor) {
@@ -15,7 +12,7 @@ export async function toStoreView(store: StoreService, vendor: Vendor) {
     ownerId: vendor.ownerId,
     name: vendor.name,
     description: vendor.description,
-    categories: categoryViews(vendor),
+    categories: await store.categories(vendor),
     contact: vendor.contact,
     baseState: vendor.baseState,
     baseArea: vendor.baseArea,
@@ -48,7 +45,7 @@ export async function toPublicStore(store: StoreService, vendor: Vendor) {
     id: vendor.ownerId,
     name: vendor.name,
     description: vendor.description,
-    categories: categoryViews(vendor),
+    categories: await store.categories(vendor),
     phone: vendor.contact.phone ? maskPhone(vendor.contact.phone) : null,
     location: { state: vendor.baseState, area: vendor.baseArea },
     pickupHours: vendor.offersPickup ? vendor.pickupHours : [],
