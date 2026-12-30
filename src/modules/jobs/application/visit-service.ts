@@ -1,9 +1,17 @@
-import { NotFoundError } from '../../../shared/kernel/index.js';
+import {
+  NotFoundError,
+  sameHours,
+  VISIT_SLOT_DAYS,
+  visitSlots,
+  type TimeRange,
+} from '../../../shared/kernel/index.js';
 import { ownProposal, visitInPast, visitNotOpen } from '../domain/errors.js';
 import { partyOf, type Job } from '../domain/job.js';
-import { VISIT_SLOT_DAYS, visitSlots, type TimeRange } from '../domain/visit-slots.js';
 import type { VisitProposal } from '../domain/work.js';
 import type { JobSteps, JobsContext } from './context.js';
+
+// Providers who haven't set working hours are taken to work Monday to Saturday, 8am to 6pm.
+const USUAL_HOURS = sameHours(['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], '08:00', '18:00');
 
 // Booking the site visit once the customer has paid: either side suggests a time and the other accepts it
 // or suggests another. Then the artisan checks in and writes up what they found.
@@ -25,7 +33,7 @@ export class VisitService {
       discovery.workingHours(job.providerId),
       jobs.bookedVisits(job.providerId, now, until),
     ]);
-    return visitSlots(hours, booked, now);
+    return visitSlots(hours.length > 0 ? hours : USUAL_HOURS, booked, now);
   }
 
   async propose(

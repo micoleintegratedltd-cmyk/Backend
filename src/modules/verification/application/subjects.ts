@@ -127,6 +127,8 @@ export class Subjects {
     reason: string | null,
     at: Date,
   ): Promise<void> {
+    // Something serious was found: the account is suspended as well as not verified.
+    if (decision === 'suspended') await this.deps.identity.setSuspended(verification.subjectId, true);
     if (verification.subjectType === 'artisan') {
       await this.deps.artisans.decide(
         adminId,

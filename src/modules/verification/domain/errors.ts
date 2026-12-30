@@ -60,3 +60,10 @@ export const visitNotConfirmed = () =>
 
 export const tooMuchEvidence = (max: number) =>
   new DomainRuleError('evidence_limit', `A case can hold up to ${max} evidence files.`);
+
+export const checksNotOnList = (items: string[]) =>
+  new DomainRuleError(
+    'check_not_on_list',
+    "Some checks aren't on this case's checklist, or their result doesn't fit.",
+    items.map((item) => ({ path: `checks.${item}`, message: 'Not on the checklist for this case.' })),
+  );

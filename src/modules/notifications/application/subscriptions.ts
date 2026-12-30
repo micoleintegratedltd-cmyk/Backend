@@ -203,11 +203,18 @@ export function subscribeNotifications(deps: {
           return officer('visit_change', 'Provider asked for another time', event.note ?? 'Plan a new time.');
         case 'rework_requested':
           return officer('case_rework', 'Admin needs more information', event.note ?? 'Open the case.');
+        case 'rework_expired':
+          return officer(
+            'case_rework_expired',
+            'Rework time ran out',
+            'The case is paused and back with admin.',
+          );
         case 'decided': {
           const titles = {
             approved: 'You are verified',
             rejected: 'Verification was not approved',
             review_required: 'Your verification needs changes',
+            suspended: 'Your account is suspended',
           } as const;
           const decision = event.decision ?? 'review_required';
           return [

@@ -162,8 +162,8 @@ export function adminVerificationRoutes(services: VerificationServices, guards: 
 
   router.post('/cases/:id/rework', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
-    const { body } = schema.noteSchema.parse(req.body);
-    await triage.requestRework(currentAuth(req).userId, id, body);
+    const { body, days } = schema.reworkSchema.parse(req.body);
+    await triage.requestRework(currentAuth(req).userId, id, body, days);
     res.json({ data: await caseView(id) });
   });
 
@@ -246,6 +246,12 @@ export function officerRoutes(services: VerificationServices, guards: AuthGuards
     res.json({ data: await caseView(currentAuth(req).userId, id) });
   });
 
+  router.get('/cases/:id/visit-slots', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const slots = await officers.visitSlots(currentAuth(req).userId, id);
+    res.json({ data: { timezone: 'Africa/Lagos', slots } });
+  });
+
   router.post('/cases/:id/questions', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { body } = schema.noteSchema.parse(req.body);
@@ -302,8 +308,8 @@ export function officerRoutes(services: VerificationServices, guards: AuthGuards
 
   router.post('/cases/:id/submit', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
-    const { finding } = schema.submitSchema.parse(req.body);
-    await officers.submit(currentAuth(req).userId, id, finding);
+    const { finding, title } = schema.submitSchema.parse(req.body);
+    await officers.submit(currentAuth(req).userId, id, { finding, title });
     res.json({ data: await caseView(currentAuth(req).userId, id) });
   });
 

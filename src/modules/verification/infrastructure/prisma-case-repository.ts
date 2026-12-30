@@ -7,17 +7,18 @@ import type {
   Prisma,
   VerificationCase as CaseRow,
 } from '../../../generated/prisma/client.js';
-import type {
-  CaseDocument,
-  CaseEntry,
-  CaseEvidence,
-  ApplicantDetails,
-  CaseStatus,
-  Decision,
-  DocumentKind,
-  FieldCheck,
-  SubjectType,
-  VerificationCase,
+import {
+  CLOSED,
+  type CaseDocument,
+  type CaseEntry,
+  type CaseEvidence,
+  type ApplicantDetails,
+  type CaseStatus,
+  type Decision,
+  type DocumentKind,
+  type FieldCheck,
+  type SubjectType,
+  type VerificationCase,
 } from '../domain/case.js';
 import type { CaseChanges, CaseFilter, CaseRepository } from '../domain/repositories.js';
 
@@ -69,7 +70,7 @@ export class PrismaCaseRepository implements CaseRepository {
 
   async latestFor(subjectId: string): Promise<VerificationCase | null> {
     const open = await this.db.client.verificationCase.findFirst({
-      where: { subjectId, status: { notIn: ['approved', 'rejected'] } },
+      where: { subjectId, status: { notIn: CLOSED } },
     });
     const row =
       open ??
@@ -141,7 +142,7 @@ export class PrismaCaseRepository implements CaseRepository {
 
   async overdue(now: Date): Promise<VerificationCase[]> {
     const rows = await this.db.client.verificationCase.findMany({
-      where: { status: { in: ['needs_documents', 'review_required'] }, dueAt: { lt: now } },
+      where: { status: { in: ['needs_documents', 'review_required', 'rework'] }, dueAt: { lt: now } },
       take: 100,
     });
     return rows.map((row) => this.toCase(row));
@@ -266,6 +267,7 @@ export class PrismaCaseRepository implements CaseRepository {
       checks: checks ? (JSON.parse(checks) as FieldCheck[]) : [],
       notes: this.cipher.decryptNullable(row.notesCipher, fieldContext(NOTES, row.id)),
       finding: row.finding,
+      findingTitle: row.findingTitle,
       evidenceSubmittedAt: row.evidenceSubmittedAt,
       decision: row.decision as Decision | null,
       decisionReason: row.decisionReason,

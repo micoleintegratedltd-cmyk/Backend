@@ -67,6 +67,12 @@ export const assignSchema = z.object({ officerId: z.uuid(), instructions: option
 export const noteSchema = z.object({ body: text(3, 2000) });
 export const optionalNoteSchema = z.object({ body: optionalText(2000) });
 
+// What admin still needs from the officer, and how many days they have (3 unless admin says otherwise).
+export const reworkSchema = z.object({
+  body: text(3, 2000),
+  days: z.number().int().min(1).max(14).optional(),
+});
+
 export const decisionSchema = z.object({ decision: z.enum(DECISIONS), reason: optionalText(1000) });
 
 const point = z.object({
@@ -130,5 +136,7 @@ export const evidenceSchema = z.object({ key: z.string().min(10).max(300), label
 
 export const submitSchema = z.object({
   finding: z.enum(['passed', 'failed', 'needs_action']),
+  // A one-line summary, like "Business address didn't match". Optional for older apps.
+  title: optionalText(80),
   confirm: z.literal(true, { error: 'Confirm that these findings were recorded on site.' }),
 });

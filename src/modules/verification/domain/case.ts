@@ -15,10 +15,12 @@ export const CASE_STATUSES = [
   'approved',
   'rejected',
   'review_required',
+  'suspended',
 ] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
 
-export const DECISIONS = ['approved', 'rejected', 'review_required'] as const;
+// Suspended closes the case and suspends the account, for something serious such as a fake business.
+export const DECISIONS = ['approved', 'rejected', 'review_required', 'suspended'] as const;
 export type Decision = (typeof DECISIONS)[number];
 
 export type VisitStatus = 'proposed' | 'confirmed' | 'change_requested';
@@ -40,12 +42,14 @@ export const REQUIRED_BUSINESS_DOCUMENTS: DocumentKind[] = ['owner_id', 'busines
 export const MAX_DOCUMENTS = 12;
 // How long a provider has to correct an application once admin asks.
 export const CORRECTION_DAYS = 14;
+// How long an officer has to redo their findings when admin asks, unless admin gives another time.
+export const REWORK_DAYS = 3;
 
 // Cases an officer is still working on. They count towards the officer's capacity.
 export const OFFICER_ACTIVE: CaseStatus[] = ['assigned', 'visit_planned', 'in_progress', 'paused', 'rework'];
 // Cases admin can decide: documents only, or after the officer's evidence, or when the field visit stalled.
 export const DECIDABLE: CaseStatus[] = ['pending', 'awaiting_officer', 'paused', 'evidence_submitted'];
-export const CLOSED: CaseStatus[] = ['approved', 'rejected'];
+export const CLOSED: CaseStatus[] = ['approved', 'rejected', 'suspended'];
 
 export interface CaseDocument {
   id: string;
@@ -105,6 +109,7 @@ export interface VerificationCase {
   checks: FieldCheck[];
   notes: string | null;
   finding: Finding | null;
+  findingTitle: string | null;
   evidenceSubmittedAt: Date | null;
   decision: Decision | null;
   decisionReason: string | null;

@@ -1,3 +1,5 @@
+import type { Decision } from './case.js';
+
 declare module '../../../shared/events/event-bus.js' {
   interface EventMap {
     // Something happened on a verification case that the provider or the officer should hear about.
@@ -12,8 +14,9 @@ declare module '../../../shared/events/event-bus.js' {
         | 'visit_confirmed'
         | 'visit_change_requested'
         | 'rework_requested'
+        | 'rework_expired'
         | 'decided';
-      decision?: 'approved' | 'rejected' | 'review_required';
+      decision?: Decision;
       note?: string | null;
     };
   }

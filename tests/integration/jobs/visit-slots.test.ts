@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifiedArtisan } from '../../helpers/artisans.js';
+import { liveBusiness } from '../../helpers/businesses.js';
 import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, signInAdmin, type SignedInUser } from '../../helpers/identity.js';
 import { act, jobUrl, openJob, paidJob } from '../../helpers/jobs.js';
@@ -79,5 +80,24 @@ describe('free site-visit times', () => {
     expect(
       (await h.http.get(jobUrl(first.jobId, '/visit-slots')).set(bearer(other.accessToken))).status,
     ).toBe(404);
+  });
+
+  it('uses Monday to Saturday, 8am to 6pm for a provider who never set working hours', async () => {
+    const { owner } = await liveBusiness(h, {
+      role: 'agency',
+      fullName: 'Kemi Bello',
+      name: 'No Hours Agency',
+    });
+    const customer = await readyCustomer(h, 'Bola Ade');
+    const { jobId } = await paidJob(h, customer, owner);
+    const offered = (await slots(customer, jobId)).slots;
+    expect(offered.length).toBeGreaterThan(20);
+    for (const slot of offered) {
+      const start = new Date(new Date(slot.startsAt).getTime() + HOUR_MS);
+      const end = new Date(new Date(slot.endsAt).getTime() + HOUR_MS);
+      expect(start.getUTCDay()).not.toBe(0);
+      expect(start.getUTCHours()).toBeGreaterThanOrEqual(8);
+      expect(end.getUTCHours() + end.getUTCMinutes() / 60).toBeLessThanOrEqual(18);
+    }
   });
 });

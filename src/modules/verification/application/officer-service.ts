@@ -1,6 +1,12 @@
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
-import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import {
+  NotFoundError,
+  sameHours,
+  visitSlots,
+  type Clock,
+  type TimeRange,
+} from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import {
   OFFICER_ACTIVE,
@@ -10,7 +16,14 @@ import {
   type Finding,
   type VerificationCase,
 } from '../domain/case.js';
-import { findingsIncomplete, tooMuchEvidence, visitNotConfirmed, wrongStatus } from '../domain/errors.js';
+import { checksOffList } from '../domain/checklist.js';
+import {
+  checksNotOnList,
+  findingsIncomplete,
+  tooMuchEvidence,
+  visitNotConfirmed,
+  wrongStatus,
+} from '../domain/errors.js';
 import type { CaseRepository } from '../domain/repositories.js';
 
 export const EVIDENCE_UPLOAD: UploadKind = {
@@ -26,10 +39,12 @@ export const OFFICER_GROUPS: Record<'assigned' | 'in_progress' | 'submitted' | '
   assigned: ['assigned', 'visit_planned'],
   in_progress: ['in_progress', 'paused', 'rework'],
   submitted: ['evidence_submitted'],
-  history: ['approved', 'rejected', 'review_required'],
+  history: ['approved', 'rejected', 'review_required', 'suspended'],
 };
 
 const WORKING: CaseStatus[] = ['in_progress', 'rework'];
+// Officers visit on weekdays, 9am to 5pm.
+const OFFICER_HOURS = sameHours(['mon', 'tue', 'wed', 'thu', 'fri'], '09:00', '17:00');
 
 export interface OfficerServiceDeps {
   db: Database;
@@ -126,6 +141,21 @@ export class OfficerService {
     );
   }
 
+  // Free two-hour visit times for this case over the next week, around the officer's other planned visits.
+  async visitSlots(officerId: string, caseId: string): Promise<TimeRange[]> {
+    const verification = await this.get(officerId, caseId);
+    if (!['assigned', 'visit_planned'].includes(verification.status)) throw wrongStatus('plan a visit');
+    const planned = await this.deps.cases.list({
+      officerId,
+      statuses: ['visit_planned', 'in_progress'],
+      limit: 100,
+    });
+    const booked = planned
+      .filter((other) => other.id !== caseId && other.visit.startsAt && other.visit.endsAt)
+      .map((other) => ({ startsAt: other.visit.startsAt!, endsAt: other.visit.endsAt! }));
+    return visitSlots(OFFICER_HOURS, booked, this.deps.clock.now());
+  }
+
   // Suggests a visit window. The provider is told and confirms or asks for another time.
   async planVisit(
     officerId: string,
@@ -178,7 +208,11 @@ export class OfficerService {
     caseId: string,
     findings: { checks?: FieldCheck[]; notes?: string | null },
   ): Promise<VerificationCase> {
-    return this.move(officerId, caseId, WORKING, 'take findings', () => Promise.resolve(findings));
+    return this.move(officerId, caseId, WORKING, 'take findings', (_now, current) => {
+      const offList = checksOffList(current.subjectType, findings.checks ?? []);
+      if (offList.length > 0) throw checksNotOnList(offList);
+      return Promise.resolve(findings);
+    });
   }
 
   async beginEvidenceUpload(
@@ -221,7 +255,11 @@ export class OfficerService {
   }
 
   // Sends the findings to admin. They can't be edited afterwards unless admin asks for rework.
-  async submit(officerId: string, caseId: string, finding: Finding): Promise<VerificationCase> {
+  async submit(
+    officerId: string,
+    caseId: string,
+    { finding, title }: { finding: Finding; title: string | null },
+  ): Promise<VerificationCase> {
     return this.move(officerId, caseId, WORKING, 'be submitted', async (now, current) => {
       const missing: string[] = [];
       if (!current.notes?.trim()) missing.push('notes');
@@ -230,10 +268,16 @@ export class OfficerService {
       await this.deps.cases.addEntry(caseId, {
         authorId: officerId,
         kind: current.status === 'rework' ? 'rework_submitted' : 'evidence_submitted',
-        body: finding,
+        body: title ? `${finding}: ${title}` : finding,
         at: now,
       });
-      return { status: 'evidence_submitted', finding, evidenceSubmittedAt: now };
+      return {
+        status: 'evidence_submitted',
+        finding,
+        findingTitle: title,
+        evidenceSubmittedAt: now,
+        dueAt: null,
+      };
     });
   }
 

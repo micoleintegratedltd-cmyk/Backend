@@ -1,4 +1,4 @@
-// Free times for a site visit, worked out from the provider's weekly hours and the visits they already have.
+// Free times for a site visit, worked out from someone's weekly hours and the visits they already have.
 // Times are Lagos time (UTC+1, no daylight saving).
 
 export interface WeeklyHours {
@@ -18,8 +18,12 @@ const MINUTE = 60_000;
 
 export const VISIT_SLOT_MINUTES = 120;
 export const VISIT_SLOT_DAYS = 7;
-// A visit can't be booked for less than two hours from now, so the provider has time to get there.
+// A visit can't be booked for less than two hours from now, so there is time to get there.
 export const VISIT_LEAD_MINUTES = 120;
+
+// The same opening hours on each of the given days.
+export const sameHours = (days: string[], opens: string, closes: string): WeeklyHours[] =>
+  days.map((day) => ({ day, opens, closes }));
 
 const minutesOf = (time: string) => {
   const [hh, mm] = time.split(':').map(Number) as [number, number];

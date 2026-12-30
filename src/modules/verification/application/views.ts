@@ -9,6 +9,7 @@ import {
   type DocumentKind,
   type VerificationCase,
 } from '../domain/case.js';
+import { checklistView } from '../domain/checklist.js';
 import type { SubjectDetails } from './subjects.js';
 
 export interface ViewDeps {
@@ -120,6 +121,7 @@ export async function toCaseRow(deps: ViewDeps, verification: VerificationCase, 
       ? { id: verification.officerId, name: await nameOf(deps.identity, verification.officerId) }
       : null,
     visitStartsAt: verification.visit.startsAt,
+    findingTitle: verification.findingTitle,
     submittedAt: verification.submittedAt,
     updatedAt: verification.updatedAt,
   };
@@ -158,6 +160,8 @@ export async function toCaseView(
       ...subject.filedDocuments.map((doc) => ({ ...doc, status: 'on_file' })),
     ],
     visit: verification.visit,
+    // What to check on site, with a hint for each and what the officer recorded so far.
+    checklist: checklistView(verification.subjectType, verification.checks),
     checks: verification.checks,
     notes: verification.notes,
     finding: verification.finding,

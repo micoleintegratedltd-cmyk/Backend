@@ -3,6 +3,7 @@ import type { EventBus } from '../../../shared/events/index.js';
 import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import {
   CORRECTION_DAYS,
+  REWORK_DAYS,
   OFFICER_ACTIVE,
   type CaseDocument,
   type CaseStatus,
@@ -186,17 +187,27 @@ export class TriageService {
     return updated;
   }
 
-  // Sends the officer's evidence back with what admin still needs.
-  async requestRework(adminId: string, caseId: string, instructions: string): Promise<VerificationCase> {
+  // Sends the officer's evidence back with what admin still needs, and how many days they have to redo it.
+  async requestRework(
+    adminId: string,
+    caseId: string,
+    instructions: string,
+    days = REWORK_DAYS,
+  ): Promise<VerificationCase> {
     const updated = await this.deps.db.transaction(async () => {
       await this.locked(caseId, ['evidence_submitted'], 'go back to the officer');
+      const now = this.deps.clock.now();
       await this.deps.cases.addEntry(caseId, {
         authorId: adminId,
         kind: 'rework_requested',
         body: instructions,
-        at: this.deps.clock.now(),
+        at: now,
       });
-      return this.deps.cases.update(caseId, { status: 'rework', instructions });
+      return this.deps.cases.update(caseId, {
+        status: 'rework',
+        instructions,
+        dueAt: new Date(now.getTime() + days * DAY_MS),
+      });
     });
     await this.announce(updated, 'rework_requested', instructions);
     return updated;

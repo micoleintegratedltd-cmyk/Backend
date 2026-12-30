@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visitSlots } from '../../src/modules/jobs/index.js';
+import { visitSlots } from '../../src/shared/kernel/index.js';
 
 // Lagos is UTC+1, so 09:00 Lagos is 08:00Z.
 const at = (iso: string) => new Date(iso);

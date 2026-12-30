@@ -130,8 +130,8 @@ describe('field verification visits', () => {
       .set(asOfficer(officer))
       .send({
         checks: [
-          { item: 'Business name on signboard', result: 'match' },
-          { item: 'Address', result: 'match', note: 'Same as on the page.' },
+          { item: 'business_name', result: 'match' },
+          { item: 'address', result: 'match', note: 'Same as on the page.' },
         ],
         notes: 'Office is real and staffed. Saw equipment in use.',
       })
@@ -179,8 +179,8 @@ describe('field verification visits', () => {
       status: 'evidence_submitted',
       notes: 'Office is real and staffed. Saw equipment in use.',
       checks: [
-        { item: 'Business name on signboard', result: 'match' },
-        { item: 'Address', result: 'match' },
+        { item: 'business_name', result: 'match' },
+        { item: 'address', result: 'match' },
       ],
     });
     expect(review.evidence).toHaveLength(2);

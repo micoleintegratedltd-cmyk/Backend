@@ -22,6 +22,8 @@ enum VerificationStatus {
   approved
   rejected
   review_required
+  // Closed with the account suspended, after something serious was found.
+  suspended
 
   @@schema("verification")
 }
@@ -83,6 +85,8 @@ model VerificationCase {
   checksCipher        Bytes?              @map("checks_cipher")
   notesCipher         Bytes?              @map("notes_cipher")
   finding             FieldFinding?
+  // The officer's one-line summary, like "Business address didn't match".
+  findingTitle        String?             @map("finding_title")
   evidenceSubmittedAt DateTime?           @map("evidence_submitted_at") @db.Timestamptz(6)
   decision            VerificationStatus?
   decisionReason      String?             @map("decision_reason")
@@ -95,7 +99,7 @@ model VerificationCase {
   entries             CaseEntry[]
   evidence            CaseEvidence[]
 
-  @@unique([subjectId], map: "cases_one_open_per_subject", where: raw("(status <> ALL (ARRAY['approved'::verification.\"VerificationStatus\", 'rejected'::verification.\"VerificationStatus\"]))"))
+  @@unique([subjectId], map: "cases_one_open_per_subject", where: raw("(status <> ALL (ARRAY['approved'::verification.\"VerificationStatus\", 'rejected'::verification.\"VerificationStatus\", 'suspended'::verification.\"VerificationStatus\"]))"))
   @@index([status, submittedAt])
   @@index([officerId, status])
   @@index([subjectId, createdAt(sort: Desc)])

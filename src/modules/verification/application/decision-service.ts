@@ -3,13 +3,13 @@ import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
-import { CORRECTION_DAYS, DECIDABLE, type Decision, type VerificationCase } from '../domain/case.js';
+import { CLOSED, CORRECTION_DAYS, DECIDABLE, type Decision, type VerificationCase } from '../domain/case.js';
 import { reasonRequired, wrongStatus } from '../domain/errors.js';
 import type { CaseRepository } from '../domain/repositories.js';
 import type { Subjects } from './subjects.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DECIDED: string[] = ['approved', 'rejected', 'review_required'];
+const DECIDED: string[] = ['approved', 'rejected', 'review_required', 'suspended'];
 
 export interface DecisionServiceDeps {
   db: Database;
@@ -92,7 +92,7 @@ export class DecisionService {
         await cases.update(current.id, { status: 'pending', submittedAt: now, dueAt: null });
         return;
       }
-      if (current && !['approved', 'rejected'].includes(current.status)) return;
+      if (current && !CLOSED.includes(current.status)) return;
       const opened = await cases.create('artisan', userId, 'pending');
       await cases.update(opened.id, { submittedAt: now });
       await cases.addEntry(opened.id, { authorId: userId, kind: 'submitted', at: now });
@@ -157,13 +157,18 @@ export class DecisionService {
     }
   }
 
-  // Closes cases whose correction window ran out. They end as rejected, and the provider can apply again.
+  // Closes cases whose correction window ran out: they end as rejected, and the provider can apply again.
+  // Rework the officer didn't finish in time pauses the case and hands it back to admin.
   async sweep(): Promise<number> {
     const { cases, clock, subjects } = this.deps;
     const now = clock.now();
     let closed = 0;
     for (const overdue of await cases.overdue(now)) {
       try {
+        if (overdue.status === 'rework') {
+          if (await this.reworkExpired(overdue.id, now)) closed += 1;
+          continue;
+        }
         await this.deps.db.transaction(async () => {
           await cases.lock(overdue.id);
           const current = await cases.find(overdue.id);
@@ -191,5 +196,29 @@ export class DecisionService {
       }
     }
     return closed;
+  }
+
+  private async reworkExpired(caseId: string, now: Date): Promise<boolean> {
+    const { cases } = this.deps;
+    const paused = await this.deps.db.transaction(async () => {
+      await cases.lock(caseId);
+      const current = await cases.find(caseId);
+      if (current?.status !== 'rework' || !current.dueAt || current.dueAt >= now) return null;
+      await cases.addEntry(caseId, {
+        authorId: null,
+        kind: 'rework_expired',
+        body: 'The officer did not send the rework in time.',
+        at: now,
+      });
+      return cases.update(caseId, { status: 'paused', dueAt: null });
+    });
+    if (!paused) return false;
+    await this.deps.events.publish('verification.activity', {
+      caseId,
+      subjectId: paused.subjectId,
+      officerId: paused.officerId,
+      type: 'rework_expired',
+    });
+    return true;
   }
 }
