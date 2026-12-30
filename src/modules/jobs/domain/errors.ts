@@ -25,6 +25,11 @@ export const validityInPast = () =>
 export const visitNotOpen = () =>
   new ConflictError('visit_not_open', 'This visit time has already been answered or replaced.');
 
+export const startInPast = () =>
+  new DomainRuleError('start_in_past', 'Pick a start time in the future.', [
+    { path: 'startsAt', message: 'Pick a time in the future.' },
+  ]);
+
 export const visitInPast = () =>
   new DomainRuleError('visit_in_past', 'Pick a visit time in the future.', [
     { path: 'startsAt', message: 'Pick a time in the future.' },

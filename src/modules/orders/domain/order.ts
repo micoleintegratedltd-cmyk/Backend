@@ -37,7 +37,14 @@ export interface Order {
   totalKobo: Kobo;
   deliveryArea: string | null;
   address: string | null;
+  // Who takes the delivery, when it isn't the buyer.
+  receiverName: string | null;
+  receiverPhone: string | null;
   note: string | null;
+  // VAT inside the total, for VAT-registered stores; 0 otherwise.
+  vatKobo: Kobo;
+  // Given when the order is paid, like AMR-0000123.
+  receiptNumber: string | null;
   paymentId: string | null;
   holdUntil: Date | null;
   paidAt: Date | null;
@@ -59,6 +66,13 @@ export interface Order {
   createdAt: Date;
   items: OrderItem[];
 }
+
+// Nigerian VAT. Prices already include it, so the VAT part of a total is 7.5/107.5 of it.
+export const VAT_PERCENT = 7.5;
+export const vatInside = (totalKobo: Kobo): Kobo =>
+  Math.round((totalKobo * VAT_PERCENT) / (100 + VAT_PERCENT));
+
+export const receiptNumber = (n: number) => `AMR-${String(n).padStart(7, '0')}`;
 
 // Stock is held this long while the customer pays.
 export const HOLD_MINUTES = 30;

@@ -20,7 +20,12 @@ const money = (order: Order) => ({
   itemsKobo: order.itemsKobo,
   deliveryKobo: order.deliveryKobo,
   totalKobo: order.totalKobo,
+  // The VAT inside the total; 0 when the store isn't VAT-registered.
+  vatKobo: order.vatKobo,
 });
+
+const receiver = (order: Order) =>
+  order.receiverName || order.receiverPhone ? { name: order.receiverName, phone: order.receiverPhone } : null;
 
 const dates = (order: Order) => ({
   createdAt: order.createdAt,
@@ -69,6 +74,8 @@ export async function toCustomerOrder(
     store: { id: order.vendorId, name: storeName },
     fulfilment: order.fulfilment,
     deliveryAddress: order.address,
+    receiver: receiver(order),
+    receiptNumber: order.receiptNumber,
     note: order.note,
     items: await items(products, order),
     money: money(order),
@@ -103,6 +110,8 @@ export async function toVendorOrder(
     fulfilment: order.fulfilment,
     deliveryArea: order.deliveryArea,
     deliveryAddress: order.address,
+    receiver: receiver(order),
+    receiptNumber: order.receiptNumber,
     note: order.note,
     items: await items(products, order),
     money: money(order),

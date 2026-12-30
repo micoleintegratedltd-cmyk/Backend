@@ -1,6 +1,6 @@
 import type { Logger } from '../../../shared/http/logger.js';
 import { wrongFulfilment } from '../domain/errors.js';
-import { ACCEPT_HOURS, CONFIRM_DAYS, type Order } from '../domain/order.js';
+import { ACCEPT_HOURS, CONFIRM_DAYS, receiptNumber, type Order } from '../domain/order.js';
 import type { CartRepository, IssueRepository, OrderChanges } from '../domain/repositories.js';
 import type { OrderSteps, OrdersContext } from './order-steps.js';
 
@@ -37,6 +37,7 @@ export class OrderService {
       const paid = await orders.update(orderId, {
         status: 'paid',
         paidAt: now,
+        receiptNumber: receiptNumber(await orders.nextReceiptNumber()),
         holdUntil: null,
         acceptBy: new Date(now.getTime() + ACCEPT_HOURS * HOUR_MS),
       });

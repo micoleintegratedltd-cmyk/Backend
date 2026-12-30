@@ -14,6 +14,8 @@ model Vendor {
   description     String?
   // Shop categories the vendor sells in.
   categories      String[]
+  // Registered for VAT: receipts show the 7.5% VAT inside the price.
+  vatRegistered   Boolean      @default(false) @map("vat_registered")
   phoneCipher     Bytes?       @map("phone_cipher")
   emailCipher     Bytes?       @map("email_cipher")
   addressCipher   Bytes?       @map("address_cipher")

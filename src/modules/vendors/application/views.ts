@@ -18,6 +18,7 @@ export async function toStoreView(store: StoreService, vendor: Vendor) {
     baseArea: vendor.baseArea,
     basePoint: vendor.basePoint,
     pickupHours: vendor.pickupHours,
+    vatRegistered: vendor.vatRegistered,
     delivery: {
       offersPickup: vendor.offersPickup,
       areas: vendor.deliveryAreas,

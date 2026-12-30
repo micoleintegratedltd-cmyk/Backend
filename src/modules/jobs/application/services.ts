@@ -20,6 +20,7 @@ import { DashboardService } from './dashboard-service.js';
 import { EarlyPayoutService } from './early-payout-service.js';
 import { JobSteps, type JobsContext } from './context.js';
 import { JobService } from './job-service.js';
+import { PlanService } from './plan-service.js';
 import { QuoteService } from './quote-service.js';
 import { VisitService } from './visit-service.js';
 import { WorkService } from './work-service.js';
@@ -43,6 +44,7 @@ export interface JobsServices {
   jobs: JobService;
   quotes: QuoteService;
   visits: VisitService;
+  plans: PlanService;
   work: WorkService;
   changes: ChangeService;
   dashboard: DashboardService;
@@ -65,6 +67,7 @@ export function createJobsServices(deps: JobsDependencies): JobsServices {
     jobs: new JobService(context, steps),
     quotes: new QuoteService(context, steps),
     visits: new VisitService(context, steps),
+    plans: new PlanService(context, steps),
     work: new WorkService(context, steps),
     changes: new ChangeService(context, steps),
     dashboard: new DashboardService(context),

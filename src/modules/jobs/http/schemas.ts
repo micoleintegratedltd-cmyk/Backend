@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JOB_STATUSES } from '../domain/job.js';
+import { JOB_STATUSES, MATERIALS_PLANS } from '../domain/job.js';
 import { CHARGE_KINDS, QUOTE_REJECT_REASONS } from '../domain/quote.js';
 import { CHANGE_DECLINE_REASONS } from '../domain/work.js';
 
@@ -94,6 +94,10 @@ export const visitSchema = z
     message: 'Keep the visit window under 12 hours.',
     path: ['endsAt'],
   });
+
+export const materialsPlanSchema = z.object({ plan: z.enum(MATERIALS_PLANS) });
+
+export const startPlanSchema = z.object({ startsAt: z.coerce.date() });
 
 export const noteSchema = z.object({ note: optionalText(500) });
 

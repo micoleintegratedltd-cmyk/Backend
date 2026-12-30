@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { partyOf } from '../../../shared/kernel/index.js';
+import { partyOf, PROVIDER_ROLES } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards } from '../../identity/index.js';
@@ -37,10 +37,12 @@ export function caseRoutes({ service, cases, uploads, guards }: Deps): Router {
     res.status(201).json({ data: await service.beginUpload(currentAuth(req).userId, file) });
   });
 
-  router.post('/', customer, async (req, res) => {
-    const userId = currentAuth(req).userId;
-    const item = await service.openDispute(userId, schema.disputeSchema.parse(req.body));
-    res.status(201).json({ data: await show(userId, item.id) });
+  // Customers and providers both raise disputes; the active role says which side the caller is on.
+  router.post('/', guards.requireRole('customer', ...PROVIDER_ROLES), async (req, res) => {
+    const auth = currentAuth(req);
+    const input = schema.disputeSchema.parse(req.body);
+    const item = await service.openDispute(auth.userId, partyOf(auth.role), input);
+    res.status(201).json({ data: await show(auth.userId, item.id) });
   });
 
   router.post('/reports', customer, async (req, res) => {
@@ -54,10 +56,19 @@ export function caseRoutes({ service, cases, uploads, guards }: Deps): Router {
     res.json({ data: await show(currentAuth(req).userId, id) });
   });
 
-  router.post('/:id/respond', guards.requireProvider, async (req, res) => {
+  // The side that didn't raise the dispute answers it.
+  router.post('/:id/respond', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
     await service.respond(userId, id, schema.respondSchema.parse(req.body));
+    res.json({ data: await show(userId, id) });
+  });
+
+  router.post('/:id/withdraw', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const userId = currentAuth(req).userId;
+    const { note } = schema.withdrawSchema.parse(req.body);
+    await service.withdraw(userId, id, note);
     res.json({ data: await show(userId, id) });
   });
 

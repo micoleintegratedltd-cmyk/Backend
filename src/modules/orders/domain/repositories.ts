@@ -23,6 +23,9 @@ export type NewOrder = Pick<
   | 'totalKobo'
   | 'deliveryArea'
   | 'address'
+  | 'receiverName'
+  | 'receiverPhone'
+  | 'vatKobo'
   | 'note'
   | 'holdUntil'
   | 'createdAt'
@@ -31,7 +34,17 @@ export type NewOrder = Pick<
 export type OrderChanges = Partial<
   Omit<
     Order,
-    'id' | 'customerId' | 'vendorId' | 'createdAt' | 'items' | 'itemsKobo' | 'deliveryKobo' | 'totalKobo'
+    | 'id'
+    | 'customerId'
+    | 'vendorId'
+    | 'createdAt'
+    | 'items'
+    | 'itemsKobo'
+    | 'deliveryKobo'
+    | 'totalKobo'
+    | 'vatKobo'
+    | 'receiverName'
+    | 'receiverPhone'
   >
 >;
 
@@ -45,6 +58,8 @@ export interface OrderEvent {
 
 export interface OrderRepository {
   create(order: NewOrder): Promise<Order>;
+  // The next receipt number in the sequence. Call it inside the transaction that marks the order paid.
+  nextReceiptNumber(): Promise<number>;
   find(id: string): Promise<Order | null>;
   lock(id: string): Promise<Order | null>;
   update(id: string, changes: OrderChanges): Promise<Order>;

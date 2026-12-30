@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { partyOf, PROVIDER_ROLES, ForbiddenError } from '../../../shared/kernel/index.js';
+import { ForbiddenError, isProviderRole, partyOf, PROVIDER_ROLES } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../../identity/index.js';
@@ -31,8 +31,8 @@ export function conversationRoutes(
   router.post('/', async (req, res) => {
     const auth = currentAuth(req);
     const input = schema.openSchema.parse(req.body);
-    // Customers start shop chats; vendors only reply.
-    if ('vendorId' in input && auth.role !== 'customer') {
+    // Buyers start shop chats, customers or providers getting materials; vendors only reply.
+    if ('vendorId' in input && auth.role !== 'customer' && !isProviderRole(auth.role)) {
       throw new ForbiddenError('role_required', 'Switch to your customer account to message a store.');
     }
     if (!('vendorId' in input) && auth.role === 'vendor') {

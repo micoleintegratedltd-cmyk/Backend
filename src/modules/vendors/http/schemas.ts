@@ -44,6 +44,7 @@ export const storeSchema = z
       )
       .max(7),
     offersPickup: z.boolean(),
+    vatRegistered: z.boolean(),
     deliveryAreas: z.array(text(2, 60)).max(40),
     sameDayFeeKobo: fee,
     standardFeeKobo: fee,

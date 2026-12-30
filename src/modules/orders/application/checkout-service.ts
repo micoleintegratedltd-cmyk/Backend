@@ -15,6 +15,7 @@ import {
   MAX_UNPAID_ORDERS,
   orderReference,
   sameArea,
+  vatInside,
   type Fulfilment,
   type Order,
 } from '../domain/order.js';
@@ -24,10 +25,21 @@ import type { OrderSteps, OrdersContext } from './order-steps.js';
 
 const MINUTE_MS = 60 * 1000;
 
+export interface DeliveryAddress {
+  line: string;
+  landmark: string | null;
+  area: string;
+  state: string;
+}
+
 export interface CheckoutInput {
   vendorId: string;
   fulfilment: Fulfilment;
+  // A customer's saved address, or an address typed in at checkout. Providers always type theirs in.
   addressId: string | null;
+  address: DeliveryAddress | null;
+  receiverName: string | null;
+  receiverPhone: string | null;
   note: string | null;
 }
 
@@ -67,6 +79,7 @@ export class CheckoutService {
     });
     const delivery = await this.delivery(customerId, input);
     const itemsKobo = items.reduce((sum, item) => sum + item.unitKobo * item.quantity, 0);
+    const totalKobo = itemsKobo + delivery.feeKobo;
     const now = clock.now();
 
     return db.transaction(async () => {
@@ -76,9 +89,12 @@ export class CheckoutService {
         fulfilment: input.fulfilment,
         itemsKobo,
         deliveryKobo: delivery.feeKobo,
-        totalKobo: itemsKobo + delivery.feeKobo,
+        totalKobo,
+        vatKobo: delivery.vatRegistered ? vatInside(totalKobo) : 0,
         deliveryArea: delivery.area,
         address: delivery.address,
+        receiverName: input.receiverName,
+        receiverPhone: input.receiverPhone,
         note: input.note,
         holdUntil: new Date(now.getTime() + HOLD_MINUTES * MINUTE_MS),
         createdAt: now,
@@ -97,21 +113,23 @@ export class CheckoutService {
     });
   }
 
-  // Pickup is free. Delivery goes to a saved address inside the store's areas, at the store's fee.
-  private async delivery(customerId: string, input: CheckoutInput) {
+  // Pickup is free. Delivery goes to an address inside the store's areas, at the store's fee.
+  private async delivery(buyerId: string, input: CheckoutInput) {
     const store = await this.ctx.vendors.delivery(input.vendorId);
     if (!store) throw notOnSale('This store');
+    const { vatRegistered } = store;
     if (input.fulfilment === 'pickup') {
       if (!store.offersPickup) throw noPickup();
-      return { feeKobo: 0, area: null, address: null };
+      return { feeKobo: 0, area: null, address: null, vatRegistered };
     }
-    if (!input.addressId) throw addressRequired();
-    const address = await this.ctx.customers.getAddress(customerId, input.addressId);
+    const address = input.addressId
+      ? await this.ctx.customers.getAddress(buyerId, input.addressId)
+      : input.address;
     if (!address) throw addressRequired();
     if (!store.areas.some((area) => sameArea(area, address.area))) throw outsideDeliveryArea();
     const fee = input.fulfilment === 'same_day' ? store.sameDayFeeKobo : store.standardFeeKobo;
     if (fee === null) throw input.fulfilment === 'same_day' ? noSameDay() : outsideDeliveryArea();
     const line = [address.line, address.landmark, address.area, address.state].filter(Boolean).join(', ');
-    return { feeKobo: fee, area: address.area, address: line };
+    return { feeKobo: fee, area: address.area, address: line, vatRegistered };
   }
 }

@@ -4,6 +4,7 @@ import {
   DISPUTE_OUTCOMES,
   DISPUTE_REASONS,
   MAX_CASE_FILES,
+  PROVIDER_DISPUTE_REASONS,
   REPORT_OUTCOMES,
 } from '../domain/case.js';
 
@@ -17,9 +18,10 @@ export const uploadSchema = z.object({
   size: z.number().int().positive(),
 });
 
+// Customers and providers each have their own list of reasons; the service checks the caller used theirs.
 export const disputeSchema = z.object({
   jobId: z.uuid(),
-  reason: z.enum(DISPUTE_REASONS),
+  reason: z.enum([...DISPUTE_REASONS, ...PROVIDER_DISPUTE_REASONS]),
   description: text(20, 3000),
   files,
 });
@@ -33,6 +35,11 @@ export const reportSchema = z.object({
   files,
 });
 
+export const withdrawSchema = z.object({
+  note: text(3, 1000)
+    .nullish()
+    .transform((v) => v ?? null),
+});
 export const respondSchema = z.object({ response: text(10, 3000), files });
 export const updateSchema = z.object({ note: text(3, 2000), files });
 export const noteSchema = z.object({ note: text(3, 2000) });
@@ -50,5 +57,7 @@ export const decideSchema = z
 
 export const adminFilter = z.object({
   kind: z.enum(['dispute', 'extra_money']).optional(),
-  status: z.enum(['awaiting_provider', 'under_review', 'resolved']).optional(),
+  status: z
+    .enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'withdrawn'])
+    .optional(),
 });

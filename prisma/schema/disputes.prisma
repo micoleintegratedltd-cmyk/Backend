@@ -9,8 +9,20 @@ enum CaseKind {
 
 enum CaseStatus {
   awaiting_provider
+  // A provider raised the dispute and the customer has 24 hours to give their side.
+  awaiting_customer
   under_review
   resolved
+  // Whoever raised the dispute took it back before AskMico decided.
+  withdrawn
+
+  @@schema("disputes")
+}
+
+// Who raised a case. Extra-money reports always come from the customer.
+enum CaseParty {
+  customer
+  provider
 
   @@schema("disputes")
 }
@@ -33,12 +45,14 @@ model DisputeCase {
   customerId         String       @map("customer_id") @db.Uuid
   providerId         String       @map("provider_id") @db.Uuid
   status             CaseStatus
+  openedBy           CaseParty    @default(customer) @map("opened_by")
   reason             String
   description        String
   amountKobo         BigInt?      @map("amount_kobo")
   askedBy            String?      @map("asked_by")
   askedVia           String?      @map("asked_via")
   respondBy          DateTime?    @map("respond_by") @db.Timestamptz(6)
+  // The other side's answer: the provider's when the customer raised it, the customer's when the provider did.
   providerResponse   String?      @map("provider_response")
   respondedAt        DateTime?    @map("responded_at") @db.Timestamptz(6)
   outcome            CaseOutcome?

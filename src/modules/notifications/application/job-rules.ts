@@ -99,6 +99,26 @@ export const JOB_RULES: Record<string, JobRule> = {
     body: (c) => `${c.provider} checked in for the site visit for "${c.title}".`,
     channels: ['sms'],
   },
+  start_planned: {
+    to: 'customer',
+    title: 'Work start date set',
+    body: (c) => `${c.provider} plans to start "${c.title}" on ${when(c.data['startsAt'])}.`,
+    channels: ['sms'],
+  },
+  start_moved: {
+    to: 'customer',
+    title: 'Work start date changed',
+    body: (c) => `${c.provider} moved the start of "${c.title}" to ${when(c.data['startsAt'])}.`,
+    channels: ['sms'],
+  },
+  materials_plan_set: {
+    to: 'provider',
+    title: 'Materials update',
+    body: (c) =>
+      c.data['plan'] === 'myself'
+        ? `${c.customer} will buy the materials for "${c.title}" themselves.`
+        : `${c.customer} will buy the materials for "${c.title}" through the AskMico shop.`,
+  },
   work_started: {
     to: 'customer',
     title: 'Work has started',

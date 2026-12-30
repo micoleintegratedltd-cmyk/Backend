@@ -7,9 +7,10 @@ import type { NewOrder, OrderChanges, OrderEvent, OrderRepository } from '../dom
 
 const ADDRESS = 'orders.orders.address';
 const RIDER_PHONE = 'orders.orders.rider_phone';
+const RECEIVER_PHONE = 'orders.orders.receiver_phone';
 const WITH_ITEMS = { items: { orderBy: { id: 'asc' as const } } };
 
-// The delivery address and rider phone are encrypted, bound to the order.
+// The delivery address and the rider's and receiver's phones are encrypted, bound to the order.
 export class PrismaOrderRepository implements OrderRepository {
   constructor(
     private readonly db: Database,
@@ -18,7 +19,7 @@ export class PrismaOrderRepository implements OrderRepository {
 
   async create(order: NewOrder): Promise<Order> {
     const id = newId();
-    const { items, address, itemsKobo, deliveryKobo, totalKobo, ...rest } = order;
+    const { items, address, receiverPhone, itemsKobo, deliveryKobo, totalKobo, vatKobo, ...rest } = order;
     const row = await this.db.client.order.create({
       data: {
         ...rest,
@@ -27,12 +28,24 @@ export class PrismaOrderRepository implements OrderRepository {
         itemsKobo: BigInt(itemsKobo),
         deliveryKobo: BigInt(deliveryKobo),
         totalKobo: BigInt(totalKobo),
+        vatKobo: BigInt(vatKobo),
         addressCipher: this.cipher.encryptNullable(address, fieldContext(ADDRESS, id)),
+        receiverPhoneCipher: this.cipher.encryptNullable(receiverPhone, fieldContext(RECEIVER_PHONE, id)),
         items: { create: items.map((item) => ({ ...item, id: newId(), unitKobo: BigInt(item.unitKobo) })) },
       },
       include: WITH_ITEMS,
     });
     return this.toOrder(row);
+  }
+
+  // The counter row is made on first use, and the update locks it, so two payments never share a number.
+  async nextReceiptNumber(): Promise<number> {
+    const row = await this.db.client.receiptCounter.upsert({
+      where: { id: 1 },
+      create: { id: 1, last: 1n },
+      update: { last: { increment: 1n } },
+    });
+    return Number(row.last);
   }
 
   async find(id: string): Promise<Order | null> {
@@ -140,12 +153,24 @@ export class PrismaOrderRepository implements OrderRepository {
   }
 
   private toOrder(row: OrderRow & { items: ItemRow[] }): Order {
-    const { addressCipher, riderPhoneCipher, items, itemsKobo, deliveryKobo, totalKobo, ...rest } = row;
+    const {
+      addressCipher,
+      riderPhoneCipher,
+      receiverPhoneCipher,
+      items,
+      itemsKobo,
+      deliveryKobo,
+      totalKobo,
+      vatKobo,
+      ...rest
+    } = row;
     return {
       ...rest,
       itemsKobo: fromBigInt(itemsKobo),
       deliveryKobo: fromBigInt(deliveryKobo),
       totalKobo: fromBigInt(totalKobo),
+      vatKobo: fromBigInt(vatKobo),
+      receiverPhone: this.cipher.decryptNullable(receiverPhoneCipher, fieldContext(RECEIVER_PHONE, row.id)),
       address: this.cipher.decryptNullable(addressCipher, fieldContext(ADDRESS, row.id)),
       riderPhone: this.cipher.decryptNullable(riderPhoneCipher, fieldContext(RIDER_PHONE, row.id)),
       items: items.map((item) => ({

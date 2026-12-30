@@ -94,6 +94,7 @@ export class PrismaVendorRepository implements VendorRepository {
           : null,
       pickupHours: (row.pickupHours as PickupHours[] | null) ?? [],
       offersPickup: row.offersPickup,
+      vatRegistered: row.vatRegistered,
       deliveryAreas: row.deliveryAreas,
       sameDayFeeKobo: kobo(row.sameDayFeeKobo),
       standardFeeKobo: kobo(row.standardFeeKobo),

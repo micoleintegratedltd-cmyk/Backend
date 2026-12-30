@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
-import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import { NotFoundError, PROVIDER_ROLES, type Clock } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import { salesSummary } from '../application/sales.js';
 import type { OrdersServices } from '../application/services.js';
@@ -8,11 +8,12 @@ import { toCartView, toCustomerOrder, toVendorOrder } from '../application/views
 import type { Order } from '../domain/order.js';
 import * as schema from './schemas.js';
 
-// /cart: the customer's cart, and checking out one store's part of it.
+// /cart: the buyer's cart, and checking out one store's part of it. Buyers are customers or providers.
 export function cartRoutes(services: OrdersServices, guards: AuthGuards): Router {
   const router = Router();
   const { carts, checkout, vendors, products } = services;
-  router.use(guards.authenticate, guards.requireRole('customer'));
+  // Providers buy materials for their jobs too.
+  router.use(guards.authenticate, guards.requireRole('customer', ...PROVIDER_ROLES));
 
   const view = async (customerId: string) => {
     const entries = await carts.entries(customerId);
@@ -78,7 +79,8 @@ const vendorView = async (services: OrdersServices, order: Order) =>
 export function customerOrderRoutes(services: OrdersServices, guards: AuthGuards): Router {
   const router = Router();
   const { orders, lifecycle } = services;
-  router.use(guards.authenticate, guards.requireRole('customer'));
+  // Providers buy materials for their jobs too.
+  router.use(guards.authenticate, guards.requireRole('customer', ...PROVIDER_ROLES));
 
   const mine = async (userId: string, id: string) => {
     const order = await orders.find(id);

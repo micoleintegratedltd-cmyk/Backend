@@ -231,7 +231,7 @@ describe('disputes and extra-money reports', () => {
     ]);
   });
 
-  it('only lets the customer on the job open a case about it', async () => {
+  it('only lets the two sides of the job open a case about it, each with their own reasons', async () => {
     const customer = await readyCustomer(h);
     const { jobId } = await finishedJob(h, customer, artisan);
     const stranger = await readyCustomer(h);
@@ -239,7 +239,7 @@ describe('disputes and extra-money reports', () => {
     await h.http
       .post('/api/v1/disputes')
       .set(bearer(artisan.accessToken))
-      .send({ jobId, reason: 'other', description: 'Trying to open a case as the artisan.' })
-      .expect(403);
+      .send({ jobId, reason: 'poor_quality', description: 'Trying a customer reason as the artisan.' })
+      .expect(422);
   });
 });

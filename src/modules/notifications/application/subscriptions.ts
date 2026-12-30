@@ -241,6 +241,26 @@ export function subscribeNotifications(deps: {
             data,
           ),
         ];
+      if (event.openedBy === 'provider')
+        return [
+          draft(
+            event.providerId,
+            'provider',
+            'dispute_opened',
+            'Dispute opened',
+            'The payment stays on hold while AskMico looks into it.',
+            data,
+          ),
+          draft(
+            event.customerId,
+            'customer',
+            'dispute_opened',
+            'Your provider raised a dispute',
+            'The payment is on hold. Give your side within 24 hours in the app.',
+            data,
+            ['email', 'sms'],
+          ),
+        ];
       return [
         draft(
           event.customerId,
@@ -260,6 +280,26 @@ export function subscribeNotifications(deps: {
           ['email', 'sms'],
         ),
       ];
+    }),
+  );
+
+  // The other side hears that the dispute was taken back and the job carries on.
+  events.subscribe('disputes.withdrawn', (event) =>
+    notifier.later(() => {
+      if (event.kind !== 'dispute') return [];
+      const data = { jobId: event.jobId, caseId: event.caseId };
+      const body = 'The dispute was withdrawn and the job carries on from where it was.';
+      return event.openedBy === 'customer'
+        ? [
+            draft(event.providerId, 'provider', 'dispute_withdrawn', 'Dispute withdrawn', body, data, [
+              'email',
+            ]),
+          ]
+        : [
+            draft(event.customerId, 'customer', 'dispute_withdrawn', 'Dispute withdrawn', body, data, [
+              'email',
+            ]),
+          ];
     }),
   );
 

@@ -161,18 +161,42 @@ export class WorkService {
 
   // The customer raised a dispute. The money stays in escrow, and any open change or payment request is
   // dropped, until AskMico decides.
-  async freeze(customerId: string, jobId: string): Promise<Job> {
+  // Either side can raise a dispute: the job's money is held and anything waiting on it is dropped.
+  async freeze(userId: string, jobId: string): Promise<Job> {
     const { db, changes, payments } = this.ctx;
     return db.transaction(async () => {
-      const { job } = await this.steps.lockFor(customerId, jobId, 'customer');
+      const { job, party } = await this.steps.lockFor(userId, jobId, 'customer', 'provider');
       this.steps.expect(job, 'in_progress', 'awaiting_confirmation');
       const open = await changes.open(jobId);
       if (open) await changes.update(open.id, { status: 'withdrawn' });
       await payments.cancelOpen(jobId);
       await this.steps.withdrawEarlyPayout(job);
       const disputed = await this.steps.update(job, { status: 'disputed', confirmBy: null });
-      await this.steps.log(job, { actor: 'customer', actorId: customerId, type: 'dispute_raised' });
+      await this.steps.log(job, { actor: party, actorId: userId, type: 'dispute_raised' });
       return disputed;
+    });
+  }
+
+  // A withdrawn dispute puts the job back where it was. Finished work goes back to the customer to confirm,
+  // with a fresh confirmation window.
+  async unfreeze(jobId: string, actor: { party: 'customer' | 'provider'; userId: string }): Promise<Job> {
+    const { db, jobs, clock } = this.ctx;
+    return db.transaction(async () => {
+      const job = await jobs.lock(jobId);
+      if (!job) throw new NotFoundError('Job');
+      this.steps.expect(job, 'disputed');
+      const now = clock.now();
+      const resumed = await this.steps.update(
+        job,
+        job.completionRequestedAt
+          ? {
+              status: 'awaiting_confirmation',
+              confirmBy: new Date(now.getTime() + CONFIRM_WINDOW_HOURS * 60 * 60 * 1000),
+            }
+          : { status: 'in_progress' },
+      );
+      await this.steps.log(job, { actor: actor.party, actorId: actor.userId, type: 'dispute_withdrawn' });
+      return resumed;
     });
   }
 

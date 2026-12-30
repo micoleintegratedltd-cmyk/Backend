@@ -5,24 +5,32 @@ import { NotFoundError, type Clock, type Kobo } from '../../../shared/kernel/ind
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { JobsApi } from '../../jobs/index.js';
 import {
+  AWAITING_RESPONSE,
   DISPUTE_OUTCOMES,
+  DISPUTE_REASONS,
+  isClosed,
   MAX_CASE_FILES,
+  PROVIDER_DISPUTE_REASONS,
   REPORT_OUTCOMES,
+  respondentOf,
   RESPONSE_HOURS,
   visibleTo,
   type AskedVia,
   type Case,
   type CaseActor,
   type CaseOutcome,
-  type DisputeReason,
+  type CaseParty,
+  type CaseStatus,
 } from '../domain/case.js';
 import {
   alreadyResponded,
   caseClosed,
   caseExists,
   caseNotReady,
+  notYourCase,
   tooManyFiles,
   wrongOutcome,
+  wrongReason,
 } from '../domain/errors.js';
 import type { CaseRepository } from '../domain/repositories.js';
 
@@ -62,23 +70,29 @@ export class CaseService {
     return this.deps.uploads.begin(CASE_UPLOAD, userId, file);
   }
 
-  // Freezes the job's money and gives the artisan 24 hours to respond.
+  // Either side can raise a dispute. It freezes the job's money and gives the other side 24 hours to respond.
   async openDispute(
-    customerId: string,
-    input: { jobId: string; reason: DisputeReason; description: string; files: string[] },
+    userId: string,
+    party: CaseParty,
+    input: { jobId: string; reason: string; description: string; files: string[] },
   ): Promise<Case> {
     const { db, cases, jobs, clock } = this.deps;
     if (input.files.length > MAX_CASE_FILES) throw tooManyFiles();
+    const reasons: readonly string[] = party === 'customer' ? DISPUTE_REASONS : PROVIDER_DISPUTE_REASONS;
+    if (!reasons.includes(input.reason)) throw wrongReason();
     return db.transaction(async () => {
       if (await cases.openDisputeFor(input.jobId)) throw caseExists();
-      const job = await jobs.freeze(customerId, input.jobId);
+      const job = await jobs.freeze(userId, input.jobId);
+      const raisedBy = job.customerId === userId ? 'customer' : 'provider';
+      if (raisedBy !== party) throw wrongReason();
       const now = clock.now();
       const item = await cases.create({
         kind: 'dispute',
         jobId: job.id,
-        customerId,
+        customerId: job.customerId,
         providerId: job.providerId,
-        status: 'awaiting_provider',
+        status: party === 'customer' ? 'awaiting_provider' : 'awaiting_customer',
+        openedBy: party,
         reason: input.reason,
         description: input.description,
         amountKobo: null,
@@ -87,10 +101,32 @@ export class CaseService {
         respondBy: new Date(now.getTime() + RESPONSE_HOURS * 60 * 60 * 1000),
         createdAt: now,
       });
-      await this.attach(item, customerId, input.files);
-      await this.log(item, 'customer', customerId, 'dispute_opened', input.description);
+      await this.attach(item, userId, input.files);
+      await this.log(item, party, userId, 'dispute_opened', input.description);
       await this.announce(item);
       return item;
+    });
+  }
+
+  // Whoever raised a case can take it back until AskMico decides. A withdrawn dispute unfreezes the job.
+  async withdraw(userId: string, caseId: string, note: string | null): Promise<Case> {
+    const { db, cases, jobs, events, clock } = this.deps;
+    return db.transaction(async () => {
+      const item = await this.lockFor(userId, caseId, 'customer', 'provider');
+      if (visibleTo(item, userId) !== item.openedBy) throw notYourCase();
+      if (isClosed(item.status)) throw caseClosed();
+      if (item.kind === 'dispute') await jobs.unfreeze(item.jobId, { party: item.openedBy, userId });
+      const withdrawn = await cases.update(caseId, { status: 'withdrawn' }, clock.now());
+      await this.log(item, item.openedBy, userId, 'withdrawn', note);
+      await events.publish('disputes.withdrawn', {
+        caseId,
+        kind: item.kind,
+        jobId: item.jobId,
+        customerId: item.customerId,
+        providerId: item.providerId,
+        openedBy: item.openedBy,
+      });
+      return withdrawn;
     });
   }
 
@@ -117,6 +153,7 @@ export class CaseService {
         customerId,
         providerId: job.providerId,
         status: 'under_review',
+        openedBy: 'customer',
         reason: 'asked_for_extra_money',
         description: input.details,
         amountKobo: input.amountKobo,
@@ -132,23 +169,22 @@ export class CaseService {
     });
   }
 
-  async respond(
-    providerId: string,
-    caseId: string,
-    input: { response: string; files: string[] },
-  ): Promise<Case> {
+  // The side that didn't raise the dispute gives their account.
+  async respond(userId: string, caseId: string, input: { response: string; files: string[] }): Promise<Case> {
     const { db, cases, clock } = this.deps;
     return db.transaction(async () => {
-      const item = await this.lockFor(providerId, caseId, 'provider');
-      if (item.status === 'resolved') throw caseClosed();
+      const item = await this.lockFor(userId, caseId, 'customer', 'provider');
+      if (item.kind !== 'dispute' || visibleTo(item, userId) !== respondentOf(item))
+        throw new NotFoundError('Case');
+      if (isClosed(item.status)) throw caseClosed();
       if (item.providerResponse) throw alreadyResponded();
-      await this.attach(item, providerId, input.files);
+      await this.attach(item, userId, input.files);
       const updated = await cases.update(
         caseId,
         { status: 'under_review', providerResponse: input.response, respondedAt: clock.now() },
         clock.now(),
       );
-      await this.log(item, 'provider', providerId, 'provider_responded', input.response);
+      await this.log(item, respondentOf(item), userId, `${respondentOf(item)}_responded`, input.response);
       return updated;
     });
   }
@@ -157,7 +193,7 @@ export class CaseService {
   async addUpdate(userId: string, caseId: string, input: { note: string; files: string[] }): Promise<Case> {
     return this.deps.db.transaction(async () => {
       const item = await this.lockFor(userId, caseId, 'customer', 'provider');
-      if (item.status === 'resolved') throw caseClosed();
+      if (isClosed(item.status)) throw caseClosed();
       await this.attach(item, userId, input.files);
       await this.log(item, visibleTo(item, userId)!, userId, 'update', input.note);
       return item;
@@ -184,10 +220,10 @@ export class CaseService {
     return db.transaction(async () => {
       const item = await cases.lock(caseId);
       if (!item) throw new NotFoundError('Case');
-      if (item.status === 'resolved') throw caseClosed();
+      if (isClosed(item.status)) throw caseClosed();
       const allowed: readonly CaseOutcome[] = item.kind === 'dispute' ? DISPUTE_OUTCOMES : REPORT_OUTCOMES;
       if (!allowed.includes(input.outcome)) throw wrongOutcome();
-      if (item.status === 'awaiting_provider') throw caseNotReady();
+      if (AWAITING_RESPONSE.includes(item.status)) throw caseNotReady();
 
       let money: { providerKobo: Kobo; customerKobo: Kobo } | null = null;
       if (item.kind === 'dispute') {
@@ -258,10 +294,7 @@ export class CaseService {
       : this.deps.cases.list({ providerId: userId, kinds: ['dispute'] });
   }
 
-  listForAdmin(filter: {
-    kind?: 'dispute' | 'extra_money';
-    status?: 'awaiting_provider' | 'under_review' | 'resolved';
-  }) {
+  listForAdmin(filter: { kind?: 'dispute' | 'extra_money'; status?: CaseStatus }) {
     return this.deps.cases.list({
       kinds: filter.kind ? [filter.kind] : undefined,
       statuses: filter.status ? [filter.status] : undefined,
@@ -274,9 +307,9 @@ export class CaseService {
     for (const caseId of await cases.overdue(clock.now(), 50)) {
       await db.transaction(async () => {
         const item = await cases.lock(caseId);
-        if (item?.status !== 'awaiting_provider') return;
+        if (!item || !AWAITING_RESPONSE.includes(item.status)) return;
         await cases.update(caseId, { status: 'under_review' }, clock.now());
-        await this.log(item, 'system', null, 'provider_did_not_respond', null);
+        await this.log(item, 'system', null, `${respondentOf(item)}_did_not_respond`, null);
       });
     }
   }
@@ -318,6 +351,7 @@ export class CaseService {
     return this.deps.events.publish('disputes.opened', {
       caseId: item.id,
       kind: item.kind,
+      openedBy: item.openedBy,
       jobId: item.jobId,
       customerId: item.customerId,
       providerId: item.providerId,

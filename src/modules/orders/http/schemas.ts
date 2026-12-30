@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
 import { MAX_QUANTITY } from '../domain/order.js';
 
 const optional = (max: number) =>
@@ -18,15 +19,38 @@ export const cartLineSchema = z.object({
 });
 export const quantitySchema = z.object({ quantity: z.number().int().min(1).max(MAX_QUANTITY) });
 
-export const checkoutSchema = z.object({
-  vendorId: z.uuid(),
-  fulfilment: z.enum(['pickup', 'standard', 'same_day']),
-  addressId: z
-    .uuid()
-    .nullish()
-    .transform((value) => value ?? null),
-  note: optional(500),
-});
+// For delivery, send a saved addressId (customers) or the address itself. The receiver is optional, for when
+// someone else takes the delivery, like a site foreman.
+export const checkoutSchema = z
+  .object({
+    vendorId: z.uuid(),
+    fulfilment: z.enum(['pickup', 'standard', 'same_day']),
+    addressId: z
+      .uuid()
+      .nullish()
+      .transform((value) => value ?? null),
+    address: z
+      .object({
+        line: z.string().trim().min(3).max(200),
+        landmark: optional(120),
+        area: z.string().trim().min(2).max(80),
+        state: z.enum(NIGERIAN_STATES),
+      })
+      .nullish()
+      .transform((value) => value ?? null),
+    receiverName: optional(120),
+    receiverPhone: z
+      .string()
+      .trim()
+      .regex(/^(\+234|0)[789][01]\d{8}$/, 'Use a Nigerian mobile number.')
+      .nullish()
+      .transform((value) => (value ? value.replace(/^0/, '+234') : null)),
+    note: optional(500),
+  })
+  .refine((value) => !(value.addressId && value.address), {
+    message: 'Send a saved addressId or an address, not both.',
+    path: ['address'],
+  });
 
 const STATUSES = [
   'awaiting_payment',

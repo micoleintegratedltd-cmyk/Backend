@@ -37,9 +37,11 @@ function nextActions(
         ? ['propose_visit', 'cancel']
         : ['check_in', 'propose_visit', 'decline_visit', 'cancel'];
     case 'visited':
-      return customer ? ['cancel'] : ['report_visit', 'send_quote', 'keep_quote', 'cancel'];
+      return customer
+        ? ['set_materials_plan', 'cancel']
+        : ['report_visit', 'send_quote', 'keep_quote', 'plan_start', 'cancel'];
     case 'ready':
-      return customer ? ['cancel'] : ['set_tasks', 'start', 'cancel'];
+      return customer ? ['set_materials_plan', 'cancel'] : ['set_tasks', 'plan_start', 'start', 'cancel'];
     case 'in_progress':
       if (openChange) return ['respond_change'];
       return customer
@@ -270,6 +272,8 @@ export async function toJobView(ctx: JobsContext, job: Job, party: Party) {
         mine: visit.proposedBy === party,
       })),
     },
+    // How the customer is getting materials (shop or myself) and when the provider plans to start.
+    plan: { materials: job.materialsPlan, startsAt: job.plannedStartAt },
     tasks: tasks.map((task) => ({
       id: task.id,
       title: task.title,

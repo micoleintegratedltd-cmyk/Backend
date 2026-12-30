@@ -25,6 +25,7 @@ export interface VendorsApi {
     areas: string[];
     sameDayFeeKobo: number | null;
     standardFeeKobo: number | null;
+    vatRegistered: boolean;
   } | null>;
   // What a verification case needs to know about the store.
   verificationSubject(ownerId: string): Promise<{
@@ -101,6 +102,7 @@ export function createVendorsModule(deps: VendorsDependencies & { guards: AuthGu
             areas: vendor.deliveryAreas,
             sameDayFeeKobo: vendor.sameDayFeeKobo,
             standardFeeKobo: vendor.standardFeeKobo,
+            vatRegistered: vendor.vatRegistered,
           }
         : null;
     },

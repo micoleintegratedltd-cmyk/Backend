@@ -36,7 +36,8 @@ export interface JobsApi {
   // The job a provider took on for a project, if any.
   findForProject(projectId: string, providerId: string): Promise<JobSummary | null>;
   // The customer raised a dispute: the job stops and its money stays in escrow.
-  freeze(customerId: string, jobId: string): Promise<JobSummary>;
+  freeze(userId: string, jobId: string): Promise<JobSummary>;
+  unfreeze(jobId: string, actor: { party: 'customer' | 'provider'; userId: string }): Promise<JobSummary>;
   // Splits the job's escrow the way AskMico decided.
   settleDispute(
     jobId: string,
@@ -112,7 +113,8 @@ export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }
       const job = await services.context.jobs.findForProject(projectId, providerId);
       return job ? summary(job) : null;
     },
-    freeze: async (customerId, jobId) => summary(await services.work.freeze(customerId, jobId)),
+    freeze: async (userId, jobId) => summary(await services.work.freeze(userId, jobId)),
+    unfreeze: async (jobId, actor) => summary(await services.work.unfreeze(jobId, actor)),
     settleDispute: (jobId, decision) => services.work.settleDispute(jobId, decision),
     providerStats: (providerId, since) => services.context.jobs.providerStats(providerId, since),
     async workView(jobId) {

@@ -26,6 +26,8 @@ export interface Vendor {
   basePoint: GeoPoint | null;
   pickupHours: PickupHours[];
   offersPickup: boolean;
+  // Registered for VAT: prices include it and receipts show the 7.5% part.
+  vatRegistered: boolean;
   deliveryAreas: string[];
   sameDayFeeKobo: Kobo | null;
   standardFeeKobo: Kobo | null;

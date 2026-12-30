@@ -16,6 +16,7 @@ const toCase = (row: CaseRow): Case => ({
   customerId: row.customerId,
   providerId: row.providerId,
   status: row.status,
+  openedBy: row.openedBy,
   reason: row.reason,
   description: row.description,
   amountKobo: kobo(row.amountKobo),
@@ -98,14 +99,14 @@ export class PrismaCaseRepository implements CaseRepository {
 
   async openDisputeFor(jobId: string): Promise<Case | null> {
     const row = await this.db.client.disputeCase.findFirst({
-      where: { jobId, kind: 'dispute', status: { not: 'resolved' } },
+      where: { jobId, kind: 'dispute', status: { notIn: ['resolved', 'withdrawn'] } },
     });
     return row ? toCase(row) : null;
   }
 
   async overdue(now: Date, limit: number): Promise<string[]> {
     const rows = await this.db.client.disputeCase.findMany({
-      where: { status: 'awaiting_provider', respondBy: { lte: now } },
+      where: { status: { in: ['awaiting_provider', 'awaiting_customer'] }, respondBy: { lte: now } },
       orderBy: { respondBy: 'asc' },
       select: { id: true },
       take: limit,

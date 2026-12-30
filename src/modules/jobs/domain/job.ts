@@ -46,6 +46,26 @@ export type DisputeOutcome = 'release' | 'refund_minus_fare' | 'split';
 // How long the customer has to confirm finished work before the money is released anyway.
 export const CONFIRM_WINDOW_HOURS = 24;
 
+// How the customer is getting the materials: bought through the AskMico shop or on their own.
+export const MATERIALS_PLANS = ['shop', 'myself'] as const;
+export type MaterialsPlan = (typeof MATERIALS_PLANS)[number];
+
+// The customer can say how they are getting materials any time before the work is handed over.
+export const MATERIALS_PLAN_STATUSES: JobStatus[] = [
+  'quoted',
+  'awaiting_payment',
+  'scheduling',
+  'visit_booked',
+  'visited',
+  'revised_quoted',
+  'awaiting_top_up',
+  'ready',
+  'in_progress',
+];
+
+// The provider can set when the work will start once the visit is done and before work starts.
+export const START_PLAN_STATUSES: JobStatus[] = ['visited', 'revised_quoted', 'awaiting_top_up', 'ready'];
+
 // A change that adds more than this share of the agreed price is checked by AskMico first.
 export const CHANGE_REVIEW_PERCENT = 10;
 
@@ -75,6 +95,8 @@ export interface Job {
   visitFindings: string | null;
   visitExtraMaterials: string | null;
   team: TeamMember[];
+  materialsPlan: MaterialsPlan | null;
+  plannedStartAt: Date | null;
   startedAt: Date | null;
   completionRequestedAt: Date | null;
   completionNote: string | null;

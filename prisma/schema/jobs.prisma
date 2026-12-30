@@ -23,6 +23,16 @@ enum JobStatus {
   @@schema("jobs")
 }
 
+// How the customer is getting the materials, so the provider knows what to expect.
+enum MaterialsPlan {
+  // Buying them on the AskMico shop.
+  shop
+  // Buying them somewhere else.
+  myself
+
+  @@schema("jobs")
+}
+
 enum Party {
   customer
   provider
@@ -34,39 +44,42 @@ enum Party {
 
 // One artisan working on one project, from accepting the request to getting paid.
 model Job {
-  id                    String    @id @db.Uuid
-  projectId             String    @map("project_id") @db.Uuid
-  requestId             String    @unique @map("request_id") @db.Uuid
-  customerId            String    @map("customer_id") @db.Uuid
-  providerId            String    @map("provider_id") @db.Uuid
+  id                    String         @id @db.Uuid
+  projectId             String         @map("project_id") @db.Uuid
+  requestId             String         @unique @map("request_id") @db.Uuid
+  customerId            String         @map("customer_id") @db.Uuid
+  providerId            String         @map("provider_id") @db.Uuid
   title                 String
-  categoryId            String    @map("category_id") @db.Uuid
-  serviceId             String?   @map("service_id") @db.Uuid
-  status                JobStatus @default(quoting)
+  categoryId            String         @map("category_id") @db.Uuid
+  serviceId             String?        @map("service_id") @db.Uuid
+  status                JobStatus      @default(quoting)
   // What the customer has agreed to pay. Escrow is topped up to this.
-  agreedTotalKobo       BigInt?   @map("agreed_total_kobo")
+  agreedTotalKobo       BigInt?        @map("agreed_total_kobo")
   // A higher total that is waiting for the customer's top-up.
-  pendingTotalKobo      BigInt?   @map("pending_total_kobo")
+  pendingTotalKobo      BigInt?        @map("pending_total_kobo")
   // The artisan's transport fare from the accepted quote. It is theirs if the customer pulls out after paying.
-  transportKobo         BigInt?   @map("transport_kobo")
-  acceptedQuoteId       String?   @map("accepted_quote_id") @db.Uuid
-  visitStartsAt         DateTime? @map("visit_starts_at") @db.Timestamptz(6)
-  visitEndsAt           DateTime? @map("visit_ends_at") @db.Timestamptz(6)
-  visitCheckedInAt      DateTime? @map("visit_checked_in_at") @db.Timestamptz(6)
-  visitFindings         String?   @map("visit_findings")
-  visitExtraMaterials   String?   @map("visit_extra_materials")
+  transportKobo         BigInt?        @map("transport_kobo")
+  acceptedQuoteId       String?        @map("accepted_quote_id") @db.Uuid
+  visitStartsAt         DateTime?      @map("visit_starts_at") @db.Timestamptz(6)
+  visitEndsAt           DateTime?      @map("visit_ends_at") @db.Timestamptz(6)
+  visitCheckedInAt      DateTime?      @map("visit_checked_in_at") @db.Timestamptz(6)
+  visitFindings         String?        @map("visit_findings")
+  visitExtraMaterials   String?        @map("visit_extra_materials")
   // For agency jobs: the staff on it, first names only, as the customer sees them.
-  team                  Json      @default("[]")
-  startedAt             DateTime? @map("started_at") @db.Timestamptz(6)
-  completionRequestedAt DateTime? @map("completion_requested_at") @db.Timestamptz(6)
-  completionNote        String?   @map("completion_note")
-  confirmBy             DateTime? @map("confirm_by") @db.Timestamptz(6)
-  completedAt           DateTime? @map("completed_at") @db.Timestamptz(6)
-  cancelledAt           DateTime? @map("cancelled_at") @db.Timestamptz(6)
-  cancelledBy           Party?    @map("cancelled_by")
-  cancelReason          String?   @map("cancel_reason")
-  createdAt             DateTime  @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  team                  Json           @default("[]")
+  materialsPlan         MaterialsPlan? @map("materials_plan")
+  // When the provider plans to start the work, once the price is settled.
+  plannedStartAt        DateTime?      @map("planned_start_at") @db.Timestamptz(6)
+  startedAt             DateTime?      @map("started_at") @db.Timestamptz(6)
+  completionRequestedAt DateTime?      @map("completion_requested_at") @db.Timestamptz(6)
+  completionNote        String?        @map("completion_note")
+  confirmBy             DateTime?      @map("confirm_by") @db.Timestamptz(6)
+  completedAt           DateTime?      @map("completed_at") @db.Timestamptz(6)
+  cancelledAt           DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy           Party?         @map("cancelled_by")
+  cancelReason          String?        @map("cancel_reason")
+  createdAt             DateTime       @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([customerId, updatedAt(sort: Desc)])
   @@index([providerId, updatedAt(sort: Desc)])

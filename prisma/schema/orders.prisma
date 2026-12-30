@@ -43,38 +43,45 @@ enum Fulfilment {
 
 // One vendor's part of a checkout. Money is in kobo. The delivery address and rider phone are encrypted.
 model Order {
-  id                String      @id @db.Uuid
-  customerId        String      @map("customer_id") @db.Uuid
-  vendorId          String      @map("vendor_id") @db.Uuid
-  status            OrderStatus
-  fulfilment        Fulfilment
-  itemsKobo         BigInt      @map("items_kobo")
-  deliveryKobo      BigInt      @map("delivery_kobo")
-  totalKobo         BigInt      @map("total_kobo")
-  deliveryArea      String?     @map("delivery_area")
-  addressCipher     Bytes?      @map("address_cipher")
-  note              String?
-  paymentId         String?     @map("payment_id") @db.Uuid
-  holdUntil         DateTime?   @map("hold_until") @db.Timestamptz(6)
-  paidAt            DateTime?   @map("paid_at") @db.Timestamptz(6)
-  acceptBy          DateTime?   @map("accept_by") @db.Timestamptz(6)
-  acceptedAt        DateTime?   @map("accepted_at") @db.Timestamptz(6)
-  rejectReason      String?     @map("reject_reason")
-  readyAt           DateTime?   @map("ready_at") @db.Timestamptz(6)
-  dispatchedAt      DateTime?   @map("dispatched_at") @db.Timestamptz(6)
-  riderName         String?     @map("rider_name")
-  riderPhoneCipher  Bytes?      @map("rider_phone_cipher")
-  deliveredAt       DateTime?   @map("delivered_at") @db.Timestamptz(6)
-  confirmBy         DateTime?   @map("confirm_by") @db.Timestamptz(6)
-  completedAt       DateTime?   @map("completed_at") @db.Timestamptz(6)
-  cancelledAt       DateTime?   @map("cancelled_at") @db.Timestamptz(6)
-  cancelReason      String?     @map("cancel_reason")
+  id                  String      @id @db.Uuid
+  customerId          String      @map("customer_id") @db.Uuid
+  vendorId            String      @map("vendor_id") @db.Uuid
+  status              OrderStatus
+  fulfilment          Fulfilment
+  itemsKobo           BigInt      @map("items_kobo")
+  deliveryKobo        BigInt      @map("delivery_kobo")
+  totalKobo           BigInt      @map("total_kobo")
+  deliveryArea        String?     @map("delivery_area")
+  addressCipher       Bytes?      @map("address_cipher")
+  // Who takes the delivery, when it isn't the buyer.
+  receiverName        String?     @map("receiver_name")
+  receiverPhoneCipher Bytes?      @map("receiver_phone_cipher")
+  note                String?
+  // VAT inside the total, for stores registered for VAT. Prices already include it.
+  vatKobo             BigInt      @default(0) @map("vat_kobo")
+  // Given when the order is paid, like AMR-0000123.
+  receiptNumber       String?     @unique @map("receipt_number")
+  paymentId           String?     @map("payment_id") @db.Uuid
+  holdUntil           DateTime?   @map("hold_until") @db.Timestamptz(6)
+  paidAt              DateTime?   @map("paid_at") @db.Timestamptz(6)
+  acceptBy            DateTime?   @map("accept_by") @db.Timestamptz(6)
+  acceptedAt          DateTime?   @map("accepted_at") @db.Timestamptz(6)
+  rejectReason        String?     @map("reject_reason")
+  readyAt             DateTime?   @map("ready_at") @db.Timestamptz(6)
+  dispatchedAt        DateTime?   @map("dispatched_at") @db.Timestamptz(6)
+  riderName           String?     @map("rider_name")
+  riderPhoneCipher    Bytes?      @map("rider_phone_cipher")
+  deliveredAt         DateTime?   @map("delivered_at") @db.Timestamptz(6)
+  confirmBy           DateTime?   @map("confirm_by") @db.Timestamptz(6)
+  completedAt         DateTime?   @map("completed_at") @db.Timestamptz(6)
+  cancelledAt         DateTime?   @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason        String?     @map("cancel_reason")
   // After dispatch the customer can only ask to cancel; the vendor agrees or says no.
-  cancelRequestedAt DateTime?   @map("cancel_requested_at") @db.Timestamptz(6)
-  cancelRequestNote String?     @map("cancel_request_note")
-  createdAt         DateTime    @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
-  items             OrderItem[]
+  cancelRequestedAt   DateTime?   @map("cancel_requested_at") @db.Timestamptz(6)
+  cancelRequestNote   String?     @map("cancel_request_note")
+  createdAt           DateTime    @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  items               OrderItem[]
 
   @@index([customerId, createdAt(sort: Desc)])
   @@index([vendorId, status, createdAt(sort: Desc)])
@@ -82,6 +89,15 @@ model Order {
   @@index([status, confirmBy])
   @@index([status, holdUntil])
   @@map("orders")
+  @@schema("orders")
+}
+
+// Hands out receipt numbers one after another. It has a single row.
+model ReceiptCounter {
+  id   Int    @id @default(1)
+  last BigInt @default(0)
+
+  @@map("receipt_counter")
   @@schema("orders")
 }
 

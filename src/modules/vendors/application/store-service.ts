@@ -29,6 +29,7 @@ export interface StoreInput {
   basePoint?: GeoPoint | null;
   pickupHours?: PickupHours[];
   offersPickup?: boolean;
+  vatRegistered?: boolean;
   deliveryAreas?: string[];
   sameDayFeeKobo?: Kobo | null;
   standardFeeKobo?: Kobo | null;

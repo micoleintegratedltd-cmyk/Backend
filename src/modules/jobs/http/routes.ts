@@ -10,7 +10,7 @@ import * as schema from './schemas.js';
 // /jobs: the work between one customer and one provider, from the first quote to payment.
 export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   const router = Router();
-  const { jobs, quotes, visits, work, changes, earlyPayouts, context } = services;
+  const { jobs, quotes, visits, plans, work, changes, earlyPayouts, context } = services;
   const customer = guards.requireRole('customer');
   const provider = guards.requireProvider;
   router.use(guards.authenticate);
@@ -198,6 +198,23 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     const input = schema.visitReportSchema.parse(req.body);
     const userId = currentAuth(req).userId;
     await visits.report(userId, id, input);
+    await sendJob(res, userId, id);
+  });
+
+  // Getting ready for the work
+  router.put('/:id/materials-plan', customer, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { plan } = schema.materialsPlanSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await plans.setMaterialsPlan(userId, id, plan);
+    await sendJob(res, userId, id);
+  });
+
+  router.put('/:id/start', provider, async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { startsAt } = schema.startPlanSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await plans.planStart(userId, id, startsAt);
     await sendJob(res, userId, id);
   });
 
