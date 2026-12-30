@@ -78,7 +78,7 @@ export function businessRoutes(services: BusinessServices, guards: AuthGuards): 
     res.json({ data: await Promise.all(list.map((offering) => describeOffering(services, offering))) });
   });
 
-  router.post('/services', async (req, res) => {
+  router.post('/services', guards.unrestricted, async (req, res) => {
     const input = schema.newOfferingSchema.parse(req.body);
     const offering = await offerings.create(currentAuth(req).userId, input);
     res.status(201).json({ data: await describeOffering(services, offering) });

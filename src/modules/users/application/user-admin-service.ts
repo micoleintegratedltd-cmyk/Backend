@@ -1,39 +1,48 @@
 import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
-import { NotFoundError } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import type { ArtisansApi } from '../../artisans/index.js';
 import type { CustomersApi } from '../../customers/index.js';
-import type { Role } from '../../../shared/kernel/index.js';
-import type { IdentityApi, UserSummary } from '../../identity/index.js';
+import type { IdentityApi, UserListFilter, UserSummary } from '../../identity/index.js';
 import {
   accountInUse,
   accountNotActive,
   alreadyAdmin,
+  alreadyRestricted,
   alreadySuspended,
   notAdmin,
+  notAnAdminAccount,
   notOnYourself,
+  notRestricted,
   notSuspended,
 } from '../domain/errors.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export interface UserAdminDependencies {
   db: Database;
+  clock: Clock;
   identity: IdentityApi;
   customers: CustomersApi;
   artisans: ArtisansApi;
   decisions: DecisionLog;
 }
 
+export type AccountActivity =
+  | { kind: 'signed_in'; at: Date; device: string; ip: string; ended: boolean }
+  | { kind: 'admin_action'; at: Date; action: string; by: string | null; details: unknown };
+
 export interface AccountDetails {
   user: UserSummary;
   profiles: { customer: boolean; artisan: boolean };
 }
 
-// Lets admins find accounts, make or remove admins, suspend and delete accounts. Admins can't change their own
+// Lets admins find accounts, make or remove admins, suspend, restrict and delete accounts, and keep notes. Admins can't change their own
 // account, so there is always at least one admin left. Every change is signed into the decision log.
 export class UserAdminService {
   constructor(private readonly deps: UserAdminDependencies) {}
 
-  list(filter: { role?: Role; status?: 'pending_verification' | 'active' | 'suspended'; limit: number }) {
+  list(filter: UserListFilter) {
     return this.deps.identity.listUsers(filter);
   }
 
@@ -66,12 +75,87 @@ export class UserAdminService {
     return this.get(userId);
   }
 
-  async suspend(adminId: string, userId: string, reason: string): Promise<AccountDetails> {
-    await this.change(adminId, userId, 'users.suspended', { reason }, async ({ user }) => {
+  // Without days the suspension lasts until an admin lifts it; with them it lifts itself.
+  async suspend(adminId: string, userId: string, reason: string, days?: number): Promise<AccountDetails> {
+    const until = days ? new Date(this.deps.clock.now().getTime() + days * DAY_MS) : null;
+    const details = { reason, until: until?.toISOString() ?? null };
+    await this.change(adminId, userId, 'users.suspended', details, async ({ user }) => {
       if (user.status === 'suspended') throw alreadySuspended();
-      await this.deps.identity.setSuspended(userId, true);
+      await this.deps.identity.setSuspended(userId, true, until);
     });
     return this.get(userId);
+  }
+
+  // Read-only: they can sign in, see their work and be paid, but can't post, quote, start chats or take new
+  // work.
+  async restrict(adminId: string, userId: string, reason: string): Promise<AccountDetails> {
+    await this.change(adminId, userId, 'users.restricted', { reason }, async ({ user }) => {
+      if (user.restriction) throw alreadyRestricted();
+      await this.deps.identity.setRestricted(userId, reason);
+    });
+    return this.get(userId);
+  }
+
+  async unrestrict(adminId: string, userId: string): Promise<AccountDetails> {
+    await this.change(adminId, userId, 'users.unrestricted', {}, async ({ user }) => {
+      if (!user.restriction) throw notRestricted();
+      await this.deps.identity.setRestricted(userId, null);
+    });
+    return this.get(userId);
+  }
+
+  // Fixes another admin's name as it shows on their work.
+  async renameAdmin(adminId: string, userId: string, fullName: string): Promise<AccountDetails> {
+    await this.change(adminId, userId, 'users.admin_renamed', { fullName }, async ({ user }) => {
+      if (!user.roles.includes('admin')) throw notAnAdminAccount();
+      await this.deps.identity.renameUser(userId, fullName);
+    });
+    return this.get(userId);
+  }
+
+  async addNote(adminId: string, userId: string, body: string) {
+    await this.get(userId);
+    return this.deps.identity.addAdminNote(userId, adminId, body);
+  }
+
+  async notes(userId: string) {
+    await this.get(userId);
+    const notes = await this.deps.identity.adminNotes(userId);
+    const names = await this.names(notes.map((note) => note.authorId));
+    return notes.map((note) => ({ ...note, authorName: names.get(note.authorId) ?? null }));
+  }
+
+  // Sign-ins and what admins did to the account, newest first.
+  async activity(userId: string): Promise<AccountActivity[]> {
+    await this.get(userId);
+    const [signIns, decisions] = await Promise.all([
+      this.deps.identity.signIns(userId),
+      this.deps.decisions.list({ subjectId: userId, limit: 50 }),
+    ]);
+    const names = await this.names(decisions.map((decision) => decision.adminId));
+    const items: AccountActivity[] = [
+      ...signIns.map((signIn) => ({
+        kind: 'signed_in' as const,
+        at: signIn.at,
+        device: signIn.userAgent,
+        ip: signIn.ip,
+        ended: signIn.revokedAt !== null,
+      })),
+      ...decisions.map((decision) => ({
+        kind: 'admin_action' as const,
+        at: decision.createdAt,
+        action: decision.action,
+        by: names.get(decision.adminId) ?? null,
+        details: decision.details,
+      })),
+    ];
+    return items.sort((a, b) => b.at.getTime() - a.at.getTime());
+  }
+
+  private async names(userIds: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(userIds)];
+    const users = await Promise.all(unique.map((id) => this.deps.identity.getUser(id)));
+    return new Map(users.flatMap((user) => (user ? [[user.id, user.fullName] as const] : [])));
   }
 
   async reactivate(adminId: string, userId: string): Promise<AccountDetails> {

@@ -2,7 +2,8 @@ import type { Database } from '../../../shared/database/index.js';
 import type { Prisma } from '../../../shared/database/index.js';
 import { Email } from '../domain/email.js';
 import { PhoneNumber } from '../domain/phone-number.js';
-import type { UserRepository } from '../domain/repositories.js';
+import { olderThan } from '../../../shared/kernel/index.js';
+import type { UserListFilter, UserRepository } from '../domain/repositories.js';
 import type { Role } from '../domain/roles.js';
 import { User } from '../domain/user.js';
 import type { ContactCrypto } from './encrypted-contact.js';
@@ -23,15 +24,26 @@ export class PrismaUserRepository implements UserRepository {
     return row ? this.toDomain(row) : null;
   }
 
-  async list(filter: { role?: Role; status?: User['status']; limit: number }): Promise<User[]> {
+  async list(filter: UserListFilter): Promise<User[]> {
     const rows = await this.db.client.user.findMany({
       where: {
         status: filter.status ?? { not: 'deleted' },
         ...(filter.role ? { roles: { some: { role: filter.role } } } : {}),
+        ...(filter.restricted ? { restrictedAt: { not: null } } : {}),
+        ...olderThan(filter.before),
       },
       include: { roles: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: filter.limit,
+    });
+    return rows.map((row) => this.toDomain(row));
+  }
+
+  async suspensionsEnded(now: Date): Promise<User[]> {
+    const rows = await this.db.client.user.findMany({
+      where: { status: 'suspended', suspendedUntil: { lte: now } },
+      include: { roles: true },
+      take: 100,
     });
     return rows.map((row) => this.toDomain(row));
   }
@@ -106,6 +118,9 @@ export class PrismaUserRepository implements UserRepository {
       failedLoginCount: user.failedLoginCount,
       lockedUntil: user.lockedUntil,
       marketingOptIn: user.marketingOptIn,
+      suspendedUntil: user.suspendedUntil,
+      restrictedAt: user.restrictedAt,
+      restrictionReason: user.restrictionReason,
     };
   }
 
@@ -124,6 +139,9 @@ export class PrismaUserRepository implements UserRepository {
       failedLoginCount: row.failedLoginCount,
       lockedUntil: row.lockedUntil,
       marketingOptIn: row.marketingOptIn,
+      suspendedUntil: row.suspendedUntil,
+      restrictedAt: row.restrictedAt,
+      restrictionReason: row.restrictionReason,
       createdAt: row.createdAt,
     });
   }

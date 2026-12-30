@@ -27,7 +27,7 @@ export function projectRoutes(services: ProjectsServices, guards: AuthGuards): R
     res.status(201).json({ data: await projects.beginUpload(currentAuth(req).userId, input) });
   });
 
-  router.post('/', async (req, res) => {
+  router.post('/', guards.unrestricted, async (req, res) => {
     const input = schema.createProjectSchema.parse(req.body);
     const project = await projects.create(currentAuth(req).userId, input);
     res.status(201).json({ data: await toProjectView(views, project) });

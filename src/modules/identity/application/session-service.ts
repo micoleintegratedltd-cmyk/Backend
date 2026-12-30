@@ -79,7 +79,12 @@ export class SessionService {
       sessionId: session.id,
       familyId: session.familyId,
       role: session.activeRole,
+      restricted: session.userRestricted,
     };
+  }
+
+  recentSignIns(userId: string, limit: number) {
+    return this.sessions.recentSignIns(userId, limit);
   }
 
   // Trades a refresh token for a new token pair. If someone reuses a refresh token that was already traded,

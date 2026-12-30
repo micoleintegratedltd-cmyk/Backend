@@ -1,6 +1,6 @@
 import type { StoredBytes as Bytes } from '../../../shared/crypto/index.js';
-import type { Database } from '../../../shared/database/index.js';
-import type { NewSession, SessionRecord, SessionRepository } from '../domain/repositories.js';
+import type { Database, Prisma } from '../../../shared/database/index.js';
+import type { NewSession, SessionRecord, SessionRepository, SignIn } from '../domain/repositories.js';
 import type { Role } from '../domain/roles.js';
 
 const select = {
@@ -13,7 +13,7 @@ const select = {
   rotatedAt: true,
   revokedAt: true,
   lastUsedAt: true,
-  user: { select: { status: true } },
+  user: { select: { status: true, restrictedAt: true } },
 } as const;
 
 export class PrismaSessionRepository implements SessionRepository {
@@ -25,12 +25,12 @@ export class PrismaSessionRepository implements SessionRepository {
 
   async findByAccessHash(hash: Bytes): Promise<SessionRecord | null> {
     const row = await this.db.client.session.findUnique({ where: { accessTokenHash: hash }, select });
-    return row ? { ...row, userStatus: row.user.status } : null;
+    return row ? this.toRecord(row) : null;
   }
 
   async findByRefreshHash(hash: Bytes): Promise<SessionRecord | null> {
     const row = await this.db.client.session.findUnique({ where: { refreshTokenHash: hash }, select });
-    return row ? { ...row, userStatus: row.user.status } : null;
+    return row ? this.toRecord(row) : null;
   }
 
   async markRotated(id: string, at: Date): Promise<boolean> {
@@ -69,4 +69,25 @@ export class PrismaSessionRepository implements SessionRepository {
       data: { revokedAt: at, revokeReason: reason },
     });
   }
+
+  async recentSignIns(userId: string, limit: number): Promise<SignIn[]> {
+    const rows = await this.db.client.session.findMany({
+      where: { userId },
+      select: { createdAt: true, ip: true, userAgent: true, revokedAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+    return rows.map((row) => ({
+      at: row.createdAt,
+      ip: row.ip,
+      userAgent: row.userAgent,
+      revokedAt: row.revokedAt,
+    }));
+  }
+
+  private toRecord({ user, ...row }: SessionRow): SessionRecord {
+    return { ...row, userStatus: user.status, userRestricted: user.restrictedAt !== null };
+  }
 }
+
+type SessionRow = Prisma.SessionGetPayload<{ select: typeof select }>;

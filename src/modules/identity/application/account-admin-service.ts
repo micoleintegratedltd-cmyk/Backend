@@ -1,6 +1,6 @@
 import type { EventBus } from '../../../shared/events/index.js';
-import { NotFoundError } from '../../../shared/kernel/index.js';
-import type { UserRepository } from '../domain/repositories.js';
+import { newId, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import type { AdminNote, AdminNoteRepository, UserRepository } from '../domain/repositories.js';
 import type { User } from '../domain/user.js';
 import type { SessionService } from './session-service.js';
 
@@ -10,8 +10,10 @@ export class AccountAdminService {
   constructor(
     private readonly deps: {
       users: UserRepository;
+      notes: AdminNoteRepository;
       sessions: SessionService;
       events: EventBus;
+      clock: Clock;
     },
   ) {}
 
@@ -42,11 +44,12 @@ export class AccountAdminService {
     await sessions.logoutEverywhere(userId, 'staff_removed');
   }
 
-  async setSuspended(userId: string, suspended: boolean): Promise<void> {
+  // A suspension can have an end date, after which it lifts itself.
+  async setSuspended(userId: string, suspended: boolean, until: Date | null = null): Promise<void> {
     const { users, sessions } = this.deps;
     const user = await this.load(userId);
     if (suspended) {
-      user.suspend();
+      user.suspend(until);
       await users.save(user);
       await sessions.logoutEverywhere(userId, 'suspended');
     } else {
@@ -54,6 +57,41 @@ export class AccountAdminService {
       await users.save(user);
     }
     await this.deps.events.publish('identity.account_status_changed', { userId });
+  }
+
+  // Read-only, or back to normal when the reason is null. Restricted people stay signed in.
+  async setRestricted(userId: string, reason: string | null): Promise<void> {
+    const user = await this.load(userId);
+    if (reason) user.restrict(reason, this.deps.clock.now());
+    else user.unrestrict();
+    await this.deps.users.save(user);
+  }
+
+  async addNote(userId: string, authorId: string, body: string): Promise<AdminNote> {
+    await this.load(userId);
+    const note = { id: newId(), userId, authorId, body, createdAt: this.deps.clock.now() };
+    await this.deps.notes.add(note);
+    return note;
+  }
+
+  notes(userId: string, limit = 100): Promise<AdminNote[]> {
+    return this.deps.notes.list(userId, limit);
+  }
+
+  signIns(userId: string, limit = 20) {
+    return this.deps.sessions.recentSignIns(userId, limit);
+  }
+
+  // Lifts suspensions whose end date has passed. Returns how many.
+  async liftEndedSuspensions(): Promise<number> {
+    const { users, events, clock } = this.deps;
+    const ended = await users.suspensionsEnded(clock.now());
+    for (const user of ended) {
+      user.reactivate();
+      await users.save(user);
+      await events.publish('identity.account_status_changed', { userId: user.id });
+    }
+    return ended.length;
   }
 
   async delete(userId: string): Promise<void> {

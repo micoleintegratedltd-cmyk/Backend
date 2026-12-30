@@ -6,6 +6,7 @@ import {
   type Role,
 } from '../../../shared/kernel/index.js';
 import type { SessionService } from '../application/session-service.js';
+import { accountRestricted } from '../domain/errors.js';
 
 export interface AuthGuards {
   authenticate: RequestHandler;
@@ -13,6 +14,8 @@ export interface AuthGuards {
   requireRole(...roles: Role[]): RequestHandler;
   // An artisan, a sole business or an agency.
   requireProvider: RequestHandler;
+  // Refuses read-only accounts: posting, quoting, starting chats and taking new work.
+  unrestricted: RequestHandler;
 }
 
 const bearer = (header: string | undefined): string | null => {
@@ -56,5 +59,11 @@ export function createAuthGuards(sessions: SessionService): AuthGuards {
     next();
   };
 
-  return { authenticate, optionalAuth, requireRole, requireProvider };
+  const unrestricted: RequestHandler = (req, _res, next) => {
+    if (!req.auth) throw new UnauthorizedError();
+    if (req.auth.restricted) throw accountRestricted();
+    next();
+  };
+
+  return { authenticate, optionalAuth, requireRole, requireProvider, unrestricted };
 }

@@ -16,6 +16,7 @@ import {
   PrismaTwoStepRepository,
 } from '../infrastructure/prisma-account-repositories.js';
 import { PrismaSessionRepository } from '../infrastructure/prisma-session-repository.js';
+import { PrismaAdminNoteRepository } from '../infrastructure/prisma-admin-note-repository.js';
 import {
   PrismaLoginChallengeRepository,
   PrismaPasswordHistoryRepository,
@@ -169,6 +170,12 @@ export function createIdentityServices(deps: IdentityDependencies): IdentityServ
       supportEmail: deps.supportEmail,
       logger,
     }),
-    accountAdmin: new AccountAdminService({ users, sessions, events }),
+    accountAdmin: new AccountAdminService({
+      users,
+      notes: new PrismaAdminNoteRepository(db, crypto.cipher),
+      sessions,
+      events,
+      clock,
+    }),
   };
 }

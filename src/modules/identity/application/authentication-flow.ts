@@ -87,7 +87,7 @@ export class AuthenticationFlow {
     meta: RequestMeta,
   ): Promise<LoginResult> {
     if (user.status === 'pending_verification') throw emailNotVerified();
-    if (user.status !== 'active') throw accountSuspended();
+    if (user.status !== 'active') throw accountSuspended(user.suspendedUntil);
     const role = this.resolveRole(user, requestedRole);
 
     const settings = await this.deps.twoStep.get(user.id);

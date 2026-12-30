@@ -63,6 +63,12 @@ model User {
   failedLoginCount  Int        @default(0) @map("failed_login_count")
   lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(6)
   marketingOptIn    Boolean    @default(false) @map("marketing_opt_in")
+  // A suspension with an end date lifts itself then; without one it lasts until admin lifts it.
+  suspendedUntil    DateTime?  @map("suspended_until") @db.Timestamptz(6)
+  // Read-only: the person can sign in, see their work and be paid, but can't post, quote, start chats or take
+  // new work.
+  restrictedAt      DateTime?  @map("restricted_at") @db.Timestamptz(6)
+  restrictionReason String?    @map("restriction_reason")
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -78,6 +84,7 @@ model User {
   documentViews     LegalDocumentView[]
   acceptances       LegalAcceptance[]
   supportMessages   SupportMessage[]
+  adminNotes        AdminNote[]
 
   @@unique([phoneIndex], map: "users_verified_phone_unique", where: raw("phone_verified_at IS NOT NULL"))
   @@map("users")
@@ -312,5 +319,19 @@ model SupportMessage {
 
   @@index([status, createdAt])
   @@map("support_messages")
+  @@schema("identity")
+}
+
+// Notes admins keep about an account, never shown to the person. The text is encrypted.
+model AdminNote {
+  id         String   @id @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  bodyCipher Bytes    @map("body_cipher")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("admin_notes")
   @@schema("identity")
 }

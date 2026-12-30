@@ -12,6 +12,7 @@ export interface UserView {
   marketingOptIn: boolean;
   passwordSet: boolean;
   passwordChangedAt: string | null;
+  readOnly: boolean;
   createdAt: string;
 }
 
@@ -27,5 +28,7 @@ export const toUserView = (user: User): UserView => ({
   marketingOptIn: user.marketingOptIn,
   passwordSet: user.passwordHash !== null,
   passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
+  // Read-only accounts can look but not post, quote, start chats or take new work.
+  readOnly: user.restrictedAt !== null,
   createdAt: user.createdAt.toISOString(),
 });

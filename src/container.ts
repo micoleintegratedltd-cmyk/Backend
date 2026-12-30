@@ -453,6 +453,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
 
   const users = createUsersModule({
     db,
+    clock,
     decisions,
     guards: identity.guards,
     identity: identity.api,
@@ -520,6 +521,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       { path: '/docs', router: apiDocsRoutes() },
     ],
     sweep: async () => {
+      await identity.sweep();
       await jobs.sweep();
       await disputes.sweep();
       await payments.sweep();

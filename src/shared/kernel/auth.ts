@@ -29,4 +29,6 @@ export interface AuthContext {
   sessionId: string;
   familyId: string;
   role: Role | null;
+  // Read-only accounts can look but not post, quote, start chats or take new work.
+  restricted: boolean;
 }

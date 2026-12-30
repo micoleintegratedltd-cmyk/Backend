@@ -21,6 +21,9 @@ export interface UserProps {
   failedLoginCount: number;
   lockedUntil: Date | null;
   marketingOptIn: boolean;
+  suspendedUntil: Date | null;
+  restrictedAt: Date | null;
+  restrictionReason: string | null;
   createdAt: Date;
 }
 
@@ -52,6 +55,9 @@ export class User {
       failedLoginCount: 0,
       lockedUntil: null,
       marketingOptIn: false,
+      suspendedUntil: null,
+      restrictedAt: null,
+      restrictionReason: null,
       createdAt: input.now,
     });
   }
@@ -102,6 +108,15 @@ export class User {
   get createdAt() {
     return this.props.createdAt;
   }
+  get suspendedUntil() {
+    return this.props.suspendedUntil;
+  }
+  get restrictedAt() {
+    return this.props.restrictedAt;
+  }
+  get restrictionReason() {
+    return this.props.restrictionReason;
+  }
 
   get isPhoneVerified(): boolean {
     return this.props.phone !== null && this.props.phoneVerifiedAt !== null;
@@ -123,14 +138,37 @@ export class User {
     this.props.roles = this.props.roles.filter((held) => held !== role);
   }
 
-  // Stops the account from signing in. Its sessions are ended separately.
-  suspend(): void {
+  // Stops the account from signing in, until the given time or until admin lifts it. Its sessions are ended
+  // separately.
+  suspend(until: Date | null = null): void {
     this.props.status = 'suspended';
+    this.props.suspendedUntil = until;
   }
 
   // Lets a suspended account sign in again. One whose email was never verified goes back to waiting for that.
   reactivate(): void {
     this.props.status = this.props.emailVerifiedAt ? 'active' : 'pending_verification';
+    this.props.suspendedUntil = null;
+  }
+
+  // A suspension with an end date that has passed.
+  suspensionOver(now: Date): boolean {
+    return (
+      this.props.status === 'suspended' &&
+      this.props.suspendedUntil !== null &&
+      this.props.suspendedUntil <= now
+    );
+  }
+
+  // Read-only until admin lifts it.
+  restrict(reason: string, now: Date): void {
+    this.props.restrictedAt = now;
+    this.props.restrictionReason = reason;
+  }
+
+  unrestrict(): void {
+    this.props.restrictedAt = null;
+    this.props.restrictionReason = null;
   }
 
   isLocked(now: Date): boolean {

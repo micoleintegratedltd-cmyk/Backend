@@ -28,7 +28,7 @@ export function conversationRoutes(
     res.json({ data: await Promise.all(list.map((item) => toConversationView(identity, item, userId))) });
   });
 
-  router.post('/', async (req, res) => {
+  router.post('/', guards.unrestricted, async (req, res) => {
     const auth = currentAuth(req);
     const input = schema.openSchema.parse(req.body);
     // Buyers start shop chats, customers or providers getting materials; vendors only reply.

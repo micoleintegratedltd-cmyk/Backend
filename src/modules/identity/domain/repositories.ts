@@ -1,13 +1,24 @@
 import type { StoredBytes as Bytes } from '../../../shared/crypto/index.js';
+import type { PageCursor } from '../../../shared/kernel/index.js';
 import type { Email } from './email.js';
 import type { PhoneNumber } from './phone-number.js';
 import type { Role } from './roles.js';
 import type { User } from './user.js';
 
+export interface UserListFilter {
+  role?: Role;
+  status?: User['status'];
+  restricted?: boolean;
+  before?: PageCursor;
+  limit: number;
+}
+
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
-  // Accounts for the admin list, newest first, optionally of one role or status.
-  list(filter: { role?: Role; status?: User['status']; limit: number }): Promise<User[]>;
+  // Accounts for the admin list, newest first, optionally of one role or status, or only restricted ones.
+  list(filter: UserListFilter): Promise<User[]>;
+  // Suspended accounts whose end date has passed.
+  suspensionsEnded(now: Date): Promise<User[]>;
   // How many active accounts hold each role.
   countByRole(): Promise<Map<Role, number>>;
   findByEmail(email: Email): Promise<User | null>;
@@ -31,6 +42,15 @@ export interface SessionRecord {
   revokedAt: Date | null;
   lastUsedAt: Date;
   userStatus: string;
+  userRestricted: boolean;
+}
+
+// A sign-in, for admin's view of an account's activity.
+export interface SignIn {
+  at: Date;
+  ip: string;
+  userAgent: string;
+  revokedAt: Date | null;
 }
 
 export interface NewSession {
@@ -57,6 +77,22 @@ export interface SessionRepository {
   revoke(id: string, reason: string, at: Date): Promise<void>;
   revokeFamily(familyId: string, reason: string, at: Date): Promise<void>;
   revokeAllForUser(userId: string, reason: string, at: Date, keepFamilyId?: string): Promise<void>;
+  // The account's latest sign-ins, newest first.
+  recentSignIns(userId: string, limit: number): Promise<SignIn[]>;
+}
+
+export interface AdminNote {
+  id: string;
+  userId: string;
+  authorId: string;
+  body: string;
+  createdAt: Date;
+}
+
+export interface AdminNoteRepository {
+  add(note: AdminNote): Promise<void>;
+  // Newest first.
+  list(userId: string, limit: number): Promise<AdminNote[]>;
 }
 
 export type CodePurpose = 'email_verification' | 'phone_verification' | 'password_setup';

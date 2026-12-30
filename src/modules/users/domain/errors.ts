@@ -15,6 +15,14 @@ export const alreadySuspended = () =>
 
 export const notSuspended = () => new ConflictError('not_suspended', 'This account is not suspended.');
 
+export const alreadyRestricted = () =>
+  new ConflictError('already_restricted', 'This account is already read-only.');
+
+export const notRestricted = () => new ConflictError('not_restricted', 'This account is not read-only.');
+
+export const notAnAdminAccount = () =>
+  new ConflictError('not_admin', "Only an admin's name can be changed here.");
+
 export const accountInUse = () =>
   new ConflictError(
     'account_in_use',

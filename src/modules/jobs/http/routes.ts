@@ -71,7 +71,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     res.json({ data: await services.dashboard.forUser(auth.userId, party) });
   });
 
-  router.post('/', provider, async (req, res) => {
+  router.post('/', provider, guards.unrestricted, async (req, res) => {
     const { requestId } = schema.openJobSchema.parse(req.body);
     const userId = currentAuth(req).userId;
     const job = await jobs.open(userId, requestId);
@@ -100,7 +100,7 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   });
 
   // Quotes
-  router.post('/:id/quotes', provider, async (req, res) => {
+  router.post('/:id/quotes', provider, guards.unrestricted, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.quoteSchema.parse(req.body);
     const userId = currentAuth(req).userId;

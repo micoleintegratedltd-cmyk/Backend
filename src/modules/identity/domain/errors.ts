@@ -15,8 +15,19 @@ export const accountLocked = (until: Date) =>
 export const emailNotVerified = () =>
   new ForbiddenError('email_not_verified', 'Verify your email to log in. We can send you a new code.');
 
-export const accountSuspended = () =>
-  new ForbiddenError('account_suspended', 'This account is suspended. Contact support for help.');
+export const accountSuspended = (until: Date | null = null) =>
+  new ForbiddenError(
+    'account_suspended',
+    until
+      ? `This account is suspended until ${until.toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' })}. Contact support for help.`
+      : 'This account is suspended. Contact support for help.',
+  );
+
+export const accountRestricted = () =>
+  new ForbiddenError(
+    'account_restricted',
+    'Your account is read-only for now. You can still see your work and get paid. Contact support for help.',
+  );
 
 export const emailTaken = () =>
   new ConflictError('email_taken', 'An account with this email already exists.');

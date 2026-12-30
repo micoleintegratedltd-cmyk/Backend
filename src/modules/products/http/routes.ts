@@ -31,7 +31,7 @@ export function vendorProductRoutes(services: ProductsServices, guards: AuthGuar
     res.json({ data: toProductSummary(counts, [...out, ...low]) });
   });
 
-  router.post('/', async (req, res) => {
+  router.post('/', guards.unrestricted, async (req, res) => {
     const input = schema.createSchema.parse(req.body);
     res.status(201).json({ data: await view(await products.create(me(req), input)) });
   });

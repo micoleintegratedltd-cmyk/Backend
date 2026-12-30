@@ -104,7 +104,10 @@ describe('admin users', () => {
 
     expect(await decisions(person.userId)).toEqual([
       expect.objectContaining({ action: 'users.reactivated' }),
-      expect.objectContaining({ action: 'users.suspended', details: { reason: 'Reported for fraud' } }),
+      expect.objectContaining({
+        action: 'users.suspended',
+        details: { reason: 'Reported for fraud', until: null },
+      }),
     ]);
   });
 
