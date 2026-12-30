@@ -1,3 +1,4 @@
+import type { Logger } from 'pino';
 import { renderEmail, type Mailer } from '../mail/index.js';
 import { smsUnavailable, type SmsMessage, type SmsSender } from './sms-sender.js';
 
@@ -7,6 +8,7 @@ export class EmailSmsSender implements SmsSender {
   constructor(
     private readonly mailer: Mailer,
     private readonly emailOf: (userId: string) => Promise<string | null>,
+    private readonly logger: Logger,
   ) {}
 
   async send(message: SmsMessage): Promise<void> {
@@ -14,12 +16,17 @@ export class EmailSmsSender implements SmsSender {
     const email = await this.emailOf(message.userId);
     if (!email) throw smsUnavailable();
     const intro = `This would have been a text message to ${message.to}.`;
-    await this.mailer.send({
-      to: email,
-      subject: 'Your AskMico text message code',
-      text: `${intro}\n\n${message.body}`,
-      html: renderEmail('Your text message code', [intro, message.body]),
-      tag: 'sms_by_email',
-    });
+    try {
+      await this.mailer.send({
+        to: email,
+        subject: 'Your AskMico text message code',
+        text: `${intro}\n\n${message.body}`,
+        html: renderEmail('Your text message code', [intro, message.body]),
+        tag: 'sms_by_email',
+      });
+    } catch (err) {
+      this.logger.error({ err }, 'could not email the text message code');
+      throw smsUnavailable();
+    }
   }
 }

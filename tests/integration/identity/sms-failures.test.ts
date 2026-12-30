@@ -1,3 +1,4 @@
+import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmailSmsSender } from '../../../src/shared/sms/index.js';
 import { InMemoryMailer } from '../../doubles/in-memory-mailer.js';
@@ -62,8 +63,10 @@ describe('when a text message cannot be sent', () => {
 describe('sending codes by email on a test server', () => {
   it('emails codes to the account and drops notices', async () => {
     const mailer = new InMemoryMailer();
-    const sender = new EmailSmsSender(mailer, (userId) =>
-      Promise.resolve(userId === 'u1' ? 'ada@example.com' : null),
+    const sender = new EmailSmsSender(
+      mailer,
+      (userId) => Promise.resolve(userId === 'u1' ? 'ada@example.com' : null),
+      pino({ level: 'silent' }),
     );
 
     await sender.send({ to: '+2348030000000', body: 'Your code is 123456', userId: 'u1', kind: 'code' });
@@ -74,6 +77,16 @@ describe('sending codes by email on a test server', () => {
     expect(mailer.sent[0]!.text).toContain('123456');
     await expect(
       sender.send({ to: '+2348030000000', body: 'Your code is 1', userId: 'nobody', kind: 'code' }),
+    ).rejects.toMatchObject({ code: 'sms_unavailable' });
+
+    // An email the mail service refuses is the same as a text that can't be sent.
+    const refusing = new EmailSmsSender(
+      { send: () => Promise.reject(new Error('Resend rejected the email')) },
+      () => Promise.resolve('ada@example.com'),
+      pino({ level: 'silent' }),
+    );
+    await expect(
+      refusing.send({ to: '+2348030000000', body: 'Your code is 1', userId: 'u1', kind: 'code' }),
     ).rejects.toMatchObject({ code: 'sms_unavailable' });
   });
 });

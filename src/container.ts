@@ -166,7 +166,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     sms = from ? new TwilioSmsSender({ ...smsConfig, from }, logger) : new NoNoticeSms();
     textCodes = new TwilioVerifyCodes(smsConfig, logger);
   } else {
-    sms = new EmailSmsSender(mailer, (userId) => emailOf(userId));
+    sms = new EmailSmsSender(mailer, (userId) => emailOf(userId), logger);
     textCodes = new TextedCodes(sms);
   }
   const google = overrides.google ?? new GoogleAuthLibraryVerifier(config.google.clientIds);
