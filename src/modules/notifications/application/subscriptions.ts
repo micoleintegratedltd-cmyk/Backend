@@ -322,6 +322,48 @@ export function subscribeNotifications(deps: {
       return list;
     }),
   );
+  // An admin given a case, a side asked for evidence, or a provider contacted, warned or suspended over a report.
+  events.subscribe('disputes.admin_action', (event) =>
+    notifier.later(() => {
+      const data = { jobId: event.jobId, caseId: event.caseId };
+      const date = event.until?.toLocaleDateString('en-NG', {
+        day: 'numeric',
+        month: 'long',
+        timeZone: 'Africa/Lagos',
+      });
+      const send = (type: string, title: string, body: string, channels: Channel[] = ['email']) => [
+        draft(event.recipientId, event.as, type, title, body, data, channels),
+      ];
+      switch (event.type) {
+        case 'owner_assigned':
+          return send(
+            'case_assigned',
+            'Case assigned to you',
+            'A dispute or report was given to you to look after.',
+            [],
+          );
+        case 'evidence_requested':
+          return send(
+            'evidence_requested',
+            'AskMico needs more evidence',
+            `${event.message ?? ''} Add it to the case in the app by ${date}.`.trim(),
+            ['email', 'sms'],
+          );
+        case 'provider_contacted':
+          return send('askmico_message', 'A message from AskMico', event.message ?? '');
+        case 'warned':
+          return send('askmico_warning', 'A warning from AskMico', event.message ?? '', ['email', 'sms']);
+        case 'suspended':
+          return send(
+            'account_suspended',
+            'Your account is suspended',
+            `Your AskMico account is suspended until ${date}: ${event.message ?? ''}`,
+            ['email', 'sms'],
+          );
+      }
+    }),
+  );
+
   events.subscribe('subscriptions.activity', (event) =>
     notifier.later(async () => {
       const plan = event.plan === 'plus' ? 'Business Plus' : 'Business Premium';

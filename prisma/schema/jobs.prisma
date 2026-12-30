@@ -82,6 +82,10 @@ model Job {
   escalatedAt           DateTime?      @map("escalated_at") @db.Timestamptz(6)
   escalatedBy           String?        @map("escalated_by") @db.Uuid
   escalationReason      String?        @map("escalation_reason")
+  // An admin paused the job: neither side can move it on and escrow stays held until it is resumed.
+  pausedAt              DateTime?      @map("paused_at") @db.Timestamptz(6)
+  pausedBy              String?        @map("paused_by") @db.Uuid
+  pauseReason           String?        @map("pause_reason")
   createdAt             DateTime       @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   adminNotes            JobAdminNote[]
@@ -279,6 +283,8 @@ model ChangeRequest {
   followUpNote      String?      @map("follow_up_note")
   followUpAt        DateTime?    @map("follow_up_at") @db.Timestamptz(6)
   heldOutcome       String?      @map("held_outcome")
+  // What the artisan got from the held money when AskMico split it; the customer got the rest back.
+  heldProviderKobo  BigInt?      @map("held_provider_kobo")
   settledBy         String?      @map("settled_by") @db.Uuid
   settledAt         DateTime?    @map("settled_at") @db.Timestamptz(6)
   respondedAt       DateTime?    @map("responded_at") @db.Timestamptz(6)

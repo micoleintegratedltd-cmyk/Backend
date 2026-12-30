@@ -2,7 +2,18 @@ import { toBytes } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import { fromBigInt, newId, olderThan, type PageCursor } from '../../../shared/kernel/index.js';
 import type { DisputeCase as CaseRow, Prisma } from '../../../generated/prisma/client.js';
-import type { AskedVia, Case, CaseActor, CaseEvent, CaseFile, CaseKind, CaseStatus } from '../domain/case.js';
+import type {
+  AskedVia,
+  Case,
+  CaseActor,
+  CaseEvent,
+  CaseFile,
+  CaseKind,
+  CaseParty,
+  CaseStatus,
+  DecisionAction,
+  EvidenceRequest,
+} from '../domain/case.js';
 import type { CaseChanges, CaseRepository, NewCase } from '../domain/repositories.js';
 
 const kobo = (value: bigint | null) => (value === null ? null : fromBigInt(value));
@@ -31,6 +42,9 @@ const toCase = (row: CaseRow): Case => ({
   decisionNote: row.decisionNote,
   decidedBy: row.decidedBy,
   decidedAt: row.decidedAt,
+  decisionAction: row.decisionAction as DecisionAction | null,
+  ownerId: row.ownerId,
+  staffMemberId: row.staffMemberId,
   signed: row.signature !== null,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
@@ -83,6 +97,7 @@ export class PrismaCaseRepository implements CaseRepository {
     providerId?: string;
     kinds?: CaseKind[];
     statuses?: CaseStatus[];
+    ownerId?: string | null;
     before?: PageCursor;
     limit?: number;
   }): Promise<Case[]> {
@@ -92,6 +107,7 @@ export class PrismaCaseRepository implements CaseRepository {
         providerId: filter.providerId,
         kind: filter.kinds ? { in: filter.kinds } : undefined,
         status: filter.statuses ? { in: filter.statuses } : undefined,
+        ownerId: filter.ownerId,
         ...olderThan(filter.before),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -136,5 +152,23 @@ export class PrismaCaseRepository implements CaseRepository {
 
   files(caseId: string): Promise<CaseFile[]> {
     return this.db.client.caseFile.findMany({ where: { caseId }, orderBy: { createdAt: 'asc' } });
+  }
+
+  async addEvidenceRequest(request: Omit<EvidenceRequest, 'id' | 'answeredAt'>): Promise<EvidenceRequest> {
+    return this.db.client.caseEvidenceRequest.create({ data: { ...request, id: newId() } });
+  }
+
+  evidenceRequests(caseId: string): Promise<EvidenceRequest[]> {
+    return this.db.client.caseEvidenceRequest.findMany({
+      where: { caseId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async answerEvidenceRequests(caseId: string, party: CaseParty, at: Date): Promise<void> {
+    await this.db.client.caseEvidenceRequest.updateMany({
+      where: { caseId, party, answeredAt: null },
+      data: { answeredAt: at },
+    });
   }
 }

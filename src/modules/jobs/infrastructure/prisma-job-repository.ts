@@ -168,7 +168,7 @@ export class PrismaJobRepository implements JobRepository {
 
   async dueForRelease(now: Date, limit: number): Promise<string[]> {
     const rows = await this.db.client.job.findMany({
-      where: { status: 'awaiting_confirmation', confirmBy: { lte: now } },
+      where: { status: 'awaiting_confirmation', confirmBy: { lte: now }, pausedAt: null },
       orderBy: { confirmBy: 'asc' },
       select: { id: true },
       take: limit,

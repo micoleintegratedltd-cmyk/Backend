@@ -5,10 +5,17 @@ import {
   checkInRequired,
   photosRequired,
   followUpNotAllowed,
+  splitTooLarge,
 } from '../domain/errors.js';
 import { CHANGE_REVIEW_PERCENT, type Job, type Party } from '../domain/job.js';
 import { sumCharges, type ChargeLine, type MaterialLine } from '../domain/quote.js';
-import { extraOf, type ChangeDeclineReason, type ChangeRequest, type ChangeStatus } from '../domain/work.js';
+import {
+  extraOf,
+  type ChangeDeclineReason,
+  type ChangeRequest,
+  type ChangeStatus,
+  type HeldOutcome,
+} from '../domain/work.js';
 import type { JobSteps, JobsContext } from './context.js';
 
 export interface ChangePrice {
@@ -256,33 +263,46 @@ export class ChangeService {
   }
 
   // AskMico decides who keeps a transport fare held after a big change was declined.
+  // AskMico decides who gets the money held after a declined change: all to the artisan, all back to the
+  // customer, or a split where the artisan keeps a visit fee and the customer gets the rest back.
   async settleHeld(
     adminId: string,
     changeId: string,
-    outcome: 'provider' | 'customer',
+    input: { outcome: HeldOutcome; providerKobo?: number },
   ): Promise<ChangeRequest> {
     const { db, jobs, changes, clock, decisions } = this.ctx;
     return db.transaction(async () => {
       const change = await changes.lock(changeId);
       if (!change) throw new NotFoundError('Change');
       if (!change.heldKobo || change.settledAt) throw changeNotOpen();
+      const held = change.heldKobo;
+      const providerKobo =
+        input.outcome === 'provider' ? held : input.outcome === 'customer' ? 0 : (input.providerKobo ?? 0);
+      if (providerKobo > held) throw splitTooLarge(held);
+      const customerKobo = held - providerKobo;
       const job = (await jobs.lock(change.jobId))!;
       await decisions.record({
         adminId,
         action: 'jobs.held_fare_settled',
         subjectType: 'change',
         subjectId: changeId,
-        details: { jobId: job.id, heldKobo: change.heldKobo, paidTo: outcome },
+        details: { jobId: job.id, heldKobo: held, paidTo: input.outcome, providerKobo, customerKobo },
       });
       const reference = `change:${change.id}:held`;
-      if (outcome === 'provider') await this.steps.release(job, change.heldKobo, reference, 'Transport fare');
-      else await this.steps.refund(job, change.heldKobo, reference, 'Held fare refunded');
+      const memo = input.outcome === 'split' ? 'Visit fee' : 'Transport fare';
+      await this.steps.release(job, providerKobo, reference, memo);
+      await this.steps.refund(job, customerKobo, `${reference}:refund`, 'Held fare refunded');
       const settled = await changes.update(changeId, {
-        heldOutcome: outcome,
+        heldOutcome: input.outcome,
+        heldProviderKobo: providerKobo,
         settledBy: adminId,
         settledAt: clock.now(),
       });
-      await this.log(job, settled, 'admin', adminId, 'held_fare_settled', { outcome });
+      await this.log(job, settled, 'admin', adminId, 'held_fare_settled', {
+        outcome: input.outcome,
+        providerKobo,
+        customerKobo,
+      });
       return settled;
     });
   }

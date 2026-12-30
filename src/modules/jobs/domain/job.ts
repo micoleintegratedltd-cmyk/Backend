@@ -119,9 +119,16 @@ export interface Job {
   escalatedAt: Date | null;
   escalatedBy: string | null;
   escalationReason: string | null;
+  pausedAt: Date | null;
+  pausedBy: string | null;
+  pauseReason: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
+
+// An admin paused the job and it is still going. Closed jobs don't count as paused.
+export const isPaused = (job: Pick<Job, 'pausedAt' | 'status'>): boolean =>
+  job.pausedAt !== null && ACTIVE_STATUSES.includes(job.status);
 
 export const partyOf = (job: Pick<Job, 'customerId' | 'providerId'>, userId: string): Party | null =>
   job.customerId === userId ? 'customer' : job.providerId === userId ? 'provider' : null;

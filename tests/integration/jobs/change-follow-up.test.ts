@@ -5,7 +5,7 @@ import { bearer, signInAdmin, type SignedInUser } from '../../helpers/identity.j
 import { act, jobPhoto, viewJob, workingJob } from '../../helpers/jobs.js';
 import { NEAR, nextPhone, readyCustomer } from '../../helpers/marketplace.js';
 
-describe("the artisan's note after a declined change", () => {
+describe("a declined change: the artisan's note and settling the held fare", () => {
   let h: Harness;
   let admin: SignedInUser;
   let artisan: SignedInUser;
@@ -89,5 +89,53 @@ describe("the artisan's note after a declined change", () => {
       note: 'One more thing to add.',
     });
     expect(again.body.code).toBe('follow_up_not_allowed');
+  });
+
+  // A big change the artisan found, checked by AskMico and declined by the customer, so the fare is held.
+  async function heldFare() {
+    const customer = await readyCustomer(h);
+    const { jobId } = await workingJob(h, customer, artisan);
+    await act(h, artisan, jobId, '/changes', {
+      description: 'The main pipe is rusted through.',
+      charges: [{ kind: 'workmanship', label: 'Replace main pipe', amountKobo: 1_500_000 }],
+      photos: [await jobPhoto(h, artisan, jobId)],
+    }).expect(201);
+    const changeId = (await viewJob(h, customer, jobId)).changes[0].id as string;
+    await h.http
+      .post(`/api/v1/admin/jobs/changes/${changeId}/review`)
+      .set(bearer(admin.accessToken))
+      .send({ approve: true })
+      .expect(200);
+    await act(h, customer, jobId, `/changes/${changeId}/decline`, { reason: 'too_expensive' }).expect(200);
+    return { customer, jobId, changeId };
+  }
+
+  const settle = (changeId: string, body: object) =>
+    h.http.post(`/api/v1/admin/jobs/changes/${changeId}/settle`).set(bearer(admin.accessToken)).send(body);
+
+  it('lets AskMico split the held fare: the artisan keeps a visit fee and the customer gets the rest', async () => {
+    const { customer, jobId, changeId } = await heldFare();
+    expect(await h.container.payments.api.escrowBalance(jobId)).toBe(500_000);
+    const earnedBefore = (await h.container.payments.api.earnings(artisan.userId, new Date(0))).earnedKobo;
+
+    await settle(changeId, { outcome: 'split' }).expect(422);
+    expect((await settle(changeId, { outcome: 'split', providerKobo: 600_000 })).body.code).toBe(
+      'split_too_large',
+    );
+    const settled = await settle(changeId, { outcome: 'split', providerKobo: 200_000 }).expect(200);
+    expect(settled.body.data).toMatchObject({
+      heldOutcome: 'split',
+      heldSettled: { providerKobo: 200_000, customerKobo: 300_000 },
+    });
+    expect(await h.container.payments.api.escrowBalance(jobId)).toBe(0);
+    const earnedAfter = (await h.container.payments.api.earnings(artisan.userId, new Date(0))).earnedKobo;
+    expect(earnedAfter - earnedBefore).toBe(200_000);
+
+    const view = await viewJob(h, customer, jobId);
+    expect(view.timeline.at(-1)).toMatchObject({
+      type: 'held_fare_settled',
+      data: { outcome: 'split', providerKobo: 200_000, customerKobo: 300_000 },
+    });
+    expect((await settle(changeId, { outcome: 'customer' })).body.code).toBe('change_not_open');
   });
 });

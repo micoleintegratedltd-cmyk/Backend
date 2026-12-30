@@ -414,6 +414,9 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     signer: crypto.signer,
     guards: identity.guards,
     jobs: jobs.api,
+    identity: identity.api,
+    agencies: agencies.api,
+    decisions,
   });
 
   const messaging = createMessagingModule({

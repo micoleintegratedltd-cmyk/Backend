@@ -1,38 +1,32 @@
-import type { AuditSigner } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
-import { NotFoundError, type Clock, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Clock, type Kobo } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { JobsApi } from '../../jobs/index.js';
 import {
   AWAITING_RESPONSE,
-  DISPUTE_OUTCOMES,
   DISPUTE_REASONS,
   isClosed,
   MAX_CASE_FILES,
   PROVIDER_DISPUTE_REASONS,
-  REPORT_OUTCOMES,
   respondentOf,
   RESPONSE_HOURS,
   visibleTo,
   type AskedVia,
   type Case,
   type CaseActor,
-  type CaseOutcome,
   type CaseParty,
-  type CaseStatus,
 } from '../domain/case.js';
 import {
   alreadyResponded,
   caseClosed,
   caseExists,
-  caseNotReady,
   notYourCase,
   tooManyFiles,
-  wrongOutcome,
   wrongReason,
 } from '../domain/errors.js';
 import type { CaseRepository } from '../domain/repositories.js';
+import { logCase } from './case-log.js';
 
 export const CASE_UPLOAD: UploadKind = {
   prefix: 'cases',
@@ -56,13 +50,12 @@ export interface CaseServiceDeps {
   cases: CaseRepository;
   jobs: JobsApi;
   uploads: Uploads;
-  signer: AuditSigner;
   events: EventBus;
   clock: Clock;
 }
 
-// Disputes about a job's work, and private reports of artisans asking for money outside AskMico. AskMico
-// decides both, and each decision is signed.
+// The customer's and provider's side of disputes about a job's work, and of private reports of artisans
+// asking for money outside AskMico. AskMico's side is in CaseAdminService.
 export class CaseService {
   constructor(private readonly deps: CaseServiceDeps) {}
 
@@ -179,6 +172,7 @@ export class CaseService {
       if (isClosed(item.status)) throw caseClosed();
       if (item.providerResponse) throw alreadyResponded();
       await this.attach(item, userId, input.files);
+      await cases.answerEvidenceRequests(caseId, respondentOf(item), clock.now());
       const updated = await cases.update(
         caseId,
         { status: 'under_review', providerResponse: input.response, respondedAt: clock.now() },
@@ -189,89 +183,18 @@ export class CaseService {
     });
   }
 
-  // Either side adds more detail or evidence while the case is open.
+  // Either side adds more detail or evidence while the case is open. It answers any evidence AskMico asked
+  // that side for.
   async addUpdate(userId: string, caseId: string, input: { note: string; files: string[] }): Promise<Case> {
-    return this.deps.db.transaction(async () => {
+    const { db, cases, clock } = this.deps;
+    return db.transaction(async () => {
       const item = await this.lockFor(userId, caseId, 'customer', 'provider');
       if (isClosed(item.status)) throw caseClosed();
+      const party = visibleTo(item, userId) as CaseParty;
       await this.attach(item, userId, input.files);
-      await this.log(item, visibleTo(item, userId)!, userId, 'update', input.note);
+      await cases.answerEvidenceRequests(caseId, party, clock.now());
+      await this.log(item, party, userId, 'update', input.note);
       return item;
-    });
-  }
-
-  // An admin's note on the case, such as having called the artisan.
-  async adminNote(adminId: string, caseId: string, note: string): Promise<Case> {
-    return this.deps.db.transaction(async () => {
-      const item = await this.deps.cases.lock(caseId);
-      if (!item) throw new NotFoundError('Case');
-      await this.log(item, 'admin', adminId, 'admin_note', note);
-      return item;
-    });
-  }
-
-  // AskMico's decision. For a dispute it also moves the job's money; the decision and the amounts are signed.
-  async decide(
-    adminId: string,
-    caseId: string,
-    input: { outcome: CaseOutcome; providerKobo?: Kobo; note: string },
-  ): Promise<Case> {
-    const { db, cases, jobs, signer, events, clock } = this.deps;
-    return db.transaction(async () => {
-      const item = await cases.lock(caseId);
-      if (!item) throw new NotFoundError('Case');
-      if (isClosed(item.status)) throw caseClosed();
-      const allowed: readonly CaseOutcome[] = item.kind === 'dispute' ? DISPUTE_OUTCOMES : REPORT_OUTCOMES;
-      if (!allowed.includes(input.outcome)) throw wrongOutcome();
-      if (AWAITING_RESPONSE.includes(item.status)) throw caseNotReady();
-
-      let money: { providerKobo: Kobo; customerKobo: Kobo } | null = null;
-      if (item.kind === 'dispute') {
-        money = await jobs.settleDispute(item.jobId, {
-          outcome: input.outcome as (typeof DISPUTE_OUTCOMES)[number],
-          providerKobo: input.providerKobo,
-          adminId,
-        });
-      }
-      const decidedAt = clock.now();
-      const record = {
-        caseId,
-        kind: item.kind,
-        jobId: item.jobId,
-        customerId: item.customerId,
-        providerId: item.providerId,
-        outcome: input.outcome,
-        providerKobo: money?.providerKobo ?? null,
-        customerKobo: money?.customerKobo ?? null,
-        note: input.note,
-        decidedBy: adminId,
-        decidedAt: decidedAt.toISOString(),
-      };
-      const decided = await cases.update(
-        caseId,
-        {
-          status: 'resolved',
-          outcome: input.outcome,
-          providerKobo: money?.providerKobo ?? null,
-          customerKobo: money?.customerKobo ?? null,
-          decisionNote: input.note,
-          decidedBy: adminId,
-          decidedAt,
-          record,
-          signature: signer.sign(record),
-        },
-        decidedAt,
-      );
-      await this.log(item, 'admin', adminId, 'decided', input.note);
-      await events.publish('disputes.decided', {
-        caseId,
-        kind: item.kind,
-        jobId: item.jobId,
-        customerId: item.customerId,
-        providerId: item.providerId,
-        outcome: input.outcome,
-      });
-      return decided;
     });
   }
 
@@ -282,30 +205,10 @@ export class CaseService {
     return { item, party };
   }
 
-  async getForAdmin(caseId: string): Promise<Case> {
-    const item = await this.deps.cases.find(caseId);
-    if (!item) throw new NotFoundError('Case');
-    return item;
-  }
-
   list(userId: string, party: 'customer' | 'provider'): Promise<Case[]> {
     return party === 'customer'
       ? this.deps.cases.list({ customerId: userId })
       : this.deps.cases.list({ providerId: userId, kinds: ['dispute'] });
-  }
-
-  listForAdmin(filter: {
-    kind?: 'dispute' | 'extra_money';
-    status?: CaseStatus;
-    before?: PageCursor;
-    limit: number;
-  }) {
-    return this.deps.cases.list({
-      kinds: filter.kind ? [filter.kind] : undefined,
-      statuses: filter.status ? [filter.status] : undefined,
-      before: filter.before,
-      limit: filter.limit,
-    });
   }
 
   // Moves disputes whose artisan didn't respond in time to AskMico.
@@ -344,14 +247,7 @@ export class CaseService {
   }
 
   private log(item: Case, actor: CaseActor, actorId: string | null, type: string, note: string | null) {
-    return this.deps.cases.addEvent({
-      caseId: item.id,
-      actor,
-      actorId,
-      type,
-      note,
-      createdAt: this.deps.clock.now(),
-    });
+    return logCase(this.deps, item, actor, actorId, type, note);
   }
 
   private announce(item: Case) {

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { cursorField } from '../../../shared/http/paging.js';
 import { JOB_STATUSES, MATERIALS_PLANS } from '../domain/job.js';
 import { CHARGE_KINDS, QUOTE_REJECT_REASONS } from '../domain/quote.js';
-import { CHANGE_DECLINE_REASONS } from '../domain/work.js';
+import { CHANGE_DECLINE_REASONS, HELD_OUTCOMES } from '../domain/work.js';
 
 export const idParam = z.object({ id: z.uuid() });
 export const quoteParam = z.object({ id: z.uuid(), quoteId: z.uuid() });
@@ -54,6 +54,9 @@ export const adminSearch = z.object({
 export const bookingNoteSchema = z.object({ body: text(3, 2000) });
 
 export const escalateSchema = z.object({ reason: text(3, 500) });
+
+// Only admins see the reason.
+export const pauseSchema = z.object({ reason: text(3, 500) });
 
 // The reason is shown to the customer and the provider.
 export const adminCancelSchema = z.object({
@@ -190,4 +193,10 @@ export const declineChangeSchema = z
 
 export const reviewChangeSchema = z.object({ approve: z.boolean(), note: optionalText(500) });
 
-export const settleHeldSchema = z.object({ outcome: z.enum(['provider', 'customer']) });
+// For a split, providerKobo is the artisan's visit fee; the customer gets the rest of the held money back.
+export const settleHeldSchema = z
+  .object({ outcome: z.enum(HELD_OUTCOMES), providerKobo: z.number().int().min(0).optional() })
+  .refine((value) => value.outcome !== 'split' || value.providerKobo !== undefined, {
+    message: "Give the artisan's visit fee for a split.",
+    path: ['providerKobo'],
+  });

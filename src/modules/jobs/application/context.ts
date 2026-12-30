@@ -9,8 +9,8 @@ import type { IdentityApi } from '../../identity/index.js';
 import type { PaymentsApi } from '../../payments/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
 import type { SubscriptionsApi } from '../../subscriptions/index.js';
-import { wrongStage } from '../domain/errors.js';
-import { partyOf, type Job, type JobStatus, type Party } from '../domain/job.js';
+import { jobPaused, wrongStage } from '../domain/errors.js';
+import { isPaused, partyOf, type Job, type JobStatus, type Party } from '../domain/job.js';
 import type {
   ActivityInput,
   ChangeRepository,
@@ -56,11 +56,13 @@ export interface JobsContext {
 export class JobSteps {
   constructor(private readonly ctx: JobsContext) {}
 
-  // Locks the job for an update and checks this user is on the side that's allowed to act.
+  // Locks the job for an update and checks this user is on the side that's allowed to act. Nobody can act on a
+  // job an admin has paused.
   async lockFor(userId: string, jobId: string, ...parties: Party[]): Promise<{ job: Job; party: Party }> {
     const job = await this.ctx.jobs.lock(jobId);
     const party = job ? partyOf(job, userId) : null;
     if (!job || !party || !parties.includes(party)) throw new NotFoundError('Job');
+    if (isPaused(job)) throw jobPaused();
     return { job, party };
   }
 

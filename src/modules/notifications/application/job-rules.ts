@@ -168,6 +168,19 @@ export const JOB_RULES: Record<string, JobRule> = {
       `AskMico cancelled "${c.title}" (${words(c.data['reason']).replace(/\.+$/, '')}). Any money due back is on its way.`,
     channels: ['email', 'sms'],
   },
+  paused_by_askmico: {
+    to: 'both',
+    title: 'Job paused by AskMico',
+    body: (c) =>
+      `AskMico has paused "${c.title}" while it looks into something. The money stays safe in escrow until the job carries on.`,
+    channels: ['email'],
+  },
+  resumed_by_askmico: {
+    to: 'both',
+    title: 'Job back on',
+    body: (c) => `AskMico has resumed "${c.title}". You can carry on from where you stopped.`,
+    channels: ['email'],
+  },
   change_requested: {
     to: 'provider',
     title: 'Extra work requested',

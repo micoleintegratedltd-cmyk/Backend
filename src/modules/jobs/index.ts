@@ -3,7 +3,7 @@ import type { Kobo } from '../../shared/kernel/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import { createJobsServices, type JobsDependencies } from './application/services.js';
 import { adminJobRoutes, jobRoutes } from './http/routes.js';
-import { ACTIVE_STATUSES, type DisputeOutcome, type Job, type TeamMember } from './domain/job.js';
+import { ACTIVE_STATUSES, isPaused, type DisputeOutcome, type Job, type TeamMember } from './domain/job.js';
 import type { PresignedUpload } from '../../shared/storage/index.js';
 import { toWorkView } from './application/work-view.js';
 import type { ProviderJobStats } from './domain/repositories.js';
@@ -28,7 +28,7 @@ export type JobSummary = Pick<
   | 'completedAt'
   | 'categoryId'
   | 'visitStartsAt'
->;
+> & { paused: boolean };
 
 // What other modules can ask the jobs module for.
 export interface JobsApi {
@@ -43,6 +43,9 @@ export interface JobsApi {
     jobId: string,
     decision: { outcome: DisputeOutcome; providerKobo?: Kobo; adminId: string },
   ): Promise<{ providerKobo: Kobo; customerKobo: Kobo }>;
+  // Admin stops the job while something is looked into, so escrow stays held; resume lets it carry on.
+  pause(adminId: string, jobId: string, reason: string): Promise<JobSummary>;
+  resume(adminId: string, jobId: string): Promise<JobSummary>;
   // First quotes sent and won, and jobs finished, since the date. For the business reports.
   providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
   // The provider's jobs that are under way, or finished (optionally within a window), newest first.
@@ -92,6 +95,7 @@ const summary = (job: Job): JobSummary => ({
   completedAt: job.completedAt,
   categoryId: job.categoryId,
   visitStartsAt: job.visitStartsAt,
+  paused: isPaused(job),
 });
 
 export interface JobsModule {
@@ -121,6 +125,8 @@ export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }
     freeze: async (userId, jobId) => summary(await services.work.freeze(userId, jobId)),
     unfreeze: async (jobId, actor) => summary(await services.work.unfreeze(jobId, actor)),
     settleDispute: (jobId, decision) => services.work.settleDispute(jobId, decision),
+    pause: async (adminId, jobId, reason) => summary(await services.bookings.pause(adminId, jobId, reason)),
+    resume: async (adminId, jobId) => summary(await services.bookings.resume(adminId, jobId)),
     providerStats: (providerId, since) => services.context.jobs.providerStats(providerId, since),
     providerJobs: async (providerId, { state, completedFrom, completedTo }) =>
       (

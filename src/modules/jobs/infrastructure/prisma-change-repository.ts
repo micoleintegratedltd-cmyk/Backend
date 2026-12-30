@@ -3,7 +3,12 @@ import { fromBigInt, newerThan, newId, type PageCursor } from '../../../shared/k
 import type { ChangeRequest as ChangeRow } from '../../../generated/prisma/client.js';
 import type { ChargeLine, MaterialLine } from '../domain/quote.js';
 import type { ChangeChanges, ChangeRepository, NewChange } from '../domain/repositories.js';
-import { OPEN_CHANGE_STATUSES, type ChangeDeclineReason, type ChangeRequest } from '../domain/work.js';
+import {
+  OPEN_CHANGE_STATUSES,
+  type ChangeDeclineReason,
+  type ChangeRequest,
+  type HeldOutcome,
+} from '../domain/work.js';
 import { big, json, kobo } from './prisma-values.js';
 
 const toChange = (row: ChangeRow): ChangeRequest => ({
@@ -11,19 +16,22 @@ const toChange = (row: ChangeRow): ChangeRequest => ({
   previousTotalKobo: fromBigInt(row.previousTotalKobo),
   newTotalKobo: kobo(row.newTotalKobo),
   heldKobo: kobo(row.heldKobo),
+  heldProviderKobo: kobo(row.heldProviderKobo),
   charges: row.charges as unknown as ChargeLine[] | null,
   materials: row.materials as unknown as MaterialLine[] | null,
   declineReason: row.declineReason as ChangeDeclineReason | null,
-  heldOutcome: row.heldOutcome as 'provider' | 'customer' | null,
+  heldOutcome: row.heldOutcome as HeldOutcome | null,
 });
 
 const changeData = (changes: ChangeChanges) => {
-  const { previousTotalKobo, newTotalKobo, heldKobo, charges, materials, ...rest } = changes;
+  const { previousTotalKobo, newTotalKobo, heldKobo, heldProviderKobo, charges, materials, ...rest } =
+    changes;
   return {
     ...rest,
     previousTotalKobo: big(previousTotalKobo) ?? undefined,
     newTotalKobo: big(newTotalKobo),
     heldKobo: big(heldKobo),
+    heldProviderKobo: big(heldProviderKobo),
     charges: charges === undefined ? undefined : charges === null ? undefined : json(charges),
     materials: materials === undefined ? undefined : materials === null ? undefined : json(materials),
   };

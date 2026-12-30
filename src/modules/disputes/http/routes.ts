@@ -3,8 +3,16 @@ import { nextCursor, partyOf, PROVIDER_ROLES } from '../../../shared/kernel/inde
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards } from '../../identity/index.js';
+import type { CaseAdminService } from '../application/case-admin-service.js';
 import type { CaseService } from '../application/case-service.js';
-import { toCaseSummary, toCaseView } from '../application/views.js';
+import type { ReportActionService } from '../application/report-action-service.js';
+import {
+  toAdminCaseRow,
+  toAdminCaseView,
+  toCaseSummary,
+  toCaseView,
+  type AdminViewDeps,
+} from '../application/views.js';
 import type { CaseRepository } from '../domain/repositories.js';
 import * as schema from './schemas.js';
 
@@ -12,6 +20,13 @@ interface Deps {
   service: CaseService;
   cases: CaseRepository;
   uploads: Uploads;
+  guards: AuthGuards;
+}
+
+interface AdminDeps {
+  admin: CaseAdminService;
+  actions: ReportActionService;
+  views: AdminViewDeps;
   guards: AuthGuards;
 }
 
@@ -83,33 +98,72 @@ export function caseRoutes({ service, cases, uploads, guards }: Deps): Router {
 }
 
 // /admin/disputes: AskMico's queue of disputes and extra-money reports.
-export function adminCaseRoutes({ service, cases, uploads, guards }: Deps): Router {
+export function adminCaseRoutes({ admin, actions, views, guards }: AdminDeps): Router {
   const router = Router();
   router.use(guards.authenticate, guards.requireRole('admin'));
+  const show = async (caseId: string) => toAdminCaseView(views, await admin.get(caseId));
 
   router.get('/', async (req, res) => {
-    const { cursor, ...filter } = schema.adminFilter.parse(req.query);
-    const list = await service.listForAdmin({ ...filter, before: cursor });
-    res.json({ data: list.map(toCaseSummary), nextCursor: nextCursor(list, filter.limit) });
+    const { cursor, owner, ...filter } = schema.adminFilter.parse(req.query);
+    const ownerId = owner === 'me' ? currentAuth(req).userId : owner === 'none' ? null : owner;
+    const list = await admin.list({ ...filter, ownerId, before: cursor });
+    res.json({ data: list.map(toAdminCaseRow), nextCursor: nextCursor(list, filter.limit) });
   });
 
   router.get('/:id', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
-    res.json({ data: await toCaseView(cases, uploads, await service.getForAdmin(id), 'admin') });
+    res.json({ data: await show(id) });
   });
 
   router.post('/:id/notes', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { note } = schema.noteSchema.parse(req.body);
-    const item = await service.adminNote(currentAuth(req).userId, id, note);
-    res.status(201).json({ data: await toCaseView(cases, uploads, item, 'admin') });
+    await admin.note(currentAuth(req).userId, id, note);
+    res.status(201).json({ data: await show(id) });
+  });
+
+  // Null takes the case off its owner.
+  router.put('/:id/owner', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { ownerId } = schema.ownerSchema.parse(req.body);
+    await admin.assign(currentAuth(req).userId, id, ownerId);
+    res.json({ data: await show(id) });
+  });
+
+  router.post('/:id/evidence-requests', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.evidenceRequestSchema.parse(req.body);
+    await admin.requestEvidence(currentAuth(req).userId, id, input);
+    res.status(201).json({ data: await show(id) });
+  });
+
+  // Extra-money reports: the agency staff member it is about, contacting the provider, and the actions.
+  router.put('/:id/staff-member', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { staffMemberId } = schema.staffMemberSchema.parse(req.body);
+    await actions.setStaffMember(currentAuth(req).userId, id, staffMemberId);
+    res.json({ data: await show(id) });
+  });
+
+  router.post('/:id/contact', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.contactSchema.parse(req.body);
+    await actions.contact(currentAuth(req).userId, id, input);
+    res.json({ data: await show(id) });
+  });
+
+  router.post('/:id/actions', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.actionSchema.parse(req.body);
+    await actions.act(currentAuth(req).userId, id, input);
+    res.json({ data: await show(id) });
   });
 
   router.post('/:id/decide', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.decideSchema.parse(req.body);
-    const item = await service.decide(currentAuth(req).userId, id, input);
-    res.json({ data: await toCaseView(cases, uploads, item, 'admin') });
+    await admin.decide(currentAuth(req).userId, id, input);
+    res.json({ data: await show(id) });
   });
 
   return router;

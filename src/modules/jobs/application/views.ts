@@ -1,5 +1,5 @@
 import { firstName, maskName, shortRef } from '../../../shared/kernel/index.js';
-import { showsExactAddress, type Job, type Party } from '../domain/job.js';
+import { isPaused, showsExactAddress, type Job, type Party } from '../domain/job.js';
 import { compareCharges, type Quote } from '../domain/quote.js';
 import { OPEN_CHANGE_STATUSES, progressPercent, type ChangeRequest, type JobFile } from '../domain/work.js';
 import type { JobsContext } from './context.js';
@@ -11,6 +11,7 @@ function nextActions(
   latest: Quote | undefined,
   openChange: ChangeRequest | null,
 ): string[] {
+  if (isPaused(job)) return [];
   const customer = party === 'customer';
   const quoteOpen = latest?.status === 'sent';
   switch (job.status) {
@@ -107,6 +108,15 @@ export const toChangeView = (change: ChangeRequest) => ({
   heldKobo: change.heldKobo,
   followUp: change.followUpAt ? { note: change.followUpNote, at: change.followUpAt } : null,
   heldOutcome: change.heldOutcome,
+  // How the held money was split, once AskMico has settled it.
+  heldSettled:
+    change.settledAt && change.heldKobo !== null
+      ? {
+          providerKobo: change.heldProviderKobo ?? 0,
+          customerKobo: change.heldKobo - (change.heldProviderKobo ?? 0),
+          at: change.settledAt,
+        }
+      : null,
   respondedAt: change.respondedAt,
   createdAt: change.createdAt,
 });
@@ -311,6 +321,8 @@ export async function toJobView(ctx: JobsContext, job: Job, party: Party) {
     cancelled: job.cancelledAt
       ? { at: job.cancelledAt, by: job.cancelledBy, reason: job.cancelReason }
       : null,
+    // AskMico paused the job; nothing moves and escrow stays held until it is resumed. The reason is admin-only.
+    paused: isPaused(job) ? { at: job.pausedAt } : null,
     timeline: activity.map((item) => ({
       type: item.type,
       actor: item.actor,

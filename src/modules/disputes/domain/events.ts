@@ -27,6 +27,18 @@ declare module '../../../shared/events/event-bus.js' {
       providerId: string;
       outcome: string;
     };
+    // AskMico did something on a case that one person needs to hear about: an admin given the case, a side
+    // asked for evidence by a date, or a provider contacted, warned or suspended over a report.
+    'disputes.admin_action': {
+      caseId: string;
+      jobId: string;
+      type: 'owner_assigned' | 'evidence_requested' | 'provider_contacted' | 'warned' | 'suspended';
+      recipientId: string;
+      as: 'customer' | 'provider';
+      message: string | null;
+      // When the evidence is due, or when the suspension ends.
+      until: Date | null;
+    };
   }
 }
 

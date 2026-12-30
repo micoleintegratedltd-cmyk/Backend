@@ -246,7 +246,7 @@ export class WorkService {
     for (const jobId of await jobs.dueForRelease(clock.now(), 50)) {
       await db.transaction(async () => {
         const job = await jobs.lock(jobId);
-        if (job?.status !== 'awaiting_confirmation' || !job.confirmBy) return;
+        if (job?.status !== 'awaiting_confirmation' || !job.confirmBy || job.pausedAt) return;
         if (job.confirmBy.getTime() > clock.now().getTime()) return;
         await this.finish(job, 'system', null);
         released += 1;

@@ -14,6 +14,11 @@ export interface AgenciesApi {
   chatStaff(projectId: string, ownerId: string): Promise<{ userId: string; firstName: string }[]>;
   // The projects whose chats this staff member can join, and the agency that owns each one.
   staffChats(userId: string): Promise<{ projectId: string; ownerId: string }[]>;
+  // One of the agency's staff, removed ones included, or null if they aren't on this agency's staff.
+  staffMember(
+    agencyId: string,
+    staffId: string,
+  ): Promise<{ id: string; userId: string | null; fullName: string } | null>;
 }
 
 export interface AgenciesModule {
@@ -29,6 +34,10 @@ export function createAgenciesModule(deps: AgenciesDependencies & { guards: Auth
     api: {
       chatStaff: (projectId, ownerId) => services.chatStaff.forProject(projectId, ownerId),
       staffChats: (userId) => services.chatStaff.projectsFor(userId),
+      staffMember: async (agencyId, staffId) => {
+        const member = await services.staffRepo.find(agencyId, staffId);
+        return member ? { id: member.id, userId: member.userId, fullName: member.fullName } : null;
+      },
     },
     sweep: () => services.assigning.sweep(),
     routes: [

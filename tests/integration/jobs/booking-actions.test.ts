@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifiedArtisan } from '../../helpers/artisans.js';
 import { createHarness, type Harness } from '../../helpers/harness.js';
 import { bearer, signInAdmin, type SignedInUser } from '../../helpers/identity.js';
-import { openJob, paidJob, visitedJob, workingJob } from '../../helpers/jobs.js';
+import { act, finishedJob, openJob, paidJob, visitedJob, workingJob } from '../../helpers/jobs.js';
 import { NEAR, nextPhone, readyCustomer } from '../../helpers/marketplace.js';
 
 describe('admin actions on a booking', () => {
@@ -108,6 +108,57 @@ describe('admin actions on a booking', () => {
         { action: 'jobs.booking_escalated', details: { reason: 'Provider asked for cash.' } },
         { action: 'jobs.escalation_cleared', details: { reason: 'Provider asked for cash.' } },
       ]),
+    );
+  });
+
+  it('pauses a job so nothing moves and escrow is held, then lets it carry on', async () => {
+    const customer = await readyCustomer(h);
+    const { jobId } = await finishedJob(h, customer, artisan);
+    expect(await escrow(jobId)).toBe(3_000_000);
+
+    const paused = await asAdmin('post', `/${jobId}/pause`)
+      .send({ reason: 'Customer reported a cash request.' })
+      .expect(200);
+    expect(paused.body.data.paused).toMatchObject({
+      by: { id: admin.userId },
+      reason: 'Customer reported a cash request.',
+    });
+    expect((await asAdmin('post', `/${jobId}/pause`).send({ reason: 'Again' })).body.code).toBe(
+      'already_paused',
+    );
+    expect(
+      (await asAdmin('get', '').expect(200)).body.data.find((row: { id: string }) => row.id === jobId).paused,
+    ).toBe(true);
+
+    // Both sides see it is paused, with no buttons and no reason, and can't move it on.
+    const theirs = (await h.http.get(`/api/v1/jobs/${jobId}`).set(bearer(customer.accessToken)).expect(200))
+      .body.data;
+    expect(theirs).toMatchObject({ paused: { at: expect.any(String) }, actions: [] });
+    expect(JSON.stringify(theirs)).not.toContain('cash request');
+    expect((await act(h, customer, jobId, '/confirm')).body.code).toBe('job_paused');
+    for (const user of [customer, artisan]) {
+      expect((await notices(user)).map((notice) => notice.type)).toContain('paused_by_askmico');
+    }
+
+    // The 24 hours run out, but a paused job isn't paid out.
+    await h.container.db.prisma.job.update({ where: { id: jobId }, data: { confirmBy: new Date(0) } });
+    await h.container.sweep();
+    expect(await escrow(jobId)).toBe(3_000_000);
+
+    const resumed = await asAdmin('delete', `/${jobId}/pause`).expect(200);
+    expect(resumed.body.data.paused).toBeNull();
+    expect(new Date(resumed.body.data.completion.confirmBy).getTime()).toBeGreaterThan(
+      h.clock.now().getTime(),
+    );
+    expect((await asAdmin('delete', `/${jobId}/pause`)).body.code).toBe('not_paused');
+    await act(h, customer, jobId, '/confirm').expect(200);
+    expect(await escrow(jobId)).toBe(0);
+    expect((await decisions(jobId)).map((decision) => decision.action)).toEqual(
+      expect.arrayContaining(['jobs.booking_paused', 'jobs.booking_resumed']),
+    );
+
+    expect((await asAdmin('post', `/${jobId}/pause`).send({ reason: 'Too late now' })).body.code).toBe(
+      'job_closed',
     );
   });
 

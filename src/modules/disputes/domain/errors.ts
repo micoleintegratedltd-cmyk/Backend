@@ -32,5 +32,30 @@ export const wrongOutcome = () =>
 export const tooManyFiles = () =>
   new DomainRuleError('file_limit', `You can add up to ${MAX_CASE_FILES} files.`);
 
+export const reportsOnly = () =>
+  new ConflictError('reports_only', 'This can only be done on an extra-money report.');
+
+export const notAnAdmin = () =>
+  new DomainRuleError('not_admin', 'Pick an admin to own the case.', [
+    { path: 'ownerId', message: 'This account is not an admin.' },
+  ]);
+
+export const notStaff = () =>
+  new DomainRuleError('not_agency_staff', "Pick someone from this agency's staff.", [
+    { path: 'staffMemberId', message: 'This is not a staff member of the agency on the job.' },
+  ]);
+
+export const noStaffMember = () =>
+  new DomainRuleError(
+    'no_staff_member',
+    'Set the staff member on the report first, and make sure they have an account.',
+    [{ path: 'target', message: 'The report has no staff member with an account.' }],
+  );
+
+export const providerCantSeeReport = () =>
+  new DomainRuleError('wrong_party', 'The provider never sees an extra-money report. Contact them instead.', [
+    { path: 'from', message: 'Ask the customer.' },
+  ]);
+
 export const caseExists = () =>
   new ConflictError('case_exists', 'There is already an open dispute for this job.');

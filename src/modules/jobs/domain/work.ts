@@ -88,6 +88,10 @@ export const CHANGE_DECLINE_REASONS = [
 ] as const;
 export type ChangeDeclineReason = (typeof CHANGE_DECLINE_REASONS)[number];
 
+// Who AskMico gave the held money to: all to the artisan, all back to the customer, or split between them.
+export const HELD_OUTCOMES = ['provider', 'customer', 'split'] as const;
+export type HeldOutcome = (typeof HELD_OUTCOMES)[number];
+
 export interface ChangeRequest {
   id: string;
   jobId: string;
@@ -108,7 +112,8 @@ export interface ChangeRequest {
   heldKobo: Kobo | null;
   followUpNote: string | null;
   followUpAt: Date | null;
-  heldOutcome: 'provider' | 'customer' | null;
+  heldOutcome: HeldOutcome | null;
+  heldProviderKobo: Kobo | null;
   settledBy: string | null;
   settledAt: Date | null;
   respondedAt: Date | null;

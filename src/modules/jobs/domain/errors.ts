@@ -75,6 +75,19 @@ export const adminCancelNotAllowed = (status: JobStatus) =>
     `This booking is ${status.replaceAll('_', ' ')}, so it can't be cancelled here. Settle it through a dispute.`,
   );
 
+export const jobPaused = () =>
+  new ConflictError(
+    'job_paused',
+    'AskMico has paused this job while it looks into something. Nothing can change until it is resumed.',
+  );
+
+export const alreadyPaused = () => new ConflictError('already_paused', 'This booking is already paused.');
+
+export const notPaused = () => new ConflictError('not_paused', 'This booking is not paused.');
+
+export const notActive = () =>
+  new ConflictError('job_closed', 'This booking is finished or cancelled, so it can no longer be paused.');
+
 export const alreadyEscalated = () =>
   new ConflictError('already_escalated', 'This booking is already escalated.');
 
