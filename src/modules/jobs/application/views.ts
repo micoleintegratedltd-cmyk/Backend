@@ -105,6 +105,7 @@ export const toChangeView = (change: ChangeRequest) => ({
   declineReason: change.declineReason,
   declineNote: change.declineNote,
   heldKobo: change.heldKobo,
+  followUp: change.followUpAt ? { note: change.followUpNote, at: change.followUpAt } : null,
   heldOutcome: change.heldOutcome,
   respondedAt: change.respondedAt,
   createdAt: change.createdAt,

@@ -12,3 +12,6 @@ export const reviewWindowClosed = () =>
 
 export const alreadyReviewed = () =>
   new ConflictError('already_reviewed', 'You have already reviewed this job.');
+
+export const alreadyRatedAskMico = () =>
+  new ConflictError('already_rated', 'You have already rated AskMico for this job.');

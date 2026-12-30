@@ -1,6 +1,7 @@
 import { NotFoundError } from '../../../shared/kernel/index.js';
 import { ownProposal, visitInPast, visitNotOpen } from '../domain/errors.js';
-import type { Job } from '../domain/job.js';
+import { partyOf, type Job } from '../domain/job.js';
+import { VISIT_SLOT_DAYS, visitSlots, type TimeRange } from '../domain/visit-slots.js';
 import type { VisitProposal } from '../domain/work.js';
 import type { JobSteps, JobsContext } from './context.js';
 
@@ -11,6 +12,21 @@ export class VisitService {
     private readonly ctx: JobsContext,
     private readonly steps: JobSteps,
   ) {}
+
+  // Free two-hour times in the provider's working hours over the next week, for either side to pick from.
+  async slots(userId: string, jobId: string): Promise<TimeRange[]> {
+    const { jobs, discovery, clock } = this.ctx;
+    const job = await jobs.find(jobId);
+    if (!job || !partyOf(job, userId)) throw new NotFoundError('Job');
+    this.steps.expect(job, 'scheduling', 'visit_booked');
+    const now = clock.now();
+    const until = new Date(now.getTime() + (VISIT_SLOT_DAYS + 1) * 24 * 60 * 60 * 1000);
+    const [hours, booked] = await Promise.all([
+      discovery.workingHours(job.providerId),
+      jobs.bookedVisits(job.providerId, now, until),
+    ]);
+    return visitSlots(hours, booked, now);
+  }
 
   async propose(
     userId: string,

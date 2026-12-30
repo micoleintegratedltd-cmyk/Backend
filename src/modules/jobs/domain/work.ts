@@ -45,6 +45,7 @@ export const FILE_PURPOSES = [
   'task_photo',
   'completion_photo',
   'change_photo',
+  'change_follow_up',
 ] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
@@ -105,6 +106,8 @@ export interface ChangeRequest {
   declineReason: ChangeDeclineReason | null;
   declineNote: string | null;
   heldKobo: Kobo | null;
+  followUpNote: string | null;
+  followUpAt: Date | null;
   heldOutcome: 'provider' | 'customer' | null;
   settledBy: string | null;
   settledAt: Date | null;

@@ -4,6 +4,7 @@ import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import {
   MAX_DOCUMENTS,
+  type ApplicantDetails,
   type CaseDocument,
   type DocumentKind,
   type SubjectType,
@@ -75,6 +76,15 @@ export class ApplicantService {
         size: upload.size,
         fileName: input.fileName,
       });
+    });
+  }
+
+  // The ID, CAC number and address the applicant gives with their documents. Opens a draft case the first time.
+  async setDetails(userId: string, type: SubjectType, details: ApplicantDetails): Promise<VerificationCase> {
+    return this.deps.db.transaction(async () => {
+      const verification = await this.editableCase(userId, type);
+      await this.deps.cases.lock(verification.id);
+      return this.deps.cases.update(verification.id, { details });
     });
   }
 

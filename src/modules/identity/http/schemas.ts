@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ROLES } from '../domain/roles.js';
 import { SIGNUP_ROLES } from '../domain/roles.js';
+import { LEGAL_DOCUMENT_KINDS } from '../domain/repositories.js';
 
 const email = z.string().trim().min(3).max(254);
 const password = z.string().min(1).max(128);
@@ -75,6 +76,14 @@ export const acceptLegalSchema = z.object({
   marketingOptIn: z.boolean().optional(),
 });
 export const documentParamSchema = z.object({ id: z.uuid() });
+
+export const publishLegalSchema = z.object({
+  kind: z.enum(LEGAL_DOCUMENT_KINDS),
+  title: z.string().trim().min(3).max(120),
+  summary: z.string().trim().min(10).max(500),
+  body: z.string().trim().min(50).max(100_000),
+  required: z.boolean(),
+});
 
 export const supportSchema = z.object({
   email,

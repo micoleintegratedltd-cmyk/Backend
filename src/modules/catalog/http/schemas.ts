@@ -39,3 +39,10 @@ export const createShopCategorySchema = z.object({ name, sortOrder: sortOrder.op
 export const updateShopCategorySchema = z
   .object({ name: name.optional(), sortOrder: sortOrder.optional(), active: z.boolean().optional() })
   .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');
+
+export const imageUploadSchema = z.object({
+  contentType: z.string().trim().min(3).max(100),
+  size: z.number().int().positive(),
+});
+
+export const categoryImageSchema = z.object({ key: z.string().min(10).max(300).nullable() });

@@ -187,7 +187,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
   });
   emailOf = async (userId) => (await identity.api.getUser(userId))?.email ?? null;
 
-  const catalog = createCatalogModule({ db, guards: identity.guards });
+  const catalog = createCatalogModule({ db, guards: identity.guards, uploads });
   const customers = createCustomersModule({
     db,
     crypto,

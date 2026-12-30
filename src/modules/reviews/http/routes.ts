@@ -3,6 +3,7 @@ import { partyOf, PROVIDER_ROLES } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../../identity/index.js';
+import type { PlatformRatingService } from '../application/platform-rating-service.js';
 import type { ReviewService } from '../application/review-service.js';
 import { toReviewView } from '../application/views.js';
 import * as schema from './schemas.js';
@@ -10,6 +11,7 @@ import * as schema from './schemas.js';
 // /reviews: leaving a review after a job, and reading an artisan's reviews.
 export function reviewRoutes(
   reviews: ReviewService,
+  askmico: PlatformRatingService,
   deps: { guards: AuthGuards; uploads: Uploads; identity: IdentityApi },
 ): Router {
   const router = Router();
@@ -41,6 +43,17 @@ export function reviewRoutes(
     res.status(201).json({ data: await view(review) });
   });
 
+  // Rating AskMico itself after a job.
+  router.post('/askmico', async (req, res) => {
+    const input = schema.platformRatingSchema.parse(req.body);
+    res.status(201).json({ data: await askmico.rate(currentAuth(req).userId, input) });
+  });
+
+  router.get('/askmico/jobs/:id', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await askmico.mine(currentAuth(req).userId, id) });
+  });
+
   router.get('/jobs/:id', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const userId = currentAuth(req).userId;
@@ -50,6 +63,19 @@ export function reviewRoutes(
     res.json({
       data: { mine: mine ? await view(mine) : null, theirs: theirs ? await view(theirs) : null },
     });
+  });
+
+  return router;
+}
+
+// /admin/reviews: how people rate AskMico, newest first, with the average.
+export function adminReviewRoutes(askmico: PlatformRatingService, guards: AuthGuards): Router {
+  const router = Router();
+  router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.get('/askmico', async (req, res) => {
+    const { limit, before } = schema.listQuery.parse(req.query);
+    res.json({ data: await askmico.forAdmin(limit, before) });
   });
 
   return router;

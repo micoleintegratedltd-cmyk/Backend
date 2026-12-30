@@ -5,8 +5,10 @@ import type { Clock } from '../../shared/kernel/index.js';
 import type { Uploads } from '../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../identity/index.js';
 import type { JobsApi } from '../jobs/index.js';
+import { PlatformRatingService } from './application/platform-rating-service.js';
 import { ReviewService } from './application/review-service.js';
-import { reviewRoutes } from './http/routes.js';
+import { adminReviewRoutes, reviewRoutes } from './http/routes.js';
+import { PrismaPlatformRatingRepository } from './infrastructure/prisma-platform-rating-repository.js';
 import { PrismaReviewRepository } from './infrastructure/prisma-review-repository.js';
 import './domain/events.js';
 
@@ -32,5 +34,15 @@ export function createReviewsModule(deps: {
     deps.events,
     deps.clock,
   );
-  return { routes: [{ path: '/reviews', router: reviewRoutes(service, deps) }] };
+  const askmico = new PlatformRatingService(
+    new PrismaPlatformRatingRepository(deps.db),
+    deps.jobs,
+    deps.clock,
+  );
+  return {
+    routes: [
+      { path: '/reviews', router: reviewRoutes(service, askmico, deps) },
+      { path: '/admin/reviews', router: adminReviewRoutes(askmico, deps.guards) },
+    ],
+  };
 }

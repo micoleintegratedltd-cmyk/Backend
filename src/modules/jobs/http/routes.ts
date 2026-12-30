@@ -163,6 +163,12 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
   });
 
   // The site visit
+  router.get('/:id/visit-slots', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const slots = await visits.slots(currentAuth(req).userId, id);
+    res.json({ data: { timezone: 'Africa/Lagos', slots } });
+  });
+
   router.post('/:id/visits', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.visitSchema.parse(req.body);
@@ -295,6 +301,14 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
     const input = schema.declineChangeSchema.parse(req.body);
     const userId = currentAuth(req).userId;
     await changes.decline(userId, id, changeId, input);
+    await sendJob(res, userId, id);
+  });
+
+  router.post('/:id/changes/:changeId/follow-up', provider, async (req, res) => {
+    const { id, changeId } = schema.changeParam.parse(req.params);
+    const input = schema.followUpSchema.parse(req.body);
+    const userId = currentAuth(req).userId;
+    await changes.followUp(userId, id, changeId, input);
     await sendJob(res, userId, id);
   });
 

@@ -101,6 +101,7 @@ export interface VerificationCase {
     reply: string | null;
     startedAt: Date | null;
   };
+  details: ApplicantDetails | null;
   checks: FieldCheck[];
   notes: string | null;
   finding: Finding | null;
@@ -113,6 +114,30 @@ export interface VerificationCase {
   createdAt: Date;
   updatedAt: Date;
 }
+
+// The ID the applicant gives AskMico for verification, and the business's CAC number and address.
+export const ID_TYPES = ['nin', 'voters_card', 'drivers_licence', 'international_passport'] as const;
+export type IdType = (typeof ID_TYPES)[number];
+
+export interface ApplicantDetails {
+  idType: IdType;
+  idNumber: string;
+  cacNumber: string | null;
+  address: string;
+}
+
+// Only the last four characters of the ID number are ever shown again.
+export const idEnding = (idNumber: string): string => idNumber.slice(-4);
+
+export const detailsView = (details: ApplicantDetails | null) =>
+  details
+    ? {
+        idType: details.idType,
+        idEnding: idEnding(details.idNumber),
+        cacNumber: details.cacNumber,
+        address: details.address,
+      }
+    : null;
 
 export const isOpen = (status: CaseStatus): boolean => !CLOSED.includes(status);
 

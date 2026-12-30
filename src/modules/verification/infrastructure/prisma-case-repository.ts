@@ -11,6 +11,7 @@ import type {
   CaseDocument,
   CaseEntry,
   CaseEvidence,
+  ApplicantDetails,
   CaseStatus,
   Decision,
   DocumentKind,
@@ -22,6 +23,7 @@ import type { CaseChanges, CaseFilter, CaseRepository } from '../domain/reposito
 
 const CHECKS = 'verification.cases.checks';
 const NOTES = 'verification.cases.notes';
+const DETAILS = 'verification.cases.details';
 
 const toDocument = (row: DocumentRow): CaseDocument => ({
   id: row.id,
@@ -45,7 +47,8 @@ const toEvidence = (row: EvidenceRow): CaseEvidence => ({
   createdAt: row.createdAt,
 });
 
-// Saves and loads verification cases. The officer's checks and notes are encrypted and tied to their case.
+// Saves and loads verification cases. The applicant's details and the officer's checks and notes are
+// encrypted and tied to their case.
 export class PrismaCaseRepository implements CaseRepository {
   constructor(
     private readonly db: Database,
@@ -83,7 +86,7 @@ export class PrismaCaseRepository implements CaseRepository {
   }
 
   async update(id: string, changes: CaseChanges): Promise<VerificationCase> {
-    const { visit, checks, notes, ...plain } = changes;
+    const { visit, checks, notes, details, ...plain } = changes;
     const data: Prisma.VerificationCaseUpdateInput = { ...plain };
     if (visit) {
       if (visit.startsAt !== undefined) data.visitStartsAt = visit.startsAt;
@@ -95,6 +98,12 @@ export class PrismaCaseRepository implements CaseRepository {
     }
     if (checks !== undefined) {
       data.checksCipher = this.cipher.encrypt(JSON.stringify(checks), fieldContext(CHECKS, id));
+    }
+    if (details !== undefined) {
+      data.detailsCipher = this.cipher.encryptNullable(
+        details ? JSON.stringify(details) : null,
+        fieldContext(DETAILS, id),
+      );
     }
     if (notes !== undefined) data.notesCipher = this.cipher.encryptNullable(notes, fieldContext(NOTES, id));
     return this.toCase(await this.db.client.verificationCase.update({ where: { id }, data }));
@@ -235,6 +244,7 @@ export class PrismaCaseRepository implements CaseRepository {
 
   private toCase(row: CaseRow): VerificationCase {
     const checks = this.cipher.decryptNullable(row.checksCipher, fieldContext(CHECKS, row.id));
+    const details = this.cipher.decryptNullable(row.detailsCipher, fieldContext(DETAILS, row.id));
     return {
       id: row.id,
       subjectType: row.subjectType,
@@ -252,6 +262,7 @@ export class PrismaCaseRepository implements CaseRepository {
         reply: row.visitReply,
         startedAt: row.visitStartedAt,
       },
+      details: details ? (JSON.parse(details) as ApplicantDetails) : null,
       checks: checks ? (JSON.parse(checks) as FieldCheck[]) : [],
       notes: this.cipher.decryptNullable(row.notesCipher, fieldContext(NOTES, row.id)),
       finding: row.finding,

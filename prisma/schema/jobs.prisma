@@ -196,6 +196,7 @@ enum JobFilePurpose {
   task_photo
   completion_photo
   change_photo
+  change_follow_up
 
   @@schema("jobs")
 }
@@ -255,6 +256,9 @@ model ChangeRequest {
   declineNote       String?      @map("decline_note")
   // When the customer declines a big change, the artisan's transport fare waits here for AskMico's decision.
   heldKobo          BigInt?      @map("held_kobo")
+  // The artisan's note, with photos, after the customer declined their change. AskMico reads it before deciding.
+  followUpNote      String?      @map("follow_up_note")
+  followUpAt        DateTime?    @map("follow_up_at") @db.Timestamptz(6)
   heldOutcome       String?      @map("held_outcome")
   settledBy         String?      @map("settled_by") @db.Uuid
   settledAt         DateTime?    @map("settled_at") @db.Timestamptz(6)

@@ -10,6 +10,7 @@ import type { ProviderJobStats } from './domain/repositories.js';
 import './domain/events.js';
 
 export { JOB_UPLOAD } from './application/context.js';
+export { visitSlots } from './domain/visit-slots.js';
 
 export type { JobStatus, Party, DisputeOutcome, TeamMember } from './domain/job.js';
 export type WorkView = Awaited<ReturnType<typeof toWorkView>>;

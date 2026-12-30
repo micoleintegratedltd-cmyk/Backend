@@ -16,6 +16,7 @@ export interface Category {
   active: boolean;
   licenceRequired: boolean;
   fieldCheckRequired: boolean;
+  imageKey: string | null;
   services: Service[];
 }
 

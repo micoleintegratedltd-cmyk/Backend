@@ -34,6 +34,8 @@ export interface JobRepository {
   // The agency staff on the job, as the customer sees them.
   setTeam(jobId: string, team: TeamMember[]): Promise<void>;
   find(jobId: string): Promise<Job | null>;
+  // The provider's booked site visits that overlap this window, on any job.
+  bookedVisits(providerId: string, from: Date, to: Date): Promise<{ startsAt: Date; endsAt: Date }[]>;
   // The job a provider took on for a project, if any.
   findForProject(projectId: string, providerId: string): Promise<Job | null>;
   lock(jobId: string): Promise<Job | null>;

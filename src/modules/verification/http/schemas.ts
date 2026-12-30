@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
-import { CASE_STATUSES, DECISIONS, DOCUMENT_KINDS } from '../domain/case.js';
+import { CASE_STATUSES, DECISIONS, DOCUMENT_KINDS, ID_TYPES } from '../domain/case.js';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 const optionalText = (max: number) =>
@@ -25,6 +25,25 @@ export const documentSchema = z.object({
   kind: z.enum(DOCUMENT_KINDS),
   key: z.string().min(10).max(300),
   fileName: optionalText(120),
+});
+
+export const detailsSchema = z.object({
+  idType: z.enum(ID_TYPES),
+  idNumber: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9-]{6,20}$/, 'Enter the ID number as it is printed, letters and numbers only.'),
+  // RC for companies, BN for business names, IT for trustees, followed by the digits.
+  cacNumber: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^(RC|BN|IT)\s?\d{4,8}$/, 'Enter the CAC number like RC 1234567 or BN 1234567.')
+    .transform((value) => value.replace(/\s/g, ''))
+    .nullable()
+    .default(null),
+  address: text(10, 300),
 });
 
 export const visitReplySchema = z.object({ note: text(3, 500) });

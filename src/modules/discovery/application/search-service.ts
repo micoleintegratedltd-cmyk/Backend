@@ -145,6 +145,11 @@ export class SearchService {
     return hits.map((hit) => ({ providerId: hit.listing.providerId, distanceKm: hit.distanceKm }));
   }
 
+  async listingOf(providerId: string) {
+    const [hit] = await this.listings.findMany([providerId], null);
+    return hit?.listing ?? null;
+  }
+
   async cards(providerIds: string[], from: GeoPoint | null) {
     const hits = await this.listings.findMany(providerIds, from);
     return Promise.all(hits.map((hit) => toProviderCard(this.uploads, hit)));

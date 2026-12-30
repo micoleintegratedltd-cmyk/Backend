@@ -45,3 +45,14 @@ export const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   before: z.coerce.date().optional(),
 });
+
+export const platformRatingSchema = z.object({
+  jobId: z.uuid(),
+  stars: z.number().int().min(1).max(5),
+  comment: z
+    .string()
+    .trim()
+    .max(1000)
+    .nullish()
+    .transform((value) => value || null),
+});

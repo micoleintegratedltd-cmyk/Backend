@@ -140,6 +140,8 @@ export const tickSchema = z.object({
     .transform((v) => v ?? null),
 });
 
+export const followUpSchema = z.object({ note: text(10, 2000), photos: photoKeys.default([]) });
+
 export const updateSchema = z.object({ note: text(3, 2000), photos: photoKeys.default([]) });
 
 export const completeSchema = z.object({

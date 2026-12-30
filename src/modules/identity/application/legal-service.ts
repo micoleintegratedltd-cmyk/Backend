@@ -2,7 +2,13 @@ import { AUDIT_SIGNATURE_ALGORITHM, type AuditSigner } from '../../../shared/cry
 import type { Database } from '../../../shared/database/index.js';
 import type { RequestMeta } from '../../../shared/http/request-meta.js';
 import { DomainRuleError, newId, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
-import type { LegalDocument, LegalRepository, UserRepository } from '../domain/repositories.js';
+import type {
+  LegalDocument,
+  LegalDocumentKind,
+  LegalDocumentText,
+  LegalRepository,
+  UserRepository,
+} from '../domain/repositories.js';
 
 export interface LegalDocumentStatus extends Omit<LegalDocument, 'id'> {
   id: string;
@@ -49,6 +55,32 @@ export class LegalService {
 
   publicDocuments(): Promise<LegalDocument[]> {
     return this.deps.legal.currentDocuments();
+  }
+
+  async document(documentId: string): Promise<LegalDocumentText> {
+    const document = await this.deps.legal.findText(documentId);
+    if (!document) throw new NotFoundError('Document');
+    return document;
+  }
+
+  // Admin publishes new text as the next version. Everyone has to accept a new version of a required document.
+  async publish(input: {
+    kind: LegalDocumentKind;
+    title: string;
+    summary: string;
+    body: string;
+    required: boolean;
+  }): Promise<LegalDocumentText> {
+    return this.deps.db.transaction(async () => {
+      const latest = await this.deps.legal.latestOf(input.kind);
+      return this.deps.legal.publish({
+        id: newId(),
+        ...input,
+        version: (latest?.version ?? 0) + 1,
+        url: latest?.url ?? `https://askmico.com/legal/${input.kind.replaceAll('_', '-')}`,
+        publishedAt: this.deps.clock.now(),
+      });
+    });
   }
 
   async recordOpened(userId: string, documentId: string): Promise<void> {

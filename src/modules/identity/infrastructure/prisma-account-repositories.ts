@@ -11,6 +11,8 @@ import type {
   SupportTopic,
   TwoStepRepository,
   TwoStepSettings,
+  LegalDocumentKind,
+  LegalDocumentText,
 } from '../domain/repositories.js';
 import type { ContactCrypto } from './encrypted-contact.js';
 
@@ -165,6 +167,18 @@ export class PrismaOAuthRepository implements OAuthRepository {
   }
 }
 
+const TEXT = {
+  id: true,
+  kind: true,
+  version: true,
+  title: true,
+  summary: true,
+  url: true,
+  required: true,
+  body: true,
+  publishedAt: true,
+} as const;
+
 export class PrismaLegalRepository implements LegalRepository {
   constructor(private readonly db: Database) {}
 
@@ -175,6 +189,22 @@ export class PrismaLegalRepository implements LegalRepository {
       select: { id: true, kind: true, version: true, title: true, summary: true, url: true, required: true },
     });
     return rows;
+  }
+
+  findText(documentId: string): Promise<LegalDocumentText | null> {
+    return this.db.client.legalDocument.findUnique({ where: { id: documentId }, select: TEXT });
+  }
+
+  latestOf(kind: LegalDocumentKind): Promise<LegalDocumentText | null> {
+    return this.db.client.legalDocument.findFirst({
+      where: { kind },
+      orderBy: { version: 'desc' },
+      select: TEXT,
+    });
+  }
+
+  publish(document: LegalDocumentText): Promise<LegalDocumentText> {
+    return this.db.client.legalDocument.create({ data: document, select: TEXT });
   }
 
   async recordView(userId: string, documentId: string, at: Date): Promise<void> {

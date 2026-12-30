@@ -11,6 +11,8 @@ model Category {
   licenceRequired    Boolean   @default(false) @map("licence_required")
   // Verification in this category should include a field visit.
   fieldCheckRequired Boolean   @default(false) @map("field_check_required")
+  // The category's picture in the R2 bucket, served by signed link.
+  imageKey           String?   @map("image_key")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   services           Service[]

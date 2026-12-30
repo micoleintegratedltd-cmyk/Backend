@@ -207,6 +207,12 @@ export function legalRoutes(services: IdentityServices, guards: AuthGuards): Rou
     res.json({ data: await services.legal.publicDocuments() });
   });
 
+  // One document with its full text. Older versions stay readable, so people can see what they accepted.
+  router.get('/documents/:id', async (req, res) => {
+    const { id } = schema.documentParamSchema.parse(req.params);
+    res.json({ data: await services.legal.document(id) });
+  });
+
   router.get('/status', guards.authenticate, async (req, res) => {
     res.json({ data: await services.legal.status(currentAuth(req).userId) });
   });
@@ -220,6 +226,19 @@ export function legalRoutes(services: IdentityServices, guards: AuthGuards): Rou
   router.post('/accept', guards.authenticate, async (req, res) => {
     const input = schema.acceptLegalSchema.parse(req.body);
     res.json({ data: await services.legal.accept(currentAuth(req).userId, input, requestMeta(req)) });
+  });
+
+  return router;
+}
+
+// /admin/legal: publishing new text for a document, as its next version.
+export function adminLegalRoutes(services: IdentityServices, guards: AuthGuards): Router {
+  const router = Router();
+  router.use(guards.authenticate, guards.requireRole('admin'));
+
+  router.post('/documents', async (req, res) => {
+    const input = schema.publishLegalSchema.parse(req.body);
+    res.status(201).json({ data: await services.legal.publish(input) });
   });
 
   return router;

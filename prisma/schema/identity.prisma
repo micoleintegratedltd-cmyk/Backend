@@ -256,6 +256,8 @@ model LegalDocument {
   title       String
   summary     String
   url         String
+  // The full text, written by admin. Older documents only have the url.
+  body        String?
   required    Boolean             @default(true)
   publishedAt DateTime            @default(now()) @map("published_at") @db.Timestamptz(6)
   views       LegalDocumentView[]

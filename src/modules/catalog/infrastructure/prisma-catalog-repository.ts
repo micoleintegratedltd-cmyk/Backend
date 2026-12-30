@@ -37,6 +37,7 @@ const toCategory = (
   active: row.active,
   licenceRequired: row.licenceRequired,
   fieldCheckRequired: row.fieldCheckRequired,
+  imageKey: row.imageKey,
   services: row.services.map(toService),
 });
 

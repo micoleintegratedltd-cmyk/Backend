@@ -208,8 +208,23 @@ export interface LegalDocument {
   required: boolean;
 }
 
+export const LEGAL_DOCUMENT_KINDS: LegalDocumentKind[] = [
+  'terms_of_service',
+  'privacy_policy',
+  'escrow_payments',
+  'community_guidelines',
+];
+
+export interface LegalDocumentText extends LegalDocument {
+  body: string | null;
+  publishedAt: Date;
+}
+
 export interface LegalRepository {
   currentDocuments(): Promise<LegalDocument[]>;
+  findText(documentId: string): Promise<LegalDocumentText | null>;
+  latestOf(kind: LegalDocumentKind): Promise<LegalDocumentText | null>;
+  publish(document: Omit<LegalDocumentText, 'id'> & { id: string }): Promise<LegalDocumentText>;
   recordView(userId: string, documentId: string, at: Date): Promise<void>;
   viewedDocumentIds(userId: string): Promise<Set<string>>;
   acceptedDocumentIds(userId: string): Promise<Set<string>>;

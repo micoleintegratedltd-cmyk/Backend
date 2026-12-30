@@ -10,8 +10,10 @@ import {
   PrismaRecentSearchRepository,
   PrismaSavedProviderRepository,
 } from '../infrastructure/prisma-customer-repositories.js';
+import { PrismaFeaturedRepository } from '../infrastructure/prisma-featured-repository.js';
 import { PrismaListingRepository } from '../infrastructure/prisma-listing-repository.js';
 import { PrismaPageStatRepository } from '../infrastructure/prisma-page-stat-repository.js';
+import { FeaturedService } from './featured-service.js';
 import { ListingSources } from './listing-sources.js';
 import { PageStatsService } from './page-stats-service.js';
 import { ProjectionService } from './projection-service.js';
@@ -34,6 +36,7 @@ export interface DiscoveryServices {
   search: SearchService;
   providers: ProviderService;
   pageStats: PageStatsService;
+  featured: FeaturedService;
 }
 
 export function createDiscoveryServices(deps: DiscoveryDependencies): DiscoveryServices {
@@ -54,6 +57,7 @@ export function createDiscoveryServices(deps: DiscoveryDependencies): DiscoveryS
     projection: new ProjectionService(listings, sources, catalog, logger),
     search,
     pageStats,
+    featured: new FeaturedService(db, new PrismaFeaturedRepository(db), search, clock),
     providers: new ProviderService(
       listings,
       new PrismaSavedProviderRepository(db),

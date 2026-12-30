@@ -4,7 +4,7 @@ import { NotFoundError, type AuthContext, type Role } from '../../shared/kernel/
 import { Email } from './domain/email.js';
 import type { User } from './domain/user.js';
 import { createAuthGuards, type AuthGuards } from './http/guards.js';
-import { authRoutes, legalRoutes, supportRoutes } from './http/routes.js';
+import { adminLegalRoutes, authRoutes, legalRoutes, supportRoutes } from './http/routes.js';
 import './domain/events.js';
 
 export type { AuthGuards } from './http/guards.js';
@@ -116,6 +116,7 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
     routes: [
       { path: '/auth', router: authRoutes(services, guards, deps.rateLimiter) },
       { path: '/legal', router: legalRoutes(services, guards) },
+      { path: '/admin/legal', router: adminLegalRoutes(services, guards) },
       { path: '/support', router: supportRoutes(services, guards, deps.rateLimiter) },
     ],
   };

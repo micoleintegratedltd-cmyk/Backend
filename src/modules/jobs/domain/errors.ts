@@ -57,6 +57,12 @@ export const changeOpen = () =>
 export const changeNotOpen = () =>
   new ConflictError('change_not_open', 'This change has already been answered or closed.');
 
+export const followUpNotAllowed = () =>
+  new ConflictError(
+    'follow_up_not_allowed',
+    'You can add a note once, to a change of yours the customer declined, before AskMico decides.',
+  );
+
 export const cancelNotAllowed = () =>
   new ConflictError(
     'cancel_not_allowed',

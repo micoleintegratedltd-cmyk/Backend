@@ -5,6 +5,7 @@ import {
   type CaseDocument,
   type CaseEntry,
   type CaseEvidence,
+  detailsView,
   type DocumentKind,
   type VerificationCase,
 } from '../domain/case.js';
@@ -83,6 +84,7 @@ export async function toApplicantView(
     requiredDocuments: required,
     missingDocuments: required.filter((kind) => !kinds.has(kind)),
     documents: await documentViews(deps.uploads, documents),
+    details: detailsView(verification.details),
     fieldCheck: verification.fieldCheck,
     visit: verification.visit.startsAt
       ? {
@@ -146,6 +148,8 @@ export async function toCaseView(
       // Customers never get the provider's number, and neither do officers: visits are arranged in the app.
       contactRoute: 'in_app',
     },
+    // What the applicant gave: the ID type and its last four characters, the CAC number and the address.
+    details: detailsView(verification.details),
     fieldCheck: verification.fieldCheck,
     instructions: verification.instructions,
     assignedAt: verification.assignedAt,

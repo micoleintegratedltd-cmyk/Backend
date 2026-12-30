@@ -101,3 +101,14 @@ model ProviderPageStat {
   @@map("provider_page_stats")
   @@schema("discovery")
 }
+
+// Providers admin picked for the landing page, shown in rank order.
+model FeaturedProvider {
+  providerId String   @id @map("provider_id") @db.Uuid
+  rank       Int
+  addedBy    String   @map("added_by") @db.Uuid
+  createdAt  DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@map("featured_providers")
+  @@schema("discovery")
+}

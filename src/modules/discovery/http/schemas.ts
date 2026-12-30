@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_FEATURED } from '../application/featured-service.js';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
 import { AVAILABILITY, MAX_COMPARE, PROVIDER_TYPES } from '../domain/listing.js';
 
@@ -49,3 +50,6 @@ export const compareQuery = z.object({ ids: csv(z.uuid()).pipe(z.array(z.uuid())
 export const savedQuery = z.object({ category: z.string().trim().max(80).optional() });
 
 export const statsQuery = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
+
+// Admin's landing-page list, in the order to show it.
+export const featuredSchema = z.object({ providerIds: z.array(z.uuid()).max(MAX_FEATURED) });

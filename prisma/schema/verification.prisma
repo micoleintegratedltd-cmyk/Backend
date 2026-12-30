@@ -78,6 +78,8 @@ model VerificationCase {
   visitStatus         OfficerVisitStatus? @map("visit_status")
   visitReply          String?             @map("visit_reply")
   visitStartedAt      DateTime?           @map("visit_started_at") @db.Timestamptz(6)
+  // The applicant's ID type and number, CAC number and business address, encrypted together.
+  detailsCipher       Bytes?              @map("details_cipher")
   checksCipher        Bytes?              @map("checks_cipher")
   notesCipher         Bytes?              @map("notes_cipher")
   finding             FieldFinding?

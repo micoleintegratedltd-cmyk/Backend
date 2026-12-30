@@ -14,6 +14,7 @@ export interface CategoryChanges {
   active?: boolean;
   licenceRequired?: boolean;
   fieldCheckRequired?: boolean;
+  imageKey?: string | null;
 }
 
 export interface NewService {

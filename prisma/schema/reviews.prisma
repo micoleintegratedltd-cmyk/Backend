@@ -30,3 +30,19 @@ model Review {
   @@map("reviews")
   @@schema("reviews")
 }
+
+// How a customer or provider rated AskMico itself after a job. One per person per job.
+model PlatformRating {
+  id        String   @id @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  party     String
+  stars     Int
+  comment   String?
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@unique([jobId, authorId])
+  @@index([createdAt(sort: Desc)])
+  @@map("platform_ratings")
+  @@schema("reviews")
+}

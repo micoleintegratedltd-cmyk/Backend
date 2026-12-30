@@ -1,5 +1,6 @@
 import { isUniqueViolation, type Database } from '../../../shared/database/index.js';
 import { NotFoundError } from '../../../shared/kernel/index.js';
+import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import { slugify, type Category, type Service } from '../domain/catalog.js';
 import {
   categorySlugTaken,
@@ -26,11 +27,19 @@ export interface ServiceSelection {
   services: Service[];
 }
 
+// Category pictures for the apps and the landing page.
+export const CATEGORY_IMAGE: UploadKind = {
+  prefix: 'catalog/categories',
+  maxBytes: 5 * 1024 * 1024,
+  contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
+};
+
 // Reads and manages the list of categories and services.
 export class CatalogService {
   constructor(
     private readonly db: Database,
     private readonly repo: CatalogRepository,
+    private readonly uploads: Uploads,
   ) {}
 
   list(includeInactive = false): Promise<Category[]> {
@@ -114,6 +123,21 @@ export class CatalogService {
         throw error;
       }
     });
+  }
+
+  beginImageUpload(adminId: string, file: { contentType: string; size: number }): Promise<PresignedUpload> {
+    return this.uploads.begin(CATEGORY_IMAGE, adminId, file);
+  }
+
+  // Puts an uploaded picture on the category, or takes it off with null. The old picture is deleted.
+  async setImage(adminId: string, id: string, key: string | null): Promise<Category> {
+    const current = await this.getById(id, true);
+    if (!current) throw new NotFoundError('Category');
+    const image = key ? await this.uploads.confirm(CATEGORY_IMAGE, adminId, key) : null;
+    const updated = await this.updateCategory(id, { imageKey: image?.key ?? null });
+    if (current.imageKey && current.imageKey !== updated.imageKey)
+      await this.uploads.discard(current.imageKey);
+    return updated;
   }
 
   async updateService(id: string, changes: ServiceChanges): Promise<Service> {

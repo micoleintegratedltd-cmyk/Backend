@@ -58,6 +58,14 @@ export function applicantRoutes(services: VerificationServices, guards: AuthGuar
     res.status(204).end();
   });
 
+  router.put('/details', async (req, res) => {
+    const auth = currentAuth(req);
+    const type = business(auth.role);
+    const details = schema.detailsSchema.parse(req.body);
+    await applicants.setDetails(auth.userId, type, details);
+    res.json({ data: await send(auth.userId, auth.role) });
+  });
+
   router.post('/submit', async (req, res) => {
     const auth = currentAuth(req);
     business(auth.role);

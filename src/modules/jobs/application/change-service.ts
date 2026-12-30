@@ -1,5 +1,11 @@
 import { ForbiddenError, NotFoundError, percentOf } from '../../../shared/kernel/index.js';
-import { changeNotOpen, changeOpen, checkInRequired, photosRequired } from '../domain/errors.js';
+import {
+  changeNotOpen,
+  changeOpen,
+  checkInRequired,
+  photosRequired,
+  followUpNotAllowed,
+} from '../domain/errors.js';
 import { CHANGE_REVIEW_PERCENT, type Job, type Party } from '../domain/job.js';
 import { sumCharges, type ChargeLine, type MaterialLine } from '../domain/quote.js';
 import { extraOf, type ChangeDeclineReason, type ChangeRequest, type ChangeStatus } from '../domain/work.js';
@@ -203,6 +209,31 @@ export class ChangeService {
       const closed = await this.steps.close(job, 'customer', 'change_declined');
       await this.log(closed, declined, 'customer', customerId, 'change_declined', money);
       return declined;
+    });
+  }
+
+  // After the customer declines their change, the artisan can say what happened, once, with photos.
+  // AskMico reads it before deciding who keeps a held fare.
+  async followUp(
+    providerId: string,
+    jobId: string,
+    changeId: string,
+    input: { note: string; photos: string[] },
+  ): Promise<ChangeRequest> {
+    const { db, changes, clock } = this.ctx;
+    return db.transaction(async () => {
+      const { job } = await this.steps.lockFor(providerId, jobId, 'provider');
+      const change = await this.lockChange(job, changeId, 'declined');
+      if (change.initiatedBy !== 'provider' || change.followUpAt || change.settledAt)
+        throw followUpNotAllowed();
+      await this.steps.attach(job, providerId, input.photos, 'change_follow_up', {
+        changeRequestId: changeId,
+      });
+      const updated = await changes.update(changeId, { followUpNote: input.note, followUpAt: clock.now() });
+      await this.log(job, updated, 'provider', providerId, 'change_follow_up', {
+        photos: input.photos.length,
+      });
+      return updated;
     });
   }
 

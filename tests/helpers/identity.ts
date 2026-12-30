@@ -86,8 +86,10 @@ export async function signInAdmin(h: Harness): Promise<SignedInUser> {
 
 // Opens and accepts every required legal document for a user.
 export async function acceptRequiredTerms(h: Harness, user: SignedInUser) {
-  const existing = await h.container.db.prisma.legalDocument.findMany();
-  const docs = (existing.length > 0 ? existing : await seedLegalDocuments(h)).filter((doc) => doc.required);
+  if ((await h.container.db.prisma.legalDocument.count()) === 0) await seedLegalDocuments(h);
+  // The current version of each document, as the app sees them.
+  const current = await h.http.get('/api/v1/legal/documents').expect(200);
+  const docs = (current.body.data as { id: string; required: boolean }[]).filter((doc) => doc.required);
   for (const doc of docs) {
     await h.http.post(`/api/v1/legal/documents/${doc.id}/open`).set(bearer(user.accessToken)).expect(204);
   }
