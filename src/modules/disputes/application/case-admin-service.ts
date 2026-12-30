@@ -1,7 +1,13 @@
 import type { AuditSigner } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
-import { NotFoundError, type Clock, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
+import {
+  canUseArea,
+  NotFoundError,
+  type Clock,
+  type Kobo,
+  type PageCursor,
+} from '../../../shared/kernel/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { JobsApi } from '../../jobs/index.js';
 import {
@@ -94,7 +100,7 @@ export class CaseAdminService {
     return db.transaction(async () => {
       const item = await this.lock(caseId);
       const owner = ownerId ? await identity.getUser(ownerId) : null;
-      if (ownerId && !owner?.roles.includes('admin')) throw notAnAdmin();
+      if (ownerId && !(owner && canUseArea(owner.adminRoles, 'disputes'))) throw notAnAdmin();
       const updated = await cases.update(caseId, { ownerId }, clock.now());
       await logCase(this.deps, item, 'admin', adminId, 'owner_assigned', owner?.fullName ?? null);
       if (ownerId && ownerId !== adminId)

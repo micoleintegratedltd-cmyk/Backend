@@ -62,7 +62,7 @@ export function businessPlanRoutes(services: SubscriptionsServices, guards: Auth
 // /admin/subscriptions: prices and who is on which plan.
 export function adminSubscriptionRoutes(services: SubscriptionsServices, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('payments'));
 
   router.get('/', async (req, res) => {
     const filter = schema.subscriptionListQuery.parse(req.query);

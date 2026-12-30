@@ -326,7 +326,9 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
 export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Router {
   const router = Router();
   const { changes, jobs, bookings, context } = services;
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('bookings'));
+  // Changing what happens to a booking or its money needs more than reading it.
+  const acts = guards.requireAdmin('booking_actions');
 
   router.get('/', async (req, res) => {
     const { status, reference, escalated, cursor, limit } = schema.adminSearch.parse(req.query);
@@ -346,14 +348,14 @@ export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Rout
     });
   });
 
-  router.post('/changes/:id/review', async (req, res) => {
+  router.post('/changes/:id/review', acts, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.reviewChangeSchema.parse(req.body);
     const change = await changes.review(currentAuth(req).userId, id, input);
     res.json({ data: { ...toChangeView(change), jobId: change.jobId } });
   });
 
-  router.post('/changes/:id/settle', async (req, res) => {
+  router.post('/changes/:id/settle', acts, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.settleHeldSchema.parse(req.body);
     const change = await changes.settleHeld(currentAuth(req).userId, id, input);
@@ -390,20 +392,20 @@ export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Rout
     res.json({ data: await toAdminJobView(context, job) });
   });
 
-  router.post('/:id/pause', async (req, res) => {
+  router.post('/:id/pause', acts, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { reason } = schema.pauseSchema.parse(req.body);
     const job = await bookings.pause(currentAuth(req).userId, id, reason);
     res.json({ data: await toAdminJobView(context, job) });
   });
 
-  router.delete('/:id/pause', async (req, res) => {
+  router.delete('/:id/pause', acts, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const job = await bookings.resume(currentAuth(req).userId, id);
     res.json({ data: await toAdminJobView(context, job) });
   });
 
-  router.post('/:id/cancel', async (req, res) => {
+  router.post('/:id/cancel', acts, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const input = schema.adminCancelSchema.parse(req.body);
     const job = await bookings.cancel(currentAuth(req).userId, id, input);

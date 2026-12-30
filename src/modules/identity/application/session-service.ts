@@ -80,6 +80,7 @@ export class SessionService {
       familyId: session.familyId,
       role: session.activeRole,
       restricted: session.userRestricted,
+      adminRoles: session.userAdminRoles,
     };
   }
 

@@ -234,7 +234,7 @@ export function legalRoutes(services: IdentityServices, guards: AuthGuards): Rou
 // /admin/legal: publishing new text for a document, as its next version.
 export function adminLegalRoutes(services: IdentityServices, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('catalog'));
 
   router.post('/documents', async (req, res) => {
     const input = schema.publishLegalSchema.parse(req.body);

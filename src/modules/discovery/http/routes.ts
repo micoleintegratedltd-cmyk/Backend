@@ -67,7 +67,7 @@ export function discoveryRoutes(services: DiscoveryServices, guards: AuthGuards)
 // /admin/discovery: rebuild the whole search copy from the artisans' profiles, and pick featured providers.
 export function adminDiscoveryRoutes(services: DiscoveryServices, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('catalog'));
 
   router.post('/rebuild', async (_req, res) => {
     res.json({ data: await services.projection.rebuild() });

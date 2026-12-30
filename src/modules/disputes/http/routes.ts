@@ -100,7 +100,7 @@ export function caseRoutes({ service, cases, uploads, guards }: Deps): Router {
 // /admin/disputes: AskMico's queue of disputes and extra-money reports.
 export function adminCaseRoutes({ admin, actions, views, guards }: AdminDeps): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('disputes'));
   const show = async (caseId: string) => toAdminCaseView(views, await admin.get(caseId));
 
   router.get('/', async (req, res) => {

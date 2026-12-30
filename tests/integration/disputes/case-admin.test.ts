@@ -3,7 +3,7 @@ import { activeStaff } from '../../helpers/agencies.js';
 import { verifiedArtisan } from '../../helpers/artisans.js';
 import { liveBusiness } from '../../helpers/businesses.js';
 import { createHarness, type Harness } from '../../helpers/harness.js';
-import { bearer, PASSWORD, signInAdmin, type SignedInUser } from '../../helpers/identity.js';
+import { bearer, PASSWORD, signInAdmin, signInAdminWith, type SignedInUser } from '../../helpers/identity.js';
 import { finishedJob, paidJob, workingJob } from '../../helpers/jobs.js';
 import { NEAR, nextPhone, readyCustomer } from '../../helpers/marketplace.js';
 
@@ -80,9 +80,12 @@ describe('admin tools on disputes and extra-money reports', () => {
       ownerId: null,
     });
 
-    const refused = await asAdmin('put', `/${caseId}/owner`).send({ ownerId: customer.userId });
-    expect(refused.status).toBe(422);
-    expect(refused.body.code).toBe('not_admin');
+    const finance = await signInAdminWith(h, ['finance']);
+    for (const ownerId of [customer.userId, finance.userId]) {
+      const refused = await asAdmin('put', `/${caseId}/owner`).send({ ownerId });
+      expect(refused.status).toBe(422);
+      expect(refused.body.code).toBe('not_admin');
+    }
 
     const owned = await asAdmin('put', `/${caseId}/owner`).send({ ownerId: colleague.userId }).expect(200);
     expect(owned.body.data.owner).toEqual({ id: colleague.userId, name: expect.any(String) });

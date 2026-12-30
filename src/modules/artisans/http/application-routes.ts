@@ -61,7 +61,7 @@ export function applicationRoutes(services: ArtisanServices, guards: AuthGuards)
 // /admin/artisans: the queue of applications waiting for review, and the signed approve or reject decisions.
 export function adminArtisanRoutes(services: ArtisanServices, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('providers'));
 
   router.get('/', async (req, res) => {
     const { status, limit } = schema.queueQuery.parse(req.query);

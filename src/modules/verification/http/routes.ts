@@ -94,7 +94,7 @@ export function applicantRoutes(services: VerificationServices, guards: AuthGuar
 export function adminVerificationRoutes(services: VerificationServices, guards: AuthGuards): Router {
   const router = Router();
   const { triage, decisions, officerAdmin, subjects, cases } = services;
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('providers'));
 
   const caseView = async (caseId: string) => {
     const verification = await triage.get(caseId);

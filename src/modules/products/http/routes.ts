@@ -97,7 +97,7 @@ export function vendorProductRoutes(services: ProductsServices, guards: AuthGuar
 export function adminProductRoutes(services: ProductsServices, guards: AuthGuards): Router {
   const router = Router();
   const { reviews, products } = services;
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('listings'));
 
   router.get('/', async (req, res) => {
     const { limit } = schema.queueQuery.parse(req.query);

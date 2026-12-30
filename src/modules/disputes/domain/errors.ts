@@ -36,8 +36,8 @@ export const reportsOnly = () =>
   new ConflictError('reports_only', 'This can only be done on an extra-money report.');
 
 export const notAnAdmin = () =>
-  new DomainRuleError('not_admin', 'Pick an admin to own the case.', [
-    { path: 'ownerId', message: 'This account is not an admin.' },
+  new DomainRuleError('not_admin', 'Pick an admin who handles disputes to own the case.', [
+    { path: 'ownerId', message: 'This account is not an admin with the disputes role.' },
   ]);
 
 export const notStaff = () =>

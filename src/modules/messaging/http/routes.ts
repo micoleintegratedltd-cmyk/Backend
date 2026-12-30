@@ -105,7 +105,7 @@ export function supportDeskRoutes(
 ): Router {
   const router = Router();
   const { guards, uploads, identity } = deps;
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('support'));
 
   router.get('/conversations', async (req, res) => {
     const { status, limit } = schema.supportQueueQuery.parse(req.query);

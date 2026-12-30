@@ -55,33 +55,54 @@ describe('admin users', () => {
     await asAdmin('get', '').query({ email: 'nobody@askmico.com' }).expect(404);
   });
 
-  it('makes and removes admins, and removing signs them out', async () => {
-    const granted = await asAdmin('put', `/${person.userId}/admin`).expect(200);
-    expect(granted.body.data.roles).toEqual(['customer', 'admin']);
-    expect((await asAdmin('put', `/${person.userId}/admin`).expect(409)).body.code).toBe('already_admin');
+  it('makes admins with roles, changes their roles, and removing signs them out', async () => {
+    await asAdmin('put', `/${person.userId}/admin`).send({}).expect(422);
+    const granted = await asAdmin('put', `/${person.userId}/admin`)
+      .send({ roles: ['support'] })
+      .expect(200);
+    expect(granted.body.data).toMatchObject({ roles: ['customer', 'admin'], adminRoles: ['support'] });
+    // The same roles again change nothing.
+    await asAdmin('put', `/${person.userId}/admin`)
+      .send({ roles: ['support'] })
+      .expect(200);
+    const changed = await asAdmin('put', `/${person.userId}/admin`)
+      .send({ roles: ['support', 'finance', 'finance'] })
+      .expect(200);
+    expect(changed.body.data.adminRoles).toEqual(['support', 'finance']);
 
     const auth = bearer(person.accessToken);
     await h.http.put('/api/v1/auth/session/role').set(auth).send({ role: 'admin' }).expect(200);
     await h.http.get('/api/v1/admin/users').query({ email: admin.email }).set(auth).expect(200);
 
     const removed = await asAdmin('delete', `/${person.userId}/admin`).expect(200);
-    expect(removed.body.data.roles).toEqual(['customer']);
+    expect(removed.body.data).toMatchObject({ roles: ['customer'], adminRoles: [] });
     await h.http.get('/api/v1/admin/users').query({ email: admin.email }).set(auth).expect(401);
     expect((await asAdmin('delete', `/${person.userId}/admin`).expect(409)).body.code).toBe('not_admin');
 
     expect(await decisions(person.userId)).toEqual([
       expect.objectContaining({ action: 'users.admin_removed', adminId: admin.userId }),
-      expect.objectContaining({ action: 'users.admin_granted', adminId: admin.userId }),
+      expect.objectContaining({
+        action: 'users.admin_roles_changed',
+        details: { from: ['support'], to: ['support', 'finance'] },
+      }),
+      expect.objectContaining({
+        action: 'users.admin_granted',
+        adminId: admin.userId,
+        details: { roles: ['support'] },
+      }),
     ]);
   });
 
   it('never lets an admin change their own account', async () => {
     for (const [method, path] of [
       ['delete', '/admin'],
+      ['put', '/admin'],
       ['post', '/suspend'],
       ['delete', ''],
     ] as const) {
-      const res = await asAdmin(method, `/${admin.userId}${path}`).send({ reason: 'Testing' }).expect(403);
+      const res = await asAdmin(method, `/${admin.userId}${path}`)
+        .send({ reason: 'Testing', roles: ['support'] })
+        .expect(403);
       expect(res.body.code).toBe('not_on_yourself');
     }
   });

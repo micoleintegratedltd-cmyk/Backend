@@ -1,3 +1,4 @@
+export * from './admin-roles.js';
 export * from './auth.js';
 export * from './clock.js';
 export * from './errors.js';

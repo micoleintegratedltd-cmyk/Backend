@@ -1,5 +1,5 @@
 import type { StoredBytes as Bytes } from '../../../shared/crypto/index.js';
-import type { PageCursor } from '../../../shared/kernel/index.js';
+import type { AdminRole, PageCursor } from '../../../shared/kernel/index.js';
 import type { Email } from './email.js';
 import type { PhoneNumber } from './phone-number.js';
 import type { Role } from './roles.js';
@@ -9,6 +9,8 @@ export interface UserListFilter {
   role?: Role;
   status?: User['status'];
   restricted?: boolean;
+  // Only admins holding this admin role.
+  adminRole?: AdminRole;
   before?: PageCursor;
   limit: number;
 }
@@ -43,6 +45,7 @@ export interface SessionRecord {
   lastUsedAt: Date;
   userStatus: string;
   userRestricted: boolean;
+  userAdminRoles: AdminRole[];
 }
 
 // A sign-in, for admin's view of an account's activity.

@@ -140,7 +140,7 @@ export function businessRoutes(services: BusinessServices, guards: AuthGuards): 
 // /admin/businesses: checking services after they go live.
 export function adminBusinessRoutes(services: BusinessServices, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('listings'));
 
   router.get('/services', async (req, res) => {
     const { status, cursor, limit } = schema.adminQueueQuery.parse(req.query);

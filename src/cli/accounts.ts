@@ -19,7 +19,7 @@ import { setUpProvider } from './provider-setup.js';
 //     --approve-as <admin-email>       also takes an artisan through the application and approves it;
 //                                      the admin's password comes from ADMIN_PASSWORD
 //   delete <email-start> --yes         removes matching accounts that never did anything
-//   grant-admin <email>                makes a verified account an admin
+//   grant-admin <email>                makes a verified account a super admin
 
 const USAGE =
   'Usage: accounts.js list <email-start> | create <email> <roles> [--ready] [--approve-as <admin-email>] | delete <email-start> --yes | grant-admin <email>';

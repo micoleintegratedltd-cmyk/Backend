@@ -103,7 +103,7 @@ export function bankingRoutes(services: PaymentsServices, guards: AuthGuards): R
 export function adminPaymentRoutes(services: PaymentsServices, guards: AuthGuards): Router {
   const router = Router();
   const { payments, payouts } = services;
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('payments'));
 
   router.get('/transactions', async (req, res) => {
     const { cursor, ...filter } = schema.transactionFilter.parse(req.query);

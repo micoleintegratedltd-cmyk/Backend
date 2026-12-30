@@ -11,6 +11,18 @@ enum Role {
   @@schema("identity")
 }
 
+// The fixed admin roles. Super admins can use every part of the admin side and are the only ones who give out
+// roles.
+enum AdminRole {
+  super_admin
+  operations
+  disputes
+  finance
+  support
+
+  @@schema("identity")
+}
+
 enum UserStatus {
   pending_verification
   active
@@ -49,28 +61,30 @@ enum SupportTopic {
 // A person's account. Email and phone are encrypted; the *_index columns are keyed hashes that let us look
 // them up without decrypting.
 model User {
-  id                String     @id @db.Uuid
-  fullName          String     @map("full_name")
-  emailCipher       Bytes      @map("email_cipher")
-  emailIndex        Bytes      @unique @map("email_index")
-  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(6)
-  phoneCipher       Bytes?     @map("phone_cipher")
-  phoneIndex        Bytes?     @map("phone_index")
-  phoneVerifiedAt   DateTime?  @map("phone_verified_at") @db.Timestamptz(6)
-  passwordHash      String?    @map("password_hash")
-  passwordChangedAt DateTime?  @map("password_changed_at") @db.Timestamptz(6)
-  status            UserStatus @default(pending_verification)
-  failedLoginCount  Int        @default(0) @map("failed_login_count")
-  lockedUntil       DateTime?  @map("locked_until") @db.Timestamptz(6)
-  marketingOptIn    Boolean    @default(false) @map("marketing_opt_in")
+  id                String      @id @db.Uuid
+  fullName          String      @map("full_name")
+  emailCipher       Bytes       @map("email_cipher")
+  emailIndex        Bytes       @unique @map("email_index")
+  emailVerifiedAt   DateTime?   @map("email_verified_at") @db.Timestamptz(6)
+  phoneCipher       Bytes?      @map("phone_cipher")
+  phoneIndex        Bytes?      @map("phone_index")
+  phoneVerifiedAt   DateTime?   @map("phone_verified_at") @db.Timestamptz(6)
+  passwordHash      String?     @map("password_hash")
+  passwordChangedAt DateTime?   @map("password_changed_at") @db.Timestamptz(6)
+  status            UserStatus  @default(pending_verification)
+  failedLoginCount  Int         @default(0) @map("failed_login_count")
+  lockedUntil       DateTime?   @map("locked_until") @db.Timestamptz(6)
+  marketingOptIn    Boolean     @default(false) @map("marketing_opt_in")
   // A suspension with an end date lifts itself then; without one it lasts until admin lifts it.
-  suspendedUntil    DateTime?  @map("suspended_until") @db.Timestamptz(6)
+  suspendedUntil    DateTime?   @map("suspended_until") @db.Timestamptz(6)
   // Read-only: the person can sign in, see their work and be paid, but can't post, quote, start chats or take
   // new work.
-  restrictedAt      DateTime?  @map("restricted_at") @db.Timestamptz(6)
-  restrictionReason String?    @map("restriction_reason")
-  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  restrictedAt      DateTime?   @map("restricted_at") @db.Timestamptz(6)
+  restrictionReason String?     @map("restriction_reason")
+  // For admins: the parts of the admin side they can use. Empty for everyone else.
+  adminRoles        AdminRole[] @default([]) @map("admin_roles")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   roles             UserRole[]
   oauthIdentities   OAuthIdentity[]

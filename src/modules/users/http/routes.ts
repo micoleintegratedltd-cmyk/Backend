@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
-import { nextCursor } from '../../../shared/kernel/index.js';
+import { ADMIN_ROLES, areasFor, nextCursor } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { UserAdminService } from '../application/user-admin-service.js';
 import { toAccountRow, toAccountView } from '../application/views.js';
@@ -10,7 +10,9 @@ import * as schema from './schemas.js';
 // and admin notes.
 export function adminUserRoutes(users: UserAdminService, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('accounts'));
+  const admins = guards.requireAdmin('admins');
+  const status = guards.requireAdmin('account_status');
 
   router.get('/', async (req, res) => {
     const { email } = schema.findQuery.parse(req.query);
@@ -35,34 +37,36 @@ export function adminUserRoutes(users: UserAdminService, guards: AuthGuards): Ro
     res.json({ data: toAccountView(await users.get(id)) });
   });
 
-  router.put('/:id/admin', async (req, res) => {
+  // Makes the account an admin with these roles, or changes the roles of one who already is.
+  router.put('/:id/admin', admins, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
-    res.json({ data: toAccountView(await users.grantAdmin(currentAuth(req).userId, id)) });
+    const { roles } = schema.adminRolesSchema.parse(req.body);
+    res.json({ data: toAccountView(await users.setAdminRoles(currentAuth(req).userId, id, roles)) });
   });
 
-  router.delete('/:id/admin', async (req, res) => {
+  router.delete('/:id/admin', admins, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: toAccountView(await users.removeAdmin(currentAuth(req).userId, id)) });
   });
 
-  router.post('/:id/suspend', async (req, res) => {
+  router.post('/:id/suspend', status, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { reason, days } = schema.suspendSchema.parse(req.body);
     res.json({ data: toAccountView(await users.suspend(currentAuth(req).userId, id, reason, days)) });
   });
 
-  router.post('/:id/restrict', async (req, res) => {
+  router.post('/:id/restrict', status, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { reason } = schema.restrictSchema.parse(req.body);
     res.json({ data: toAccountView(await users.restrict(currentAuth(req).userId, id, reason)) });
   });
 
-  router.delete('/:id/restrict', async (req, res) => {
+  router.delete('/:id/restrict', status, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: toAccountView(await users.unrestrict(currentAuth(req).userId, id)) });
   });
 
-  router.patch('/:id', async (req, res) => {
+  router.patch('/:id', admins, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     const { fullName } = schema.renameSchema.parse(req.body);
     res.json({ data: toAccountView(await users.renameAdmin(currentAuth(req).userId, id, fullName)) });
@@ -84,15 +88,27 @@ export function adminUserRoutes(users: UserAdminService, guards: AuthGuards): Ro
     res.json({ data: await users.activity(id) });
   });
 
-  router.post('/:id/reactivate', async (req, res) => {
+  router.post('/:id/reactivate', status, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: toAccountView(await users.reactivate(currentAuth(req).userId, id)) });
   });
 
-  router.delete('/:id', async (req, res) => {
+  router.delete('/:id', status, async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     await users.delete(currentAuth(req).userId, id);
     res.status(204).end();
+  });
+
+  return router;
+}
+
+// /admin/roles: the fixed admin roles and the parts of the admin side each one can use, for every admin to see.
+export function adminRoleRoutes(guards: AuthGuards): Router {
+  const router = Router();
+  router.use(guards.authenticate, guards.requireAdmin());
+
+  router.get('/', (_req, res) => {
+    res.json({ data: ADMIN_ROLES.map((role) => ({ role, areas: areasFor([role]) })) });
   });
 
   return router;

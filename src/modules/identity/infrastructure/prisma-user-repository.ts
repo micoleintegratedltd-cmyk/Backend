@@ -30,6 +30,7 @@ export class PrismaUserRepository implements UserRepository {
         status: filter.status ?? { not: 'deleted' },
         ...(filter.role ? { roles: { some: { role: filter.role } } } : {}),
         ...(filter.restricted ? { restrictedAt: { not: null } } : {}),
+        ...(filter.adminRole ? { adminRoles: { has: filter.adminRole } } : {}),
         ...olderThan(filter.before),
       },
       include: { roles: true },
@@ -121,6 +122,7 @@ export class PrismaUserRepository implements UserRepository {
       suspendedUntil: user.suspendedUntil,
       restrictedAt: user.restrictedAt,
       restrictionReason: user.restrictionReason,
+      adminRoles: [...user.adminRoles],
     };
   }
 
@@ -142,6 +144,7 @@ export class PrismaUserRepository implements UserRepository {
       suspendedUntil: row.suspendedUntil,
       restrictedAt: row.restrictedAt,
       restrictionReason: row.restrictionReason,
+      adminRoles: row.adminRoles,
       createdAt: row.createdAt,
     });
   }

@@ -1,3 +1,4 @@
+import { areasFor, type AdminArea, type AdminRole } from '../../../shared/kernel/index.js';
 import type { Role } from '../domain/roles.js';
 import type { User } from '../domain/user.js';
 
@@ -13,6 +14,9 @@ export interface UserView {
   passwordSet: boolean;
   passwordChangedAt: string | null;
   readOnly: boolean;
+  // For admins: their roles and the parts of the admin side those let them open.
+  adminRoles: AdminRole[];
+  adminAreas: AdminArea[];
   createdAt: string;
 }
 
@@ -30,5 +34,7 @@ export const toUserView = (user: User): UserView => ({
   passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
   // Read-only accounts can look but not post, quote, start chats or take new work.
   readOnly: user.restrictedAt !== null,
+  adminRoles: [...user.adminRoles],
+  adminAreas: areasFor(user.adminRoles),
   createdAt: user.createdAt.toISOString(),
 });

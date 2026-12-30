@@ -1,4 +1,4 @@
-import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import { canUseArea, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { Conversation } from '../domain/conversation.js';
 import type { ConversationRepository, MessageRepository } from '../domain/repositories.js';
@@ -35,10 +35,10 @@ export class SupportService {
     return this.support(conversationId);
   }
 
-  // Unread support messages across the queue, for admins; zero for everyone else.
+  // Unread support messages across the queue, for admins who work the support desk; zero for everyone else.
   async unreadFor(userId: string): Promise<number> {
     const user = await this.deps.identity.getUser(userId);
-    if (!user?.roles.includes('admin')) return 0;
+    if (!user || !canUseArea(user.adminRoles, 'support')) return 0;
     const open = await this.queue(userId, false, 100);
     return open.reduce((sum, item) => sum + item.unread, 0);
   }

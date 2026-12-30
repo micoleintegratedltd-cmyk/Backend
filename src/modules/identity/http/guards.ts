@@ -1,8 +1,10 @@
 import type { RequestHandler } from 'express';
 import {
+  canUseArea,
   ForbiddenError,
   PROVIDER_ROLES,
   UnauthorizedError,
+  type AdminArea,
   type Role,
 } from '../../../shared/kernel/index.js';
 import type { SessionService } from '../application/session-service.js';
@@ -12,6 +14,8 @@ export interface AuthGuards {
   authenticate: RequestHandler;
   optionalAuth: RequestHandler;
   requireRole(...roles: Role[]): RequestHandler;
+  // An admin whose admin roles cover this part of the admin side. Without an area, any admin.
+  requireAdmin(area?: AdminArea): RequestHandler;
   // An artisan, a sole business or an agency.
   requireProvider: RequestHandler;
   // Refuses read-only accounts: posting, quoting, starting chats and taking new work.
@@ -51,6 +55,22 @@ export function createAuthGuards(sessions: SessionService): AuthGuards {
       next();
     };
 
+  const requireAdmin =
+    (area?: AdminArea): RequestHandler =>
+    (req, _res, next) => {
+      if (!req.auth) throw new UnauthorizedError();
+      if (req.auth.role !== 'admin') {
+        throw new ForbiddenError('role_required', 'Switch to your admin account to do this.');
+      }
+      if (area && !canUseArea(req.auth.adminRoles, area)) {
+        throw new ForbiddenError(
+          'admin_role_required',
+          'Your admin role does not cover this. Ask a super admin for access.',
+        );
+      }
+      next();
+    };
+
   const requireProvider: RequestHandler = (req, _res, next) => {
     if (!req.auth) throw new UnauthorizedError();
     if (!(PROVIDER_ROLES as readonly (Role | null)[]).includes(req.auth.role)) {
@@ -65,5 +85,5 @@ export function createAuthGuards(sessions: SessionService): AuthGuards {
     next();
   };
 
-  return { authenticate, optionalAuth, requireRole, requireProvider, unrestricted };
+  return { authenticate, optionalAuth, requireRole, requireAdmin, requireProvider, unrestricted };
 }

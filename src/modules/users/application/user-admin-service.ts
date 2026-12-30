@@ -1,13 +1,12 @@
 import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
-import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import { NotFoundError, type AdminRole, type Clock } from '../../../shared/kernel/index.js';
 import type { ArtisansApi } from '../../artisans/index.js';
 import type { CustomersApi } from '../../customers/index.js';
 import type { IdentityApi, UserListFilter, UserSummary } from '../../identity/index.js';
 import {
   accountInUse,
   accountNotActive,
-  alreadyAdmin,
   alreadyRestricted,
   alreadySuspended,
   notAdmin,
@@ -37,8 +36,9 @@ export interface AccountDetails {
   profiles: { customer: boolean; artisan: boolean };
 }
 
-// Lets admins find accounts, make or remove admins, suspend, restrict and delete accounts, and keep notes. Admins can't change their own
-// account, so there is always at least one admin left. Every change is signed into the decision log.
+// Lets admins find accounts, make or remove admins and give out their roles, suspend, restrict and delete
+// accounts, and keep notes. Only super admins can change admins, and nobody can change their own account, so
+// there is always at least one super admin left. Every change is signed into the decision log.
 export class UserAdminService {
   constructor(private readonly deps: UserAdminDependencies) {}
 
@@ -58,19 +58,30 @@ export class UserAdminService {
     return this.details(await this.deps.identity.getUser(userId));
   }
 
-  async grantAdmin(adminId: string, userId: string): Promise<AccountDetails> {
-    await this.change(adminId, userId, 'users.admin_granted', {}, async ({ user }) => {
-      if (user.roles.includes('admin')) throw alreadyAdmin();
-      if (user.status !== 'active' || !user.emailVerified) throw accountNotActive();
-      await this.deps.identity.setAdmin(userId, true);
-    });
+  // Makes the account an admin with these roles, or changes the roles of one who already is. Sending the
+  // roles it already has changes nothing.
+  async setAdminRoles(adminId: string, userId: string, roles: AdminRole[]): Promise<AccountDetails> {
+    if (adminId === userId) throw notOnYourself();
+    const { user } = await this.get(userId);
+    const wanted = [...new Set(roles)];
+    if (!user.roles.includes('admin')) {
+      await this.change(adminId, userId, 'users.admin_granted', { roles: wanted }, async ({ user }) => {
+        if (user.status !== 'active' || !user.emailVerified) throw accountNotActive();
+        await this.deps.identity.setAdmin(userId, wanted);
+      });
+    } else if (!sameRoles(user.adminRoles, wanted)) {
+      const details = { from: user.adminRoles, to: wanted };
+      await this.change(adminId, userId, 'users.admin_roles_changed', details, () =>
+        this.deps.identity.setAdmin(userId, wanted),
+      );
+    }
     return this.get(userId);
   }
 
   async removeAdmin(adminId: string, userId: string): Promise<AccountDetails> {
     await this.change(adminId, userId, 'users.admin_removed', {}, async ({ user }) => {
       if (!user.roles.includes('admin')) throw notAdmin();
-      await this.deps.identity.setAdmin(userId, false);
+      await this.deps.identity.setAdmin(userId, null);
     });
     return this.get(userId);
   }
@@ -198,6 +209,9 @@ export class UserAdminService {
     return { user, profiles: { customer, artisan } };
   }
 }
+
+const sameRoles = (held: readonly AdminRole[], wanted: readonly AdminRole[]): boolean =>
+  held.length === wanted.length && wanted.every((role) => held.includes(role));
 
 // An account can be deleted only if nothing else in the app points at it.
 export const canDelete = ({ user, profiles }: AccountDetails): boolean =>

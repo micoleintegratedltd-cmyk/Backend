@@ -1,3 +1,4 @@
+import type { AdminRole } from '../../../shared/kernel/index.js';
 import type { Email } from './email.js';
 import type { PhoneNumber } from './phone-number.js';
 import type { Role } from './roles.js';
@@ -24,6 +25,7 @@ export interface UserProps {
   suspendedUntil: Date | null;
   restrictedAt: Date | null;
   restrictionReason: string | null;
+  adminRoles: AdminRole[];
   createdAt: Date;
 }
 
@@ -58,12 +60,13 @@ export class User {
       suspendedUntil: null,
       restrictedAt: null,
       restrictionReason: null,
+      adminRoles: [],
       createdAt: input.now,
     });
   }
 
   static restore(props: UserProps): User {
-    return new User({ ...props, roles: [...props.roles] });
+    return new User({ ...props, roles: [...props.roles], adminRoles: [...props.adminRoles] });
   }
 
   get id() {
@@ -117,6 +120,9 @@ export class User {
   get restrictionReason() {
     return this.props.restrictionReason;
   }
+  get adminRoles(): readonly AdminRole[] {
+    return this.props.adminRoles;
+  }
 
   get isPhoneVerified(): boolean {
     return this.props.phone !== null && this.props.phoneVerifiedAt !== null;
@@ -136,6 +142,11 @@ export class User {
 
   removeRole(role: Role): void {
     this.props.roles = this.props.roles.filter((held) => held !== role);
+  }
+
+  // Which parts of the admin side the account can use. An empty list goes with taking the admin role away.
+  setAdminRoles(roles: readonly AdminRole[]): void {
+    this.props.adminRoles = [...new Set(roles)];
   }
 
   // Stops the account from signing in, until the given time or until admin lifts it. Its sessions are ended

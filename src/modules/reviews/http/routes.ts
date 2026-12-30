@@ -71,7 +71,7 @@ export function reviewRoutes(
 // /admin/reviews: how people rate AskMico, newest first, with the average.
 export function adminReviewRoutes(askmico: PlatformRatingService, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('support'));
 
   router.get('/askmico', async (req, res) => {
     const { limit, before } = schema.listQuery.parse(req.query);

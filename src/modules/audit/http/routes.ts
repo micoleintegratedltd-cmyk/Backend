@@ -7,7 +7,7 @@ import * as schema from './schemas.js';
 // /admin/decisions: the signed record of what admins decided. Each entry says whether its signature still holds.
 export function decisionRoutes(decisions: DecisionLog, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('decisions'));
 
   router.get('/', async (req, res) => {
     const { cursor, ...filter } = schema.decisionFilter.parse(req.query);

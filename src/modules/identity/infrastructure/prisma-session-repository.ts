@@ -13,7 +13,7 @@ const select = {
   rotatedAt: true,
   revokedAt: true,
   lastUsedAt: true,
-  user: { select: { status: true, restrictedAt: true } },
+  user: { select: { status: true, restrictedAt: true, adminRoles: true } },
 } as const;
 
 export class PrismaSessionRepository implements SessionRepository {
@@ -86,7 +86,12 @@ export class PrismaSessionRepository implements SessionRepository {
   }
 
   private toRecord({ user, ...row }: SessionRow): SessionRecord {
-    return { ...row, userStatus: user.status, userRestricted: user.restrictedAt !== null };
+    return {
+      ...row,
+      userStatus: user.status,
+      userRestricted: user.restrictedAt !== null,
+      userAdminRoles: user.adminRoles,
+    };
   }
 }
 

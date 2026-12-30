@@ -144,7 +144,11 @@ describe('admin account controls', () => {
       'not_admin',
     );
     await asAdmin('post', `/${person.userId}/admin`).expect(404);
-    await h.http.put(`/api/v1/admin/users/${person.userId}/admin`).set(bearer(admin.accessToken)).expect(200);
+    await h.http
+      .put(`/api/v1/admin/users/${person.userId}/admin`)
+      .set(bearer(admin.accessToken))
+      .send({ roles: ['operations'] })
+      .expect(200);
     const renamed = await asAdmin('patch', `/${person.userId}`)
       .send({ fullName: 'Tunde Bello-Ade' })
       .expect(200);

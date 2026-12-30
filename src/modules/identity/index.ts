@@ -1,6 +1,6 @@
 import type { RouteMount } from '../../container.js';
 import { createIdentityServices, type IdentityDependencies } from './application/services.js';
-import { NotFoundError, type AuthContext, type Role } from '../../shared/kernel/index.js';
+import { NotFoundError, type AdminRole, type AuthContext, type Role } from '../../shared/kernel/index.js';
 import { Email } from './domain/email.js';
 import type { User } from './domain/user.js';
 import type { AdminNote, SignIn, UserListFilter } from './domain/repositories.js';
@@ -21,6 +21,8 @@ export interface UserSummary {
   phone: string | null;
   phoneVerified: boolean;
   roles: Role[];
+  // For admins: the parts of the admin side they can use.
+  adminRoles: AdminRole[];
   status: 'pending_verification' | 'active' | 'suspended' | 'deleted';
   // When a suspension lifts itself, if it does.
   suspendedUntil: Date | null;
@@ -51,7 +53,8 @@ export interface IdentityApi {
   // For admin: accounts newest first, optionally of one role or status, and how many hold each role.
   listUsers(filter: UserListFilter): Promise<UserSummary[]>;
   countUsersByRole(): Promise<Map<Role, number>>;
-  setAdmin(userId: string, admin: boolean): Promise<void>;
+  // Makes the account an admin with these roles or changes its roles; null takes the admin role away.
+  setAdmin(userId: string, roles: readonly AdminRole[] | null): Promise<void>;
   setFieldVerifier(userId: string, officer: boolean): Promise<void>;
   // Gives or takes away the agency staff role. Taking it away signs the person out.
   setAgencyStaff(userId: string, staff: boolean): Promise<void>;
@@ -80,6 +83,7 @@ const toSummary = (user: User | null): UserSummary | null =>
     phone: user.phone?.value ?? null,
     phoneVerified: user.isPhoneVerified,
     roles: [...user.roles],
+    adminRoles: [...user.adminRoles],
     status: user.status,
     suspendedUntil: user.suspendedUntil,
     restriction:
@@ -121,7 +125,7 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
         return summary ? [summary] : [];
       }),
     countUsersByRole: () => services.users.countByRole(),
-    setAdmin: (userId, admin) => services.accountAdmin.setAdmin(userId, admin),
+    setAdmin: (userId, roles) => services.accountAdmin.setAdmin(userId, roles),
     setFieldVerifier: (userId, officer) => services.accountAdmin.setFieldVerifier(userId, officer),
     setAgencyStaff: (userId, staff) => services.accountAdmin.setAgencyStaff(userId, staff),
     setSuspended: (userId, suspended, until) => services.accountAdmin.setSuspended(userId, suspended, until),

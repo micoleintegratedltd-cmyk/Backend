@@ -3,8 +3,6 @@ import { ConflictError, ForbiddenError } from '../../../shared/kernel/index.js';
 export const notOnYourself = () =>
   new ForbiddenError('not_on_yourself', 'Ask another admin to change your own account.');
 
-export const alreadyAdmin = () => new ConflictError('already_admin', 'This account is already an admin.');
-
 export const notAdmin = () => new ConflictError('not_admin', 'This account is not an admin.');
 
 export const accountNotActive = () =>

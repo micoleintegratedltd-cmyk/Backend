@@ -5,8 +5,8 @@ import { Email } from '../domain/email.js';
 export type AdminGrantResult =
   { outcome: 'granted' | 'already_admin'; userId: string } | { outcome: 'not_found' | 'not_active' };
 
-// Makes an existing, active account an admin, finding it by email. It only needs the database and the index
-// key.
+// Makes an existing, active account a super admin, finding it by email. This is how the first admin is made;
+// after that, super admins give out admin roles in the app. It only needs the database and the index key.
 export async function grantAdmin(
   prisma: PrismaClient,
   index: BlindIndex,
@@ -23,5 +23,7 @@ export async function grantAdmin(
     data: [{ userId: user.id, role: 'admin' }],
     skipDuplicates: true,
   });
-  return { outcome: count === 1 ? 'granted' : 'already_admin', userId: user.id };
+  if (count === 0) return { outcome: 'already_admin', userId: user.id };
+  await prisma.user.update({ where: { id: user.id }, data: { adminRoles: ['super_admin'] } });
+  return { outcome: 'granted', userId: user.id };
 }

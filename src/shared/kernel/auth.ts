@@ -1,3 +1,5 @@
+import type { AdminRole } from './admin-roles.js';
+
 export const ROLES = [
   'customer',
   'artisan',
@@ -31,4 +33,6 @@ export interface AuthContext {
   role: Role | null;
   // Read-only accounts can look but not post, quote, start chats or take new work.
   restricted: boolean;
+  // Which parts of the admin side the account can use. Empty for everyone who isn't an admin.
+  adminRoles: readonly AdminRole[];
 }

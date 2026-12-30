@@ -1,4 +1,5 @@
 import { grantAdmin } from '../../src/modules/identity/index.js';
+import type { AdminRole } from '../../src/shared/kernel/index.js';
 import type { Harness } from './harness.js';
 
 export const PASSWORD = 'Str0ngPassword';
@@ -81,6 +82,13 @@ export async function signInAdmin(h: Harness): Promise<SignedInUser> {
     .set(bearer(user.accessToken))
     .send({ role: 'admin' })
     .expect(200);
+  return user;
+}
+
+// An admin with only these admin roles instead of super admin. Roles count from the next request.
+export async function signInAdminWith(h: Harness, roles: AdminRole[]): Promise<SignedInUser> {
+  const user = await signInAdmin(h);
+  await h.container.db.prisma.user.update({ where: { id: user.userId }, data: { adminRoles: roles } });
   return user;
 }
 

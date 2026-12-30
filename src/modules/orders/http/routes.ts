@@ -249,7 +249,7 @@ export function vendorOrderRoutes(services: OrdersServices, guards: AuthGuards, 
 // /admin/orders: problem reports customers sent to AskMico, and the decisions on them.
 export function adminOrderRoutes(services: OrdersServices, guards: AuthGuards): Router {
   const router = Router();
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('orders'));
 
   router.get('/issues', async (req, res) => {
     const { status, cursor, limit } = schema.issueListQuery.parse(req.query);

@@ -1,5 +1,5 @@
 import type { EventBus } from '../../../shared/events/index.js';
-import { newId, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import { newId, NotFoundError, type AdminRole, type Clock } from '../../../shared/kernel/index.js';
 import type { AdminNote, AdminNoteRepository, UserRepository } from '../domain/repositories.js';
 import type { User } from '../domain/user.js';
 import type { SessionService } from './session-service.js';
@@ -17,11 +17,15 @@ export class AccountAdminService {
     },
   ) {}
 
-  // Removing the role also signs them out everywhere, since a session keeps the role it was opened with.
-  async setAdmin(userId: string, admin: boolean): Promise<void> {
+  // Makes the account an admin with these roles, or changes the roles of one who already is; new roles count
+  // from their next request. Null takes the admin role away and signs them out everywhere, since a session
+  // keeps the role it was opened with.
+  async setAdmin(userId: string, roles: readonly AdminRole[] | null): Promise<void> {
     const { users, sessions } = this.deps;
-    await this.load(userId);
-    if (admin) return users.addRole(userId, 'admin');
+    const user = await this.load(userId);
+    user.setAdminRoles(roles ?? []);
+    await users.save(user);
+    if (roles) return users.addRole(userId, 'admin');
     await users.removeRole(userId, 'admin');
     await sessions.logoutEverywhere(userId, 'admin_removed');
   }

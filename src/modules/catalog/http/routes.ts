@@ -61,7 +61,7 @@ export function adminCatalogRoutes(
   const router = Router();
   const view = async (category: Category, byId?: Map<string, CategoryGroup>) =>
     withImage(uploads, category, toAdminCategory(category, byId ?? (await groups.byId())));
-  router.use(guards.authenticate, guards.requireRole('admin'));
+  router.use(guards.authenticate, guards.requireAdmin('catalog'));
 
   router.get('/categories', async (_req, res) => {
     const [categories, byId] = await Promise.all([catalog.list(true), groups.byId()]);

@@ -13,6 +13,7 @@ export const toAccountView = (account: AccountDetails) => ({
   suspendedUntil: account.user.suspendedUntil,
   restriction: account.user.restriction,
   roles: account.user.roles,
+  adminRoles: account.user.adminRoles,
   profiles: account.profiles,
   canDelete: canDelete(account),
   createdAt: account.user.createdAt,
@@ -26,5 +27,6 @@ export const toAccountRow = (user: UserSummary) => ({
   status: user.status,
   restricted: user.restriction !== null,
   roles: user.roles,
+  adminRoles: user.adminRoles,
   createdAt: user.createdAt,
 });
