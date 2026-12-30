@@ -428,6 +428,12 @@ export function subscribeNotifications(deps: {
             `${name} reported a problem`,
             event.note ?? 'Open the job to see it.',
           );
+        case 'invite_declined':
+          return owner(
+            'invite_declined',
+            `${event.staffName} declined your invite`,
+            `Reason: ${event.note ?? 'none given'}.`,
+          );
         case 'finance_note':
           return owner(
             'finance_note',

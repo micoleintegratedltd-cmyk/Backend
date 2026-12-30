@@ -22,7 +22,13 @@ import type {
   StaffRepository,
 } from '../domain/repositories.js';
 import { assignable, type AgencyRole } from '../domain/roles.js';
-import { COUNTED, INVITE_DAYS, type StaffMember, type Weekday } from '../domain/staff.js';
+import {
+  COUNTED,
+  INVITE_DAYS,
+  type StaffExitReason,
+  type StaffMember,
+  type Weekday,
+} from '../domain/staff.js';
 import { canHandle, type AgencyAccess } from './access-service.js';
 import { staffInviteEmail } from './emails.js';
 
@@ -53,6 +59,13 @@ export interface StaffServiceDeps {
 
 // Each invite sends an email, so an agency can only send so many an hour, resends included.
 const INVITE_LIMIT = { points: 30, windowSeconds: 60 * 60 };
+
+// The reason the owner gives when deactivating or removing someone, and an optional note. Both are optional,
+// so older apps that send nothing still work.
+export interface StaffExit {
+  reason: StaffExitReason | null;
+  note: string | null;
+}
 
 // The managers' side of the staff list: inviting people, activating them after their ID check, editing,
 // moving roles and removing them.
@@ -150,27 +163,40 @@ export class StaffService {
       'staff_activated',
       (member) => {
         if (!member.idDocumentKey) throw idDocumentMissing();
-        return { status: 'active', activatedAt: member.activatedAt ?? this.deps.clock.now() };
+        return {
+          status: 'active',
+          activatedAt: member.activatedAt ?? this.deps.clock.now(),
+          statusReason: null,
+          statusNote: null,
+        };
       },
     );
   }
 
   // Keeps the person on the books but stops them getting jobs or seeing agency work.
-  async deactivate(access: AgencyAccess, staffId: string): Promise<StaffMember> {
+  async deactivate(access: AgencyAccess, staffId: string, why: StaffExit): Promise<StaffMember> {
     return this.move(access, staffId, ['active'], 'be deactivated', 'staff_deactivated', () => ({
       status: 'inactive',
+      statusReason: why.reason,
+      statusNote: why.note,
     }));
   }
 
   // Takes the person off the agency. They lose the staff role and are signed out everywhere.
-  async remove(access: AgencyAccess, staffId: string): Promise<StaffMember> {
+  async remove(access: AgencyAccess, staffId: string, why: StaffExit): Promise<StaffMember> {
     const removed = await this.move(
       access,
       staffId,
       ['invited', 'pending', 'active', 'inactive'],
       'be removed',
       'staff_removed',
-      () => ({ status: 'removed', inviteTokenHash: null, inviteExpiresAt: null }),
+      () => ({
+        status: 'removed',
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+        statusReason: why.reason,
+        statusNote: why.note,
+      }),
     );
     if (removed.userId) await this.deps.identity.setAgencyStaff(removed.userId, false);
     return removed;

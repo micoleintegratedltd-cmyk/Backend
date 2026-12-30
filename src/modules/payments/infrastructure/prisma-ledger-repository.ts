@@ -110,6 +110,41 @@ export class PrismaLedgerRepository implements LedgerRepository {
   }
 
   // Raw SQL because Prisma can't group by a month worked out from a timestamp.
+  async releasedByJob(providerId: string, range: { from: Date; to: Date }) {
+    // Releases are the journals that pay this provider; the fee is the part of the same journal that went
+    // to AskMico's revenue.
+    const rows = await this.db.client.$queryRaw<{ job_id: string; earned: bigint; fee: bigint }[]>`
+      SELECT j.job_id,
+             COALESCE(SUM(e.amount_kobo) FILTER (WHERE a.kind = 'provider_payable' AND a.owner_id = ${providerId}::uuid), 0)::bigint AS earned,
+             COALESCE(SUM(e.amount_kobo) FILTER (WHERE a.kind = 'platform_revenue'), 0)::bigint AS fee
+      FROM payments.ledger_journals j
+      JOIN payments.ledger_entries e ON e.journal_id = j.id AND e.amount_kobo > 0
+      JOIN payments.ledger_accounts a ON a.id = e.account_id
+      WHERE j.job_id IS NOT NULL
+        AND j.created_at >= ${range.from} AND j.created_at <= ${range.to}
+        AND EXISTS (
+          SELECT 1 FROM payments.ledger_entries pe
+          JOIN payments.ledger_accounts pa ON pa.id = pe.account_id
+          WHERE pe.journal_id = j.id AND pe.amount_kobo > 0
+            AND pa.kind = 'provider_payable' AND pa.owner_id = ${providerId}::uuid
+        )
+      GROUP BY j.job_id`;
+    return rows.map((row) => ({
+      jobId: row.job_id,
+      earnedKobo: fromBigInt(row.earned),
+      feeKobo: fromBigInt(row.fee),
+    }));
+  }
+
+  async escrowTotal(jobIds: string[]): Promise<Kobo> {
+    if (jobIds.length === 0) return 0;
+    const { _sum } = await this.db.client.ledgerEntry.aggregate({
+      _sum: { amountKobo: true },
+      where: { account: { kind: 'escrow', ownerId: { in: jobIds } } },
+    });
+    return fromBigInt(_sum.amountKobo ?? 0n);
+  }
+
   async monthly(account: AccountRef, range: { from: Date; to: Date }) {
     const rows = await this.db.client.$queryRaw<{ month: string; added: bigint }[]>`
       SELECT to_char(date_trunc('month', e.created_at AT TIME ZONE 'Africa/Lagos'), 'YYYY-MM') AS month,

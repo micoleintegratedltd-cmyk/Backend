@@ -59,6 +59,22 @@ export class PrismaJobRepository implements JobRepository {
     return row ? toJob(row) : null;
   }
 
+  async forProvider(
+    providerId: string,
+    filter: { statuses: JobStatus[]; completedFrom?: Date; completedTo?: Date; limit: number },
+  ): Promise<Job[]> {
+    const completedAt =
+      filter.completedFrom || filter.completedTo
+        ? { gte: filter.completedFrom, lte: filter.completedTo }
+        : undefined;
+    const rows = await this.db.client.job.findMany({
+      where: { providerId, status: { in: filter.statuses }, completedAt },
+      orderBy: [{ completedAt: 'desc' }, { updatedAt: 'desc' }],
+      take: filter.limit,
+    });
+    return rows.map(toJob);
+  }
+
   async bookedVisits(providerId: string, from: Date, to: Date) {
     const rows = await this.db.client.job.findMany({
       where: {

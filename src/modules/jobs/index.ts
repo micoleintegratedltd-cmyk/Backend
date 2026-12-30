@@ -3,7 +3,7 @@ import type { Kobo } from '../../shared/kernel/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import { createJobsServices, type JobsDependencies } from './application/services.js';
 import { adminJobRoutes, jobRoutes } from './http/routes.js';
-import type { DisputeOutcome, Job, TeamMember } from './domain/job.js';
+import { ACTIVE_STATUSES, type DisputeOutcome, type Job, type TeamMember } from './domain/job.js';
 import type { PresignedUpload } from '../../shared/storage/index.js';
 import { toWorkView } from './application/work-view.js';
 import type { ProviderJobStats } from './domain/repositories.js';
@@ -46,6 +46,11 @@ export interface JobsApi {
   ): Promise<{ providerKobo: Kobo; customerKobo: Kobo }>;
   // First quotes sent and won, and jobs finished, since the date. For the business reports.
   providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
+  // The provider's jobs that are under way, or finished (optionally within a window), newest first.
+  providerJobs(
+    providerId: string,
+    filter: { state: 'active' | 'completed'; completedFrom?: Date; completedTo?: Date },
+  ): Promise<JobSummary[]>;
   // For agency staff. The agencies module checks the person is on the job and allowed first; each call acts
   // as the agency that owns the job.
   workView(jobId: string): Promise<WorkView | null>;
@@ -118,6 +123,15 @@ export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }
     unfreeze: async (jobId, actor) => summary(await services.work.unfreeze(jobId, actor)),
     settleDispute: (jobId, decision) => services.work.settleDispute(jobId, decision),
     providerStats: (providerId, since) => services.context.jobs.providerStats(providerId, since),
+    providerJobs: async (providerId, { state, completedFrom, completedTo }) =>
+      (
+        await services.context.jobs.forProvider(providerId, {
+          statuses: state === 'active' ? ACTIVE_STATUSES : ['completed'],
+          completedFrom,
+          completedTo,
+          limit: 1000,
+        })
+      ).map(summary),
     async workView(jobId) {
       const job = await services.context.jobs.find(jobId);
       return job ? toWorkView(services.context, job) : null;

@@ -34,6 +34,11 @@ export interface JobRepository {
   // The agency staff on the job, as the customer sees them.
   setTeam(jobId: string, team: TeamMember[]): Promise<void>;
   find(jobId: string): Promise<Job | null>;
+  // A provider's jobs in these statuses, newest first; finished ones can be limited to when they finished.
+  forProvider(
+    providerId: string,
+    filter: { statuses: JobStatus[]; completedFrom?: Date; completedTo?: Date; limit: number },
+  ): Promise<Job[]>;
   // The provider's booked site visits that overlap this window, on any job.
   bookedVisits(providerId: string, from: Date, to: Date): Promise<{ startsAt: Date; endsAt: Date }[]>;
   // The job a provider took on for a project, if any.

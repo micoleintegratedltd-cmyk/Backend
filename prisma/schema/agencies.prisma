@@ -24,6 +24,8 @@ enum StaffStatus {
   // Kept on the books but can't be given jobs.
   inactive
   removed
+  // Said no from the invite link.
+  declined
 
   @@schema("agencies")
 }
@@ -47,6 +49,9 @@ model StaffMember {
   idDocumentKey   String?     @map("id_document_key")
   acceptedAt      DateTime?   @map("accepted_at") @db.Timestamptz(6)
   activatedAt     DateTime?   @map("activated_at") @db.Timestamptz(6)
+  // Why they were deactivated or removed, or why they declined the invite. Cleared when they are active again.
+  statusReason    String?     @map("status_reason")
+  statusNote      String?     @map("status_note")
   createdAt       DateTime    @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -60,7 +65,8 @@ model StaffMember {
 model AgencyChange {
   id        String   @id @db.Uuid
   agencyId  String   @map("agency_id") @db.Uuid
-  actorId   String   @map("actor_id") @db.Uuid
+  // Null when the invited person acted from the invite link without an account.
+  actorId   String?  @map("actor_id") @db.Uuid
   staffId   String?  @map("staff_id") @db.Uuid
   roleId    String?  @map("role_id") @db.Uuid
   kind      String

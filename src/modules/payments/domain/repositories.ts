@@ -34,6 +34,13 @@ export interface LedgerRepository {
   // Money that moved out of or into the account between two dates.
   totals(account: AccountRef, range: { from: Date; to: Date }): Promise<{ added: Kobo; removed: Kobo }>;
   monthly(account: AccountRef, range: { from: Date; to: Date }): Promise<{ month: string; added: Kobo }[]>;
+  // For each job, what the provider was paid from it and the fee AskMico kept, over releases in the window.
+  releasedByJob(
+    providerId: string,
+    range: { from: Date; to: Date },
+  ): Promise<{ jobId: string; earnedKobo: Kobo; feeKobo: Kobo }[]>;
+  // Money still in escrow across these jobs.
+  escrowTotal(jobIds: string[]): Promise<Kobo>;
 }
 
 export type NewPayment = Omit<

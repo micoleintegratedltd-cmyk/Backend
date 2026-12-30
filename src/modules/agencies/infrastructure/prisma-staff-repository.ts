@@ -109,6 +109,8 @@ export class PrismaStaffRepository implements StaffRepository {
       idDocumentKey: row.idDocumentKey,
       acceptedAt: row.acceptedAt,
       activatedAt: row.activatedAt,
+      statusReason: row.statusReason,
+      statusNote: row.statusNote,
       createdAt: row.createdAt,
     };
   }

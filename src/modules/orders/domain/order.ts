@@ -67,11 +67,6 @@ export interface Order {
   items: OrderItem[];
 }
 
-// Nigerian VAT. Prices already include it, so the VAT part of a total is 7.5/107.5 of it.
-export const VAT_PERCENT = 7.5;
-export const vatInside = (totalKobo: Kobo): Kobo =>
-  Math.round((totalKobo * VAT_PERCENT) / (100 + VAT_PERCENT));
-
 export const receiptNumber = (n: number) => `AMR-${String(n).padStart(7, '0')}`;
 
 // Stock is held this long while the customer pays.

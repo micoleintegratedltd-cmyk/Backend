@@ -115,13 +115,15 @@ export function agencyRoutes(services: AgenciesServices, guards: AuthGuards): Ro
   router.post('/staff/:id/deactivate', async (req, res) => {
     const me = await access.require(currentAuth(req).userId, 'manage_staff');
     const { id } = schema.idParam.parse(req.params);
-    res.json({ data: await staffView(me.agencyId, await staff.deactivate(me, id)) });
+    const why = schema.staffExitSchema.parse(req.body ?? {});
+    res.json({ data: await staffView(me.agencyId, await staff.deactivate(me, id, why)) });
   });
 
   router.post('/staff/:id/remove', async (req, res) => {
     const me = await access.require(currentAuth(req).userId, 'manage_staff');
     const { id } = schema.idParam.parse(req.params);
-    res.json({ data: await staffView(me.agencyId, await staff.remove(me, id)) });
+    const why = schema.staffExitSchema.parse(req.body ?? {});
+    res.json({ data: await staffView(me.agencyId, await staff.remove(me, id, why)) });
   });
 
   router.post('/staff/:id/resend-invite', async (req, res) => {
@@ -147,6 +149,13 @@ export function agencyRoutes(services: AgenciesServices, guards: AuthGuards): Ro
     const owner = await access.owner(currentAuth(req).userId);
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: toRequestView(await requests.decide(owner, id, false)) });
+  });
+
+  // The staff member's own name and working days.
+  router.patch('/me/profile', guards.requireRole('agency_staff'), async (req, res) => {
+    const input = schema.ownProfileSchema.parse(req.body);
+    const member = await joining.updateOwnProfile(currentAuth(req).userId, input);
+    res.json({ data: await staffView(member.agencyId, member) });
   });
 
   // The staff member's own ID document.
@@ -179,6 +188,12 @@ export function inviteRoutes(
   router.post('/preview', async (req, res) => {
     const { token } = schema.tokenSchema.parse(req.body);
     res.json({ data: await joining.preview(token) });
+  });
+
+  router.post('/decline', async (req, res) => {
+    const { token, reason, note } = schema.declineInviteSchema.parse(req.body);
+    await joining.decline(token, { reason, note });
+    res.status(204).end();
   });
 
   router.post('/accept', guards.authenticate, async (req, res) => {

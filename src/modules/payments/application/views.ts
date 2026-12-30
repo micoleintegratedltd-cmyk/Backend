@@ -1,3 +1,4 @@
+import { csvCell } from '../../../shared/export/index.js';
 import type { FeeRate } from '../domain/fees.js';
 import type { BankAccount, Payment, Payout } from '../domain/payment.js';
 
@@ -48,14 +49,6 @@ export const toFeeView = (rate: FeeRate) => ({
   updatedBy: rate.updatedBy,
   updatedAt: rate.updatedAt,
 });
-
-// One CSV cell. Text that a spreadsheet could read as a formula is prefixed with an apostrophe.
-const csvCell = (value: string | number | null): string => {
-  if (value === null) return '';
-  if (typeof value === 'number') return String(value);
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
 
 // A month of statement lines as CSV, amounts in naira.
 export function toStatementCsv(

@@ -1,5 +1,6 @@
 import type { CustomersApi } from '../../customers/index.js';
 import type { VendorsApi } from '../../vendors/index.js';
+import { vatInside } from '../../../shared/kernel/index.js';
 import {
   addressRequired,
   noPickup,
@@ -15,7 +16,6 @@ import {
   MAX_UNPAID_ORDERS,
   orderReference,
   sameArea,
-  vatInside,
   type Fulfilment,
   type Order,
 } from '../domain/order.js';

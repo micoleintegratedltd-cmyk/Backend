@@ -8,7 +8,7 @@ import * as schema from './schemas.js';
 // /agency/finance: the agency's money, read-only, for the owner and accountants.
 export function financeRoutes(services: AgenciesServices, guards: AuthGuards): Router {
   const router = Router();
-  const { access, finance } = services;
+  const { access, finance, financeReport } = services;
   router.use(guards.authenticate, guards.requireRole('agency', 'agency_staff'));
 
   const allowed = (userId: string) => access.require(userId, 'view_finance');
@@ -28,6 +28,27 @@ export function financeRoutes(services: AgenciesServices, guards: AuthGuards): R
       return;
     }
     res.type('text/csv').attachment(`askmico-statement-${month}.csv`).send(toStatementCsv(statement.lines));
+  });
+
+  router.get('/summary', async (req, res) => {
+    const me = await allowed(currentAuth(req).userId);
+    const window = financeReport.window(schema.financeWindowQuery.parse(req.query));
+    res.json({ data: await financeReport.summary(me, window) });
+  });
+
+  router.get('/jobs', async (req, res) => {
+    const me = await allowed(currentAuth(req).userId);
+    const window = financeReport.window(schema.financeWindowQuery.parse(req.query));
+    res.json({ data: await financeReport.completedJobs(me, window) });
+  });
+
+  router.get('/export', async (req, res) => {
+    const me = await allowed(currentAuth(req).userId);
+    const { month } = schema.financeExportQuery.parse(req.query);
+    res
+      .type('application/zip')
+      .attachment(`askmico-${month}.zip`)
+      .send(await financeReport.export(me, month));
   });
 
   router.get('/payouts', async (req, res) => {

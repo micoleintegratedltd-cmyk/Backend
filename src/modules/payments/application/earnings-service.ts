@@ -1,4 +1,4 @@
-import { type Clock, type Kobo } from '../../../shared/kernel/index.js';
+import { lagosMonth, type Clock, type Kobo } from '../../../shared/kernel/index.js';
 import { accounts } from '../domain/ledger.js';
 import type { PayoutRepository } from '../domain/repositories.js';
 import type { Ledger } from './ledger.js';
@@ -23,8 +23,6 @@ export interface EarningsSummary {
   }[];
 }
 
-// Lagos is an hour ahead of UTC all year round.
-const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 const STATEMENT_LINES = 2000;
 
 // A provider's money: what they earned, what was paid out and what's still to come.
@@ -77,9 +75,7 @@ export class EarningsService {
   // Every earning and payout in one Lagos calendar month, like '2026-11', oldest first, for the monthly
   // statement download.
   async statement(userId: string, month: string) {
-    const [year, monthIndex] = month.split('-').map(Number) as [number, number];
-    const from = new Date(Date.UTC(year, monthIndex - 1, 1) - LAGOS_OFFSET_MS);
-    const to = new Date(Date.UTC(year, monthIndex, 1) - LAGOS_OFFSET_MS - 1);
+    const { from, to } = lagosMonth(month);
     const account = accounts.providerPayable(userId);
     const [totals, lines] = await Promise.all([
       this.ledger.repository.totals(account, { from, to }),

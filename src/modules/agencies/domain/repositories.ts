@@ -40,6 +40,8 @@ export type StaffChanges = Partial<
     | 'idDocumentKey'
     | 'acceptedAt'
     | 'activatedAt'
+    | 'statusReason'
+    | 'statusNote'
   >
 > & { inviteTokenHash?: string | null };
 
@@ -63,7 +65,8 @@ export interface StaffRepository {
 export interface AgencyChange {
   id: string;
   agencyId: string;
-  actorId: string;
+  // Null when the invited person acted from the invite link without an account.
+  actorId: string | null;
   staffId: string | null;
   roleId: string | null;
   kind: string;

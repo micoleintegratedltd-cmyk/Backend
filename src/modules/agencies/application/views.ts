@@ -35,6 +35,9 @@ export const toStaffView = (member: StaffMember, role: AgencyRole | undefined) =
   inviteExpiresAt: member.status === 'invited' ? member.inviteExpiresAt : null,
   acceptedAt: member.acceptedAt,
   activatedAt: member.activatedAt,
+  // Why they were deactivated or removed, or declined the invite.
+  statusReason: member.statusReason,
+  statusNote: member.statusNote,
   createdAt: member.createdAt,
 });
 

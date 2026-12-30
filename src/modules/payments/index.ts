@@ -84,6 +84,13 @@ export interface PaymentsApi {
   statement(userId: string, month: string): ReturnType<EarningsService['statement']>;
   // Transfers to the user's bank, newest first.
   payouts(userId: string): Promise<ReturnType<typeof toPayoutView>[]>;
+  // Per job: what the provider was paid and AskMico's fee, for releases between the two dates.
+  releasedByJob(
+    providerId: string,
+    range: { from: Date; to: Date },
+  ): Promise<{ jobId: string; earnedKobo: Kobo; feeKobo: Kobo }[]>;
+  // Money still held in escrow across these jobs.
+  escrowTotal(jobIds: string[]): Promise<Kobo>;
   hasBankAccount(userId: string): Promise<boolean>;
   // Whether customers can pay right now, which needs Payaza to be set up.
   checkoutAvailable(): boolean;
@@ -143,6 +150,8 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
     statement: (userId, month) => services.earnings.statement(userId, month),
     payouts: async (userId) =>
       (await services.payouts.listForRecipient(userId)).map((payout) => toPayoutView(payout)),
+    releasedByJob: (providerId, range) => services.ledger.repository.releasedByJob(providerId, range),
+    escrowTotal: (jobIds) => services.ledger.repository.escrowTotal(jobIds),
     hasBankAccount: async (userId) => (await services.banking.get(userId)) !== null,
     checkoutAvailable: () => services.payments.checkoutAvailable,
   };

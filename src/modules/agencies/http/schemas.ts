@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PERMISSIONS } from '../domain/roles.js';
-import { WEEKDAYS } from '../domain/staff.js';
+import { INVITE_DECLINE_REASONS, STAFF_EXIT_REASONS, WEEKDAYS } from '../domain/staff.js';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 
@@ -33,7 +33,7 @@ export const staffUpdateSchema = z
   .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');
 
 export const staffListQuery = z.object({
-  status: z.enum(['invited', 'pending', 'active', 'inactive', 'removed']).optional(),
+  status: z.enum(['invited', 'pending', 'active', 'inactive', 'removed', 'declined']).optional(),
   roleId: z.uuid().optional(),
   skill: z.uuid().optional(),
 });
@@ -41,6 +41,37 @@ export const staffListQuery = z.object({
 export const roleChangeSchema = z.object({ roleId: z.uuid(), note: text(3, 500).nullish() });
 
 export const tokenSchema = z.object({ token: text(10, 200) });
+
+const optionalNote = z
+  .string()
+  .trim()
+  .max(500)
+  .nullish()
+  .transform((value) => value || null);
+
+// "Other" needs a few words to explain it.
+const explained = (value: { reason: string | null; note: string | null }) =>
+  value.reason !== 'other' || Boolean(value.note);
+
+export const staffExitSchema = z
+  .object({
+    reason: z
+      .enum(STAFF_EXIT_REASONS)
+      .nullish()
+      .transform((v) => v ?? null),
+    note: optionalNote,
+  })
+  .refine(explained, { message: 'Write a short note for "other".', path: ['note'] });
+
+export const declineInviteSchema = z
+  .object({ token: text(10, 200), reason: z.enum(INVITE_DECLINE_REASONS), note: optionalNote })
+  .refine(explained, { message: 'Write a short note for "other".', path: ['note'] });
+
+// What a member of staff can change about themselves. Skills and role stay with the agency.
+export const ownProfileSchema = z
+  .object({ fullName: staffFields.fullName, workingDays: staffFields.workingDays })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Send at least one field to change.');
 
 export const uploadSchema = z.object({
   contentType: z.string().trim().min(3).max(100),
@@ -124,6 +155,16 @@ export const statementQuery = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month like 2026-12.'),
   format: z.enum(['json', 'csv']).default('json'),
 });
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month like 2026-12.');
+
+// A calendar month, or else the last 7, 30, 90 or 365 days.
+export const financeWindowQuery = z.object({
+  month: month.optional(),
+  days: earningsQuery.shape.days,
+});
+
+export const financeExportQuery = z.object({ month });
 
 export const noteSchema = z.object({
   body: text(3, 1000),

@@ -1,12 +1,13 @@
 import { hashToken } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
+import type { EventBus } from '../../../shared/events/index.js';
 import type { Clock } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { BusinessesApi } from '../../businesses/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import { cannotJoin, inviteInvalid, wrongStaffStatus } from '../domain/errors.js';
 import type { ChangeLog, RoleRepository, StaffRepository } from '../domain/repositories.js';
-import type { StaffMember } from '../domain/staff.js';
+import type { InviteDeclineReason, StaffMember, Weekday } from '../domain/staff.js';
 
 export const STAFF_ID_UPLOAD: UploadKind = {
   prefix: 'agencies/ids',
@@ -29,6 +30,7 @@ export class JoiningService {
       businesses: BusinessesApi;
       uploads: Uploads;
       clock: Clock;
+      events: EventBus;
     },
   ) {}
 
@@ -73,6 +75,50 @@ export class JoiningService {
     });
   }
 
+  // Saying no from the invite link, signed in or not. The owner hears why.
+  async decline(token: string, why: { reason: InviteDeclineReason; note: string | null }): Promise<void> {
+    const { db, staff, events } = this.deps;
+    const member = await this.openInvite(token);
+    const declined = await db.transaction(async () => {
+      const locked = await staff.lock(member.id);
+      if (locked?.status !== 'invited') throw inviteInvalid();
+      const updated = await staff.update(member.id, {
+        status: 'declined',
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+        statusReason: why.reason,
+        statusNote: why.note,
+      });
+      await this.log(updated, null, 'invite_declined', { reason: why.reason, note: why.note });
+      return updated;
+    });
+    await events.publish('agencies.activity', {
+      agencyId: declined.agencyId,
+      jobId: null,
+      staffUserId: null,
+      staffName: declined.fullName,
+      type: 'invite_declined',
+      note: why.note ?? why.reason.replaceAll('_', ' '),
+    });
+  }
+
+  // A member of staff fixing their own name or the days they work.
+  async updateOwnProfile(
+    userId: string,
+    input: { fullName?: string; workingDays?: Weekday[] },
+  ): Promise<StaffMember> {
+    const { db, staff } = this.deps;
+    const member = await staff.findByUser(userId);
+    if (!member || !['pending', 'active', 'inactive'].includes(member.status)) {
+      throw wrongStaffStatus('change your profile');
+    }
+    return db.transaction(async () => {
+      const updated = await staff.update(member.id, input);
+      await this.log(updated, userId, 'profile_updated', input);
+      return updated;
+    });
+  }
+
   beginIdUpload(userId: string, file: { contentType: string; size: number }): Promise<PresignedUpload> {
     return this.deps.uploads.begin(STAFF_ID_UPLOAD, userId, file);
   }
@@ -103,14 +149,19 @@ export class JoiningService {
     return member;
   }
 
-  private log(member: StaffMember, actorId: string, kind: string) {
+  private log(
+    member: StaffMember,
+    actorId: string | null,
+    kind: string,
+    details: Record<string, unknown> = {},
+  ) {
     return this.deps.changes.add({
       agencyId: member.agencyId,
       actorId,
       staffId: member.id,
       roleId: null,
       kind,
-      details: {},
+      details,
       createdAt: this.deps.clock.now(),
     });
   }

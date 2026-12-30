@@ -16,7 +16,8 @@ declare module '../../../shared/events/event-bus.js' {
         | 'work_returned'
         | 'work_approved'
         | 'problem_reported'
-        | 'finance_note';
+        | 'finance_note'
+        | 'invite_declined';
       note?: string | null;
     };
   }

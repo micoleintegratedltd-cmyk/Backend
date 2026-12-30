@@ -1,4 +1,24 @@
-export type StaffStatus = 'invited' | 'pending' | 'active' | 'inactive' | 'removed';
+export type StaffStatus = 'invited' | 'pending' | 'active' | 'inactive' | 'removed' | 'declined';
+
+// Why the owner deactivated or removed someone.
+export const STAFF_EXIT_REASONS = [
+  'on_leave',
+  'not_enough_work',
+  'performance',
+  'conduct',
+  'left_the_agency',
+  'other',
+] as const;
+export type StaffExitReason = (typeof STAFF_EXIT_REASONS)[number];
+
+// Why the invited person said no.
+export const INVITE_DECLINE_REASONS = [
+  'joined_another_agency',
+  'not_interested',
+  'wrong_person',
+  'other',
+] as const;
+export type InviteDeclineReason = (typeof INVITE_DECLINE_REASONS)[number];
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
@@ -17,6 +37,8 @@ export interface StaffMember {
   idDocumentKey: string | null;
   acceptedAt: Date | null;
   activatedAt: Date | null;
+  statusReason: string | null;
+  statusNote: string | null;
   createdAt: Date;
 }
 
