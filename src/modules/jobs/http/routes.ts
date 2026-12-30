@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { partyOf } from '../../../shared/kernel/index.js';
+import { nextCursor, partyOf } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { JobsServices } from '../application/services.js';
@@ -325,18 +325,24 @@ export function jobRoutes(services: JobsServices, guards: AuthGuards): Router {
 // /admin/jobs: looking up bookings, checking big price changes and settling held transport fares.
 export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Router {
   const router = Router();
-  const { changes, jobs, context } = services;
+  const { changes, jobs, bookings, context } = services;
   router.use(guards.authenticate, guards.requireRole('admin'));
 
   router.get('/', async (req, res) => {
-    const { status, reference } = schema.adminSearch.parse(req.query);
-    const list = await jobs.search({ status, idSuffix: reference });
-    res.json({ data: await Promise.all(list.map((job) => toAdminJobRow(context, job))) });
+    const { status, reference, escalated, cursor, limit } = schema.adminSearch.parse(req.query);
+    const list = await jobs.search({ status, idSuffix: reference, escalated, before: cursor, limit });
+    res.json({
+      data: await Promise.all(list.map((job) => toAdminJobRow(context, job))),
+      nextCursor: nextCursor(list, limit, (job) => job.updatedAt),
+    });
   });
 
-  router.get('/changes', async (_req, res) => {
+  router.get('/changes', async (req, res) => {
+    const { cursor, limit } = schema.changeQueueQuery.parse(req.query);
+    const list = await changes.forAdmin(limit, cursor);
     res.json({
-      data: (await changes.forAdmin()).map((change) => ({ ...toChangeView(change), jobId: change.jobId })),
+      data: list.map((change) => ({ ...toChangeView(change), jobId: change.jobId })),
+      nextCursor: nextCursor(list, limit),
     });
   });
 
@@ -358,6 +364,37 @@ export function adminJobRoutes(services: JobsServices, guards: AuthGuards): Rout
   router.get('/:id', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: await toAdminJobView(context, await jobs.forAdmin(id)) });
+  });
+
+  router.get('/:id/notes', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    res.json({ data: await bookings.notes(id) });
+  });
+
+  router.post('/:id/notes', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { body } = schema.bookingNoteSchema.parse(req.body);
+    res.status(201).json({ data: await bookings.addNote(currentAuth(req).userId, id, body) });
+  });
+
+  router.post('/:id/escalate', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const { reason } = schema.escalateSchema.parse(req.body);
+    const job = await bookings.escalate(currentAuth(req).userId, id, reason);
+    res.json({ data: await toAdminJobView(context, job) });
+  });
+
+  router.delete('/:id/escalate', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const job = await bookings.clearEscalation(currentAuth(req).userId, id);
+    res.json({ data: await toAdminJobView(context, job) });
+  });
+
+  router.post('/:id/cancel', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const input = schema.adminCancelSchema.parse(req.body);
+    const job = await bookings.cancel(currentAuth(req).userId, id, input);
+    res.json({ data: await toAdminJobView(context, job) });
   });
 
   return router;

@@ -339,6 +339,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
 
   const jobs = createJobsModule({
     db,
+    crypto,
     clock,
     events,
     uploads,

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
+import { nextCursor } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import { subjectTypeForRoles } from '../domain/case.js';
 import { notApplicant } from '../domain/errors.js';
@@ -107,8 +108,8 @@ export function adminVerificationRoutes(services: VerificationServices, guards: 
   };
 
   router.get('/cases', async (req, res) => {
-    const { status, limit } = schema.caseListQuery.parse(req.query);
-    const list = await cases.list({ statuses: status ? [status] : undefined, limit });
+    const { status, cursor, limit } = schema.caseListQuery.parse(req.query);
+    const list = await cases.list({ statuses: status ? [status] : undefined, before: cursor, limit });
     const counts = await cases.countByStatus();
     res.json({
       data: await Promise.all(
@@ -117,6 +118,7 @@ export function adminVerificationRoutes(services: VerificationServices, guards: 
         ),
       ),
       counts: Object.fromEntries(counts),
+      nextCursor: nextCursor(list, limit, (row) => row.updatedAt),
     });
   });
 

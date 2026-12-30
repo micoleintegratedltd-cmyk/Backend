@@ -33,6 +33,7 @@ const toCategory = (
   slug: row.slug,
   name: row.name,
   description: row.description,
+  groupId: row.groupId,
   sortOrder: row.sortOrder,
   active: row.active,
   licenceRequired: row.licenceRequired,

@@ -1,7 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { toBytes, type AuditSigner } from '../crypto/index.js';
 import type { Database } from '../database/index.js';
-import { newId, type Clock } from '../kernel/index.js';
+import { newId, olderThan, type Clock, type PageCursor } from '../kernel/index.js';
 
 export interface AdminDecisionInput {
   adminId: string;
@@ -49,9 +49,14 @@ export class DecisionLog {
     });
   }
 
-  async list(filter: { subjectId?: string; adminId?: string; limit: number }): Promise<AdminDecision[]> {
+  async list(filter: {
+    subjectId?: string;
+    adminId?: string;
+    before?: PageCursor;
+    limit: number;
+  }): Promise<AdminDecision[]> {
     const rows = await this.db.client.adminDecision.findMany({
-      where: { subjectId: filter.subjectId, adminId: filter.adminId },
+      where: { subjectId: filter.subjectId, adminId: filter.adminId, ...olderThan(filter.before) },
       // Ids are time-ordered, so they break ties between decisions made in the same instant.
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: filter.limit,

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { partyOf, PROVIDER_ROLES } from '../../../shared/kernel/index.js';
+import { nextCursor, partyOf, PROVIDER_ROLES } from '../../../shared/kernel/index.js';
 import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards } from '../../identity/index.js';
@@ -88,8 +88,9 @@ export function adminCaseRoutes({ service, cases, uploads, guards }: Deps): Rout
   router.use(guards.authenticate, guards.requireRole('admin'));
 
   router.get('/', async (req, res) => {
-    const filter = schema.adminFilter.parse(req.query);
-    res.json({ data: (await service.listForAdmin(filter)).map(toCaseSummary) });
+    const { cursor, ...filter } = schema.adminFilter.parse(req.query);
+    const list = await service.listForAdmin({ ...filter, before: cursor });
+    res.json({ data: list.map(toCaseSummary), nextCursor: nextCursor(list, filter.limit) });
   });
 
   router.get('/:id', async (req, res) => {

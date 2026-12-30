@@ -161,6 +161,13 @@ export const JOB_RULES: Record<string, JobRule> = {
     body: (c) => `"${c.title}" was cancelled. Any money due back is on its way.`,
     channels: ['email'],
   },
+  cancelled_by_askmico: {
+    to: 'both',
+    title: 'Job cancelled by AskMico',
+    body: (c) =>
+      `AskMico cancelled "${c.title}" (${words(c.data['reason']).replace(/\.+$/, '')}). Any money due back is on its way.`,
+    channels: ['email', 'sms'],
+  },
   change_requested: {
     to: 'provider',
     title: 'Extra work requested',

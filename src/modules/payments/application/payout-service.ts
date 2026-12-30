@@ -2,7 +2,7 @@ import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
-import { addSeconds, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import { addSeconds, NotFoundError, type Clock, type PageCursor } from '../../../shared/kernel/index.js';
 import { payoutNotRetryable } from '../domain/errors.js';
 import { accounts } from '../domain/ledger.js';
 import {
@@ -160,8 +160,8 @@ export class PayoutService {
     return this.deps.payouts.listForRecipient(userId, 50);
   }
 
-  listRecent(status?: PayoutStatus): Promise<Payout[]> {
-    return this.deps.payouts.recent({ status, limit: 100 });
+  listRecent(filter: { status?: PayoutStatus; before?: PageCursor; limit: number }): Promise<Payout[]> {
+    return this.deps.payouts.recent(filter);
   }
 
   listFailed(): Promise<Payout[]> {

@@ -1,7 +1,7 @@
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
-import { NotFoundError, type Clock, type Kobo } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Clock, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import { gatewayOff, invalidWebhookSignature, paymentClosed, paymentNotYours } from '../domain/errors.js';
 import { accounts } from '../domain/ledger.js';
@@ -190,8 +190,13 @@ export class PaymentService {
     return this.get(paymentId);
   }
 
-  listRecent(filter: { status?: PaymentStatus; purpose?: PaymentPurpose }): Promise<Payment[]> {
-    return this.deps.payments.recent({ ...filter, limit: 100 });
+  listRecent(filter: {
+    status?: PaymentStatus;
+    purpose?: PaymentPurpose;
+    before?: PageCursor;
+    limit: number;
+  }): Promise<Payment[]> {
+    return this.deps.payments.recent(filter);
   }
 
   // Handles a Payaza webhook. Payments and payouts are both updated here; repeats are harmless.

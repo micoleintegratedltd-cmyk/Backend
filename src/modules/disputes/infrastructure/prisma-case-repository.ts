@@ -1,6 +1,6 @@
 import { toBytes } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
-import { fromBigInt, newId } from '../../../shared/kernel/index.js';
+import { fromBigInt, newId, olderThan, type PageCursor } from '../../../shared/kernel/index.js';
 import type { DisputeCase as CaseRow, Prisma } from '../../../generated/prisma/client.js';
 import type { AskedVia, Case, CaseActor, CaseEvent, CaseFile, CaseKind, CaseStatus } from '../domain/case.js';
 import type { CaseChanges, CaseRepository, NewCase } from '../domain/repositories.js';
@@ -83,6 +83,8 @@ export class PrismaCaseRepository implements CaseRepository {
     providerId?: string;
     kinds?: CaseKind[];
     statuses?: CaseStatus[];
+    before?: PageCursor;
+    limit?: number;
   }): Promise<Case[]> {
     const rows = await this.db.client.disputeCase.findMany({
       where: {
@@ -90,9 +92,10 @@ export class PrismaCaseRepository implements CaseRepository {
         providerId: filter.providerId,
         kind: filter.kinds ? { in: filter.kinds } : undefined,
         status: filter.statuses ? { in: filter.statuses } : undefined,
+        ...olderThan(filter.before),
       },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: filter.limit ?? 100,
     });
     return rows.map(toCase);
   }

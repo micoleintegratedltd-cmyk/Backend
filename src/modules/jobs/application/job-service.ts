@@ -1,7 +1,9 @@
-import { NotFoundError, type Kobo } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
 import { cancelNotAllowed, jobHoldsMoney } from '../domain/errors.js';
 import {
   ACTIVE_STATUSES,
+  FARE_CANCEL,
+  FREE_CANCEL,
   JOB_STATUSES,
   PAID_STATUSES,
   partyOf,
@@ -19,11 +21,6 @@ const FILTERS: Record<JobFilter, JobStatus[]> = {
   cancelled: ['cancelled'],
   all: [...JOB_STATUSES],
 };
-
-// Before the visit, the customer can walk away with all their money back.
-const FREE_CANCEL: JobStatus[] = ['quoting', 'quoted', 'awaiting_payment', 'scheduling', 'visit_booked'];
-// After the visit and before work starts, the artisan keeps the transport fare.
-const FARE_CANCEL: JobStatus[] = ['visited', 'revised_quoted', 'awaiting_top_up', 'ready'];
 
 // Opening jobs, finding them, cancelling them, and reacting to payments.
 export class JobService {
@@ -77,13 +74,20 @@ export class JobService {
     });
   }
 
-  // Either side can pull out before work starts. Who gets the money depends on how far things got.
-  // Admins look bookings up by the tail of their JB- reference, by status, or both.
-  search(filter: { idSuffix?: string; status?: JobStatus }): Promise<Job[]> {
+  // Admins look bookings up by the tail of their JB- reference, by status, by escalation, or a mix.
+  search(filter: {
+    idSuffix?: string;
+    status?: JobStatus;
+    escalated?: boolean;
+    before?: PageCursor;
+    limit: number;
+  }): Promise<Job[]> {
     return this.ctx.jobs.search({
       idSuffix: filter.idSuffix,
       statuses: filter.status ? [filter.status] : undefined,
-      limit: 50,
+      escalated: filter.escalated,
+      before: filter.before,
+      limit: filter.limit,
     });
   }
 
@@ -93,6 +97,7 @@ export class JobService {
     return job;
   }
 
+  // Either side can pull out before work starts. Who gets the money depends on how far things got.
   async cancel(userId: string, jobId: string, reason: string | null): Promise<Job> {
     return this.ctx.db.transaction(async () => {
       const { job, party } = await this.steps.lockFor(userId, jobId, 'customer', 'provider');

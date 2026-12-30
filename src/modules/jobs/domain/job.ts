@@ -37,6 +37,17 @@ export const PAID_STATUSES: JobStatus[] = [
   'disputed',
 ];
 
+// Before the visit, the customer can walk away with all their money back.
+export const FREE_CANCEL: JobStatus[] = [
+  'quoting',
+  'quoted',
+  'awaiting_payment',
+  'scheduling',
+  'visit_booked',
+];
+// After the visit and before work starts, the artisan keeps the transport fare.
+export const FARE_CANCEL: JobStatus[] = ['visited', 'revised_quoted', 'awaiting_top_up', 'ready'];
+
 // The artisan can see the exact address once the customer has paid.
 export const showsExactAddress = (status: JobStatus): boolean => PAID_STATUSES.includes(status);
 
@@ -105,6 +116,9 @@ export interface Job {
   cancelledAt: Date | null;
   cancelledBy: Party | null;
   cancelReason: string | null;
+  escalatedAt: Date | null;
+  escalatedBy: string | null;
+  escalationReason: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

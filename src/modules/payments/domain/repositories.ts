@@ -1,4 +1,4 @@
-import type { Kobo } from '../../../shared/kernel/index.js';
+import type { Kobo, PageCursor } from '../../../shared/kernel/index.js';
 import type { FeePayee, FeeRate } from './fees.js';
 import type { AccountRef, JournalDraft, PostingLine } from './ledger.js';
 import type {
@@ -61,7 +61,12 @@ export interface PaymentRepository {
   listForJob(jobId: string): Promise<Payment[]>;
   listForPayer(payerId: string, limit: number): Promise<Payment[]>;
   // Newest first, for the admin transaction list.
-  recent(filter: { status?: PaymentStatus; purpose?: PaymentPurpose; limit: number }): Promise<Payment[]>;
+  recent(filter: {
+    status?: PaymentStatus;
+    purpose?: PaymentPurpose;
+    before?: PageCursor;
+    limit: number;
+  }): Promise<Payment[]>;
   cancelOpen(jobId: string): Promise<number>;
   cancelOpenForInvoice(invoiceId: string): Promise<number>;
   cancelOpenForOrder(orderId: string): Promise<number>;
@@ -95,7 +100,7 @@ export interface PayoutRepository {
   attachBank(recipientId: string, bank: BankSnapshot, now: Date): Promise<string[]>;
   listForRecipient(recipientId: string, limit: number): Promise<Payout[]>;
   listByStatus(status: PayoutStatus, limit: number): Promise<Payout[]>;
-  recent(filter: { status?: PayoutStatus; limit: number }): Promise<Payout[]>;
+  recent(filter: { status?: PayoutStatus; before?: PageCursor; limit: number }): Promise<Payout[]>;
   // Money on its way to the user right now.
   inFlight(recipientId: string): Promise<Kobo>;
 }

@@ -7,11 +7,21 @@ export interface Service {
   active: boolean;
 }
 
+// A heading that gathers related categories, like Home repairs.
+export interface CategoryGroup {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  active: boolean;
+}
+
 export interface Category {
   id: string;
   slug: string;
   name: string;
   description: string | null;
+  groupId: string | null;
   sortOrder: number;
   active: boolean;
   licenceRequired: boolean;

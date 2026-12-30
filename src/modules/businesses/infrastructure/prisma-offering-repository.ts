@@ -1,5 +1,5 @@
 import type { Database } from '../../../shared/database/index.js';
-import { newId } from '../../../shared/kernel/index.js';
+import { newId, updatedBefore, type PageCursor } from '../../../shared/kernel/index.js';
 import type {
   BusinessService as OfferingRow,
   BusinessServicePhoto as PhotoRow,
@@ -58,9 +58,9 @@ export class PrismaOfferingRepository implements OfferingRepository {
     return rows.map(toOffering);
   }
 
-  async listByStatus(statuses: OfferingStatus[], limit: number): Promise<Offering[]> {
+  async listByStatus(statuses: OfferingStatus[], limit: number, before?: PageCursor): Promise<Offering[]> {
     const rows = await this.db.client.businessService.findMany({
-      where: { status: { in: statuses } },
+      where: { status: { in: statuses }, ...updatedBefore(before) },
       include: withPhotos,
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: limit,

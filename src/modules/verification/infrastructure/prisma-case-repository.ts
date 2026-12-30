@@ -1,6 +1,6 @@
 import { fieldContext, type FieldCipher } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
-import { newId } from '../../../shared/kernel/index.js';
+import { newId, updatedBefore } from '../../../shared/kernel/index.js';
 import type {
   CaseDocument as DocumentRow,
   CaseEvidence as EvidenceRow,
@@ -115,6 +115,7 @@ export class PrismaCaseRepository implements CaseRepository {
       where: {
         ...(filter.statuses ? { status: { in: filter.statuses } } : {}),
         ...(filter.officerId ? { officerId: filter.officerId } : {}),
+        ...updatedBefore(filter.before),
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: filter.limit,

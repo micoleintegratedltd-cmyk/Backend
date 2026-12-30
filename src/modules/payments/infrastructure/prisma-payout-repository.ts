@@ -1,6 +1,6 @@
 import { fieldContext, type FieldCipher } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
-import { fromBigInt, newId, type Kobo } from '../../../shared/kernel/index.js';
+import { fromBigInt, newId, olderThan, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
 import type { Payout as PayoutRow } from '../../../generated/prisma/client.js';
 import type { BankSnapshot, Payout, PayoutStatus } from '../domain/payment.js';
 import type { NewPayout, PayoutRepository } from '../domain/repositories.js';
@@ -112,10 +112,10 @@ export class PrismaPayoutRepository implements PayoutRepository {
     return rows.map((row) => this.toPayout(row));
   }
 
-  async recent(filter: { status?: PayoutStatus; limit: number }): Promise<Payout[]> {
+  async recent(filter: { status?: PayoutStatus; before?: PageCursor; limit: number }): Promise<Payout[]> {
     const rows = await this.db.client.payout.findMany({
-      where: { status: filter.status },
-      orderBy: { createdAt: 'desc' },
+      where: { status: filter.status, ...olderThan(filter.before) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: filter.limit,
     });
     return rows.map((row) => this.toPayout(row));

@@ -16,6 +16,16 @@ export const servicesUnavailable = (ids: string[]) =>
     ids.map((id) => ({ path: 'serviceIds', message: `${id} is not an active service of this category.` })),
   );
 
+export const groupTaken = () =>
+  new ConflictError('category_group_exists', 'A category group with this name already exists.');
+
+export const groupUnavailable = () =>
+  new DomainRuleError(
+    'category_group_unavailable',
+    'This category group is not available. Pick another one.',
+    [{ path: 'groupId', message: 'Pick an open category group.' }],
+  );
+
 export const shopCategoryTaken = () =>
   new ConflictError('shop_category_exists', 'A shop category with this name already exists.');
 

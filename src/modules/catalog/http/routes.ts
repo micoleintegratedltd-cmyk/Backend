@@ -3,13 +3,17 @@ import { currentAuth } from '../../../shared/http/auth.js';
 import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { CatalogService } from '../application/catalog-service.js';
-import type { Category } from '../domain/catalog.js';
+import type { CategoryGroupService } from '../application/category-group-service.js';
+import type { Category, CategoryGroup } from '../domain/catalog.js';
 import type { ShopCategoryService } from '../application/shop-category-service.js';
 import {
+  publicGroupOf,
   toAdminCategory,
+  toAdminGroup,
   toAdminService,
   toAdminShopCategory,
   toPublicCategory,
+  toPublicGroup,
   withImage,
 } from '../application/views.js';
 import * as schema from './schemas.js';
@@ -17,36 +21,51 @@ import * as schema from './schemas.js';
 const PUBLIC_CACHE = 'public, max-age=300';
 
 // Public catalog reads, used by search, onboarding and preferences.
-export function catalogRoutes(catalog: CatalogService, uploads: Uploads): Router {
+export function catalogRoutes(
+  catalog: CatalogService,
+  groups: CategoryGroupService,
+  uploads: Uploads,
+): Router {
   const router = Router();
-  const view = (category: Category) => withImage(uploads, category, toPublicCategory(category));
+  const view = (category: Category, byId: Map<string, CategoryGroup>) =>
+    withImage(uploads, category, { ...toPublicCategory(category), group: publicGroupOf(byId, category) });
 
   router.get('/categories', async (_req, res) => {
-    const categories = await catalog.list();
-    res.set('Cache-Control', PUBLIC_CACHE).json({ data: await Promise.all(categories.map(view)) });
+    const [categories, byId] = await Promise.all([catalog.list(), groups.byId()]);
+    const data = await Promise.all(categories.map((category) => view(category, byId)));
+    res.set('Cache-Control', PUBLIC_CACHE).json({ data });
   });
 
   router.get('/categories/:slug', async (req, res) => {
     const { slug } = schema.slugParam.parse(req.params);
-    res.set('Cache-Control', PUBLIC_CACHE).json({ data: await view(await catalog.getBySlug(slug)) });
+    const [category, byId] = await Promise.all([catalog.getBySlug(slug), groups.byId()]);
+    res.set('Cache-Control', PUBLIC_CACHE).json({ data: await view(category, byId) });
+  });
+
+  // The open groups in display order. Each category names its group, so the apps can put them together.
+  router.get('/category-groups', async (_req, res) => {
+    res.set('Cache-Control', PUBLIC_CACHE).json({ data: (await groups.list()).map(toPublicGroup) });
   });
 
   return router;
 }
 
-// Admin tools to add, rename, reorder and retire categories, services and shop categories.
+// Admin tools to add, rename, reorder and retire categories, their groups, services and shop categories.
 export function adminCatalogRoutes(
   catalog: CatalogService,
+  groups: CategoryGroupService,
   shopCategories: ShopCategoryService,
   guards: AuthGuards,
   uploads: Uploads,
 ): Router {
   const router = Router();
-  const view = (category: Category) => withImage(uploads, category, toAdminCategory(category));
+  const view = async (category: Category, byId?: Map<string, CategoryGroup>) =>
+    withImage(uploads, category, toAdminCategory(category, byId ?? (await groups.byId())));
   router.use(guards.authenticate, guards.requireRole('admin'));
 
   router.get('/categories', async (_req, res) => {
-    res.json({ data: await Promise.all((await catalog.list(true)).map(view)) });
+    const [categories, byId] = await Promise.all([catalog.list(true), groups.byId()]);
+    res.json({ data: await Promise.all(categories.map((category) => view(category, byId))) });
   });
 
   router.post('/categories', async (req, res) => {
@@ -82,6 +101,22 @@ export function adminCatalogRoutes(
     const { id } = schema.idParam.parse(req.params);
     const changes = schema.updateServiceSchema.parse(req.body);
     res.json({ data: toAdminService(await catalog.updateService(id, changes)) });
+  });
+
+  // Groups keep their slug for good; retiring one hides it from the apps but leaves its categories in place.
+  router.get('/category-groups', async (_req, res) => {
+    res.json({ data: (await groups.list(true)).map(toAdminGroup) });
+  });
+
+  router.post('/category-groups', async (req, res) => {
+    const input = schema.createGroupSchema.parse(req.body);
+    res.status(201).json({ data: toAdminGroup(await groups.create(input)) });
+  });
+
+  router.patch('/category-groups/:id', async (req, res) => {
+    const { id } = schema.idParam.parse(req.params);
+    const changes = schema.updateGroupSchema.parse(req.body);
+    res.json({ data: toAdminGroup(await groups.update(id, changes)) });
   });
 
   // Shop categories keep their slug for good; retiring one hides it from the shop and from vendors' choices.

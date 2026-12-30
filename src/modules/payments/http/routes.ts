@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
+import { nextCursor } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { PaymentsServices } from '../application/services.js';
 import type { Payment } from '../domain/payment.js';
@@ -105,18 +106,24 @@ export function adminPaymentRoutes(services: PaymentsServices, guards: AuthGuard
   router.use(guards.authenticate, guards.requireRole('admin'));
 
   router.get('/transactions', async (req, res) => {
-    const list = await payments.listRecent(schema.transactionFilter.parse(req.query));
+    const { cursor, ...filter } = schema.transactionFilter.parse(req.query);
+    const list = await payments.listRecent({ ...filter, before: cursor });
     res.json({
       data: list.map((payment) => ({
         ...toPaymentView(payment, payments.checkoutAvailable),
         payerId: payment.payerId,
       })),
+      nextCursor: nextCursor(list, filter.limit),
     });
   });
 
   router.get('/payouts', async (req, res) => {
-    const { status } = schema.payoutFilter.parse(req.query);
-    res.json({ data: (await payouts.listRecent(status)).map((payout) => toPayoutView(payout, true)) });
+    const { cursor, ...filter } = schema.payoutFilter.parse(req.query);
+    const list = await payouts.listRecent({ ...filter, before: cursor });
+    res.json({
+      data: list.map((payout) => toPayoutView(payout, true)),
+      nextCursor: nextCursor(list, filter.limit),
+    });
   });
 
   router.get('/payouts/failed', async (_req, res) => {

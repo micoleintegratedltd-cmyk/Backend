@@ -1,3 +1,4 @@
+import type { PageCursor } from '../../../shared/kernel/index.js';
 import type {
   CaseDocument,
   CaseEntry,
@@ -16,6 +17,8 @@ export type CaseChanges = Partial<
 export interface CaseFilter {
   statuses?: CaseStatus[];
   officerId?: string;
+  // Cases updated before this one, for the next page.
+  before?: PageCursor;
   limit: number;
 }
 

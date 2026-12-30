@@ -1,4 +1,4 @@
-import type { Kobo } from '../../../shared/kernel/index.js';
+import type { Kobo, PageCursor } from '../../../shared/kernel/index.js';
 import type { Order, OrderItem, OrderStatus } from './order.js';
 
 export interface CartLine {
@@ -100,7 +100,8 @@ export interface OrderIssue {
 export interface IssueRepository {
   create(issue: Pick<OrderIssue, 'orderId' | 'reason' | 'note' | 'createdAt'>): Promise<OrderIssue>;
   find(orderId: string): Promise<OrderIssue | null>;
-  list(statuses: IssueStatus[], limit: number): Promise<OrderIssue[]>;
+  // Oldest first, like a queue; after the cursor for the next page.
+  list(statuses: IssueStatus[], limit: number, after?: PageCursor): Promise<OrderIssue[]>;
   update(
     orderId: string,
     changes: Partial<Omit<OrderIssue, 'id' | 'orderId' | 'createdAt'>>,

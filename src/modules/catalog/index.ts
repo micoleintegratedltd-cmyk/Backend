@@ -3,9 +3,11 @@ import type { Database } from '../../shared/database/index.js';
 import type { Uploads } from '../../shared/storage/index.js';
 import type { AuthGuards } from '../identity/index.js';
 import { CatalogService } from './application/catalog-service.js';
+import { CategoryGroupService } from './application/category-group-service.js';
 import { ShopCategoryService } from './application/shop-category-service.js';
 import { toPublicCategory } from './application/views.js';
 import { PrismaCatalogRepository } from './infrastructure/prisma-catalog-repository.js';
+import { PrismaCategoryGroupRepository } from './infrastructure/prisma-category-group-repository.js';
 import { PrismaShopCategoryRepository } from './infrastructure/prisma-shop-category-repository.js';
 import { adminCatalogRoutes, catalogRoutes } from './http/routes.js';
 
@@ -77,7 +79,8 @@ export interface CatalogDependencies {
 const ref = ({ id, slug, name }: CatalogCategoryRef | CatalogServiceRef) => ({ id, slug, name });
 
 export function createCatalogModule({ db, guards, uploads }: CatalogDependencies): CatalogModule {
-  const catalog = new CatalogService(db, new PrismaCatalogRepository(db), uploads);
+  const groups = new CategoryGroupService(new PrismaCategoryGroupRepository(db));
+  const catalog = new CatalogService(db, new PrismaCatalogRepository(db), uploads, groups);
   const shopCategories = new ShopCategoryService(new PrismaShopCategoryRepository(db));
 
   const api: CatalogApi = {
@@ -109,8 +112,11 @@ export function createCatalogModule({ db, guards, uploads }: CatalogDependencies
   return {
     api,
     routes: [
-      { path: '/catalog', router: catalogRoutes(catalog, uploads) },
-      { path: '/admin/catalog', router: adminCatalogRoutes(catalog, shopCategories, guards, uploads) },
+      { path: '/catalog', router: catalogRoutes(catalog, groups, uploads) },
+      {
+        path: '/admin/catalog',
+        router: adminCatalogRoutes(catalog, groups, shopCategories, guards, uploads),
+      },
     ],
   };
 }

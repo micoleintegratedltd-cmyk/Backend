@@ -1,5 +1,5 @@
 import type { Database } from '../../../shared/database/index.js';
-import { fromBigInt, newId } from '../../../shared/kernel/index.js';
+import { fromBigInt, newerThan, newId, type PageCursor } from '../../../shared/kernel/index.js';
 import type { OrderIssue as IssueRow } from '../../../generated/prisma/client.js';
 import type { IssueRepository, IssueStatus, OrderIssue } from '../domain/repositories.js';
 
@@ -17,9 +17,9 @@ export class PrismaIssueRepository implements IssueRepository {
     return row ? toIssue(row) : null;
   }
 
-  async list(statuses: IssueStatus[], limit: number): Promise<OrderIssue[]> {
+  async list(statuses: IssueStatus[], limit: number, after?: PageCursor): Promise<OrderIssue[]> {
     const rows = await this.db.client.orderIssue.findMany({
-      where: { status: { in: statuses } },
+      where: { status: { in: statuses }, ...newerThan(after) },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });

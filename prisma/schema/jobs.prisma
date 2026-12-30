@@ -78,14 +78,33 @@ model Job {
   cancelledAt           DateTime?      @map("cancelled_at") @db.Timestamptz(6)
   cancelledBy           Party?         @map("cancelled_by")
   cancelReason          String?        @map("cancel_reason")
+  // An admin flagged the booking for a closer look. Only admins see this.
+  escalatedAt           DateTime?      @map("escalated_at") @db.Timestamptz(6)
+  escalatedBy           String?        @map("escalated_by") @db.Uuid
+  escalationReason      String?        @map("escalation_reason")
   createdAt             DateTime       @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  adminNotes            JobAdminNote[]
 
   @@index([customerId, updatedAt(sort: Desc)])
   @@index([providerId, updatedAt(sort: Desc)])
   @@index([projectId])
   @@index([status, confirmBy])
   @@map("jobs")
+  @@schema("jobs")
+}
+
+// Notes admins keep on a booking. Customers and providers never see them. The text is encrypted.
+model JobAdminNote {
+  id         String   @id @db.Uuid
+  jobId      String   @map("job_id") @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  bodyCipher Bytes    @map("body_cipher")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt(sort: Desc)])
+  @@map("job_admin_notes")
   @@schema("jobs")
 }
 

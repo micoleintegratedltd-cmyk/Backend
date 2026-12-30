@@ -1,7 +1,7 @@
 import type { DecisionLog } from '../../../shared/audit/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
-import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Clock, type PageCursor } from '../../../shared/kernel/index.js';
 import { notReviewable } from '../domain/errors.js';
 import type { Offering, OfferingStatus } from '../domain/offering.js';
 import type { OfferingRepository } from '../domain/repositories.js';
@@ -19,8 +19,8 @@ export interface OfferingReviewDeps {
 export class OfferingReviewService {
   constructor(private readonly deps: OfferingReviewDeps) {}
 
-  list(statuses: OfferingStatus[], limit: number): Promise<Offering[]> {
-    return this.deps.offerings.listByStatus(statuses, limit);
+  list(statuses: OfferingStatus[], limit: number, before?: PageCursor): Promise<Offering[]> {
+    return this.deps.offerings.listByStatus(statuses, limit, before);
   }
 
   async get(id: string): Promise<Offering> {

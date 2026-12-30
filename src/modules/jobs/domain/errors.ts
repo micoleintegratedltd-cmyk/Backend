@@ -69,6 +69,17 @@ export const cancelNotAllowed = () =>
     'Work has started, so the job can no longer be cancelled. Raise a dispute if something is wrong.',
   );
 
+export const adminCancelNotAllowed = (status: JobStatus) =>
+  new ConflictError(
+    'cancel_not_allowed',
+    `This booking is ${status.replaceAll('_', ' ')}, so it can't be cancelled here. Settle it through a dispute.`,
+  );
+
+export const alreadyEscalated = () =>
+  new ConflictError('already_escalated', 'This booking is already escalated.');
+
+export const notEscalated = () => new ConflictError('not_escalated', 'This booking is not escalated.');
+
 export const jobHoldsMoney = () =>
   new ConflictError(
     'job_holds_money',

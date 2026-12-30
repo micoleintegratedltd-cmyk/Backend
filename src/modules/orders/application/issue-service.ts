@@ -1,5 +1,5 @@
 import type { DecisionLog } from '../../../shared/audit/index.js';
-import { NotFoundError, type Kobo } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
 import { refundTooLarge, wrongIssueStatus, wrongOrderStatus } from '../domain/errors.js';
 import { CONFIRM_DAYS, orderReference, type Order } from '../domain/order.js';
 import type { IssueRepository, OrderIssue } from '../domain/repositories.js';
@@ -22,8 +22,8 @@ export class IssueService {
     return this.ctx.issues.find(orderId);
   }
 
-  list(statuses: OrderIssue['status'][], limit: number): Promise<OrderIssue[]> {
-    return this.ctx.issues.list(statuses, limit);
+  list(statuses: OrderIssue['status'][], limit: number, after?: PageCursor): Promise<OrderIssue[]> {
+    return this.ctx.issues.list(statuses, limit, after);
   }
 
   // Stops the 3-day auto-confirm until the problem is sorted out.

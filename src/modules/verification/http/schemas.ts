@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorField } from '../../../shared/http/paging.js';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
 import { CASE_STATUSES, DECISIONS, DOCUMENT_KINDS, ID_TYPES } from '../domain/case.js';
 
@@ -50,6 +51,7 @@ export const visitReplySchema = z.object({ note: text(3, 500) });
 
 export const caseListQuery = z.object({
   status: z.enum(CASE_STATUSES).optional(),
+  cursor: cursorField,
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 

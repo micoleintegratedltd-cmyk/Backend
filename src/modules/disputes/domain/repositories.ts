@@ -1,4 +1,5 @@
 import type { AuditSignature } from '../../../shared/crypto/index.js';
+import type { PageCursor } from '../../../shared/kernel/index.js';
 import type { Case, CaseEvent, CaseFile, CaseKind, CaseStatus } from './case.js';
 
 export type NewCase = Omit<
@@ -41,6 +42,8 @@ export interface CaseRepository {
     providerId?: string;
     kinds?: CaseKind[];
     statuses?: CaseStatus[];
+    before?: PageCursor;
+    limit?: number;
   }): Promise<Case[]>;
   openDisputeFor(jobId: string): Promise<Case | null>;
   // Disputes whose artisan didn't respond in time.

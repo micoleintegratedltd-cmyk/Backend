@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorField } from '../../../shared/http/paging.js';
 import { JOB_STATUSES, MATERIALS_PLANS } from '../domain/job.js';
 import { CHARGE_KINDS, QUOTE_REJECT_REASONS } from '../domain/quote.js';
 import { CHANGE_DECLINE_REASONS } from '../domain/work.js';
@@ -41,6 +42,28 @@ export const adminSearch = z.object({
     .regex(/^(JB-)?[0-9a-f]{8}$/i)
     .transform((v) => v.slice(-8).toLowerCase())
     .optional(),
+  // Only escalated bookings, or only the rest.
+  escalated: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+  cursor: cursorField,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const bookingNoteSchema = z.object({ body: text(3, 2000) });
+
+export const escalateSchema = z.object({ reason: text(3, 500) });
+
+// The reason is shown to the customer and the provider.
+export const adminCancelSchema = z.object({
+  reason: text(10, 500),
+  keepFare: z.boolean().default(false),
+});
+
+export const changeQueueQuery = z.object({
+  cursor: cursorField,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 export const openJobSchema = z.object({ requestId: z.uuid() });

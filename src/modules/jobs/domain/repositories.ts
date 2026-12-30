@@ -1,3 +1,4 @@
+import type { PageCursor } from '../../../shared/kernel/index.js';
 import type { EarlyPayout } from './early-payout.js';
 import type { Job, JobStatus, Party, TeamMember } from './job.js';
 import type { Quote } from './quote.js';
@@ -20,6 +21,21 @@ export type NewJob = Pick<
 export type JobChanges = Partial<
   Omit<Job, 'id' | 'projectId' | 'requestId' | 'customerId' | 'providerId' | 'team'>
 >;
+
+// A note admins keep on a booking. Only admins see it.
+export interface JobAdminNote {
+  id: string;
+  jobId: string;
+  authorId: string;
+  body: string;
+  createdAt: Date;
+}
+
+export interface JobNoteRepository {
+  add(note: JobAdminNote): Promise<void>;
+  // Newest first.
+  list(jobId: string, limit: number): Promise<JobAdminNote[]>;
+}
 
 export interface ProviderJobStats {
   quotesSent: number;
@@ -52,7 +68,13 @@ export interface JobRepository {
     statuses: JobStatus[];
   }): Promise<Job[]>;
   // Every job, for admins. idSuffix is the tail of the id that a JB- reference shows.
-  search(filter: { statuses?: JobStatus[]; idSuffix?: string; limit: number }): Promise<Job[]>;
+  search(filter: {
+    statuses?: JobStatus[];
+    idSuffix?: string;
+    escalated?: boolean;
+    before?: PageCursor;
+    limit: number;
+  }): Promise<Job[]>;
   // Jobs whose confirmation window has run out, oldest first.
   dueForRelease(now: Date, limit: number): Promise<string[]>;
   addActivity(activity: Omit<JobActivity, 'id'>): Promise<void>;
@@ -129,7 +151,8 @@ export interface ChangeRepository {
   openFor(jobIds: string[]): Promise<Map<string, ChangeRequest>>;
   update(changeId: string, changes: ChangeChanges): Promise<ChangeRequest>;
   // Changes waiting for AskMico: big price rises to check, and held transport fares to settle.
-  forAdmin(limit: number): Promise<ChangeRequest[]>;
+  // Oldest first; after the cursor for the next page.
+  forAdmin(limit: number, after?: PageCursor): Promise<ChangeRequest[]>;
 }
 
 export interface ActivityInput {

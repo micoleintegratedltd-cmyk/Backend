@@ -1,3 +1,4 @@
+import type { PageCursor } from '../../../shared/kernel/index.js';
 import type { Business, BusinessType, PortfolioPhoto } from './business.js';
 import type { Offering, OfferingPhoto, OfferingStatus } from './offering.js';
 
@@ -43,7 +44,7 @@ export interface OfferingRepository {
   find(id: string): Promise<Offering | null>;
   list(ownerId: string, statuses?: OfferingStatus[]): Promise<Offering[]>;
   // Services from every business with these statuses, newest first, for the admin review list.
-  listByStatus(statuses: OfferingStatus[], limit: number): Promise<Offering[]>;
+  listByStatus(statuses: OfferingStatus[], limit: number, before?: PageCursor): Promise<Offering[]>;
   count(ownerId: string): Promise<number>;
   update(id: string, changes: OfferingChanges): Promise<Offering>;
   remove(id: string): Promise<Offering | null>;

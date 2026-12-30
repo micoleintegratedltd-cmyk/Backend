@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
-import { NotFoundError, PROVIDER_ROLES, type Clock } from '../../../shared/kernel/index.js';
+import { nextCursor, NotFoundError, PROVIDER_ROLES, type Clock } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import { salesSummary } from '../application/sales.js';
 import type { OrdersServices } from '../application/services.js';
@@ -252,8 +252,8 @@ export function adminOrderRoutes(services: OrdersServices, guards: AuthGuards): 
   router.use(guards.authenticate, guards.requireRole('admin'));
 
   router.get('/issues', async (req, res) => {
-    const { status, limit } = schema.issueListQuery.parse(req.query);
-    const list = await services.issues.list([status], limit);
+    const { status, cursor, limit } = schema.issueListQuery.parse(req.query);
+    const list = await services.issues.list([status], limit, cursor);
     res.json({
       data: await Promise.all(
         list.map(async (issue) => {
@@ -264,6 +264,7 @@ export function adminOrderRoutes(services: OrdersServices, guards: AuthGuards): 
           };
         }),
       ),
+      nextCursor: nextCursor(list, limit),
     });
   });
 

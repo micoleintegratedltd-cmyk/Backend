@@ -1,4 +1,5 @@
 import type { DecisionLog } from '../../../shared/audit/index.js';
+import type { CryptoServices } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import type { Clock } from '../../../shared/kernel/index.js';
@@ -11,10 +12,12 @@ import type { SubscriptionsApi } from '../../subscriptions/index.js';
 import type { ProjectsApi } from '../../projects/index.js';
 import { PrismaChangeRepository } from '../infrastructure/prisma-change-repository.js';
 import { PrismaEarlyPayoutRepository } from '../infrastructure/prisma-early-payout-repository.js';
+import { PrismaJobNoteRepository } from '../infrastructure/prisma-job-note-repository.js';
 import { PrismaJobRepository } from '../infrastructure/prisma-job-repository.js';
 import { PrismaQuoteRepository } from '../infrastructure/prisma-quote-repository.js';
 import { PrismaVisitRepository } from '../infrastructure/prisma-visit-repository.js';
 import { PrismaWorkRepository } from '../infrastructure/prisma-work-repository.js';
+import { BookingAdminService } from './booking-admin-service.js';
 import { ChangeService } from './change-service.js';
 import { DashboardService } from './dashboard-service.js';
 import { EarlyPayoutService } from './early-payout-service.js';
@@ -27,6 +30,7 @@ import { WorkService } from './work-service.js';
 
 export interface JobsDependencies {
   db: Database;
+  crypto: CryptoServices;
   clock: Clock;
   events: EventBus;
   uploads: Uploads;
@@ -49,6 +53,7 @@ export interface JobsServices {
   changes: ChangeService;
   dashboard: DashboardService;
   earlyPayouts: EarlyPayoutService;
+  bookings: BookingAdminService;
 }
 
 export function createJobsServices(deps: JobsDependencies): JobsServices {
@@ -60,6 +65,7 @@ export function createJobsServices(deps: JobsDependencies): JobsServices {
     work: new PrismaWorkRepository(deps.db),
     changes: new PrismaChangeRepository(deps.db),
     earlyPayouts: new PrismaEarlyPayoutRepository(deps.db),
+    notes: new PrismaJobNoteRepository(deps.db, deps.crypto.cipher),
   };
   const steps = new JobSteps(context);
   return {
@@ -72,5 +78,6 @@ export function createJobsServices(deps: JobsDependencies): JobsServices {
     changes: new ChangeService(context, steps),
     dashboard: new DashboardService(context),
     earlyPayouts: new EarlyPayoutService(context, steps),
+    bookings: new BookingAdminService(context, steps),
   };
 }

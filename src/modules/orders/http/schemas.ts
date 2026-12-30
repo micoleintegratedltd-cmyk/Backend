@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorField } from '../../../shared/http/paging.js';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
 import { MAX_QUANTITY } from '../domain/order.js';
 
@@ -109,6 +110,7 @@ export const reviewSchema = z.object({
 
 export const issueListQuery = z.object({
   status: z.enum(['open', 'replacing', 'partly_refunded', 'escalated', 'resolved']).default('escalated'),
+  cursor: cursorField,
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 

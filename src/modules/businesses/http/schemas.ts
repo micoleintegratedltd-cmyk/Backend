@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorField } from '../../../shared/http/paging.js';
 import { NIGERIAN_STATES } from '../../../shared/kernel/index.js';
 import { TRAVEL_RADII_KM, WEEKDAYS } from '../domain/business.js';
 import { PRICE_UNITS } from '../domain/offering.js';
@@ -97,6 +98,7 @@ export const offeringPhotoSchema = z.object({ key: z.string().min(10).max(300) }
 
 export const adminQueueQuery = z.object({
   status: z.enum(['live', 'returned', 'rejected']).default('live'),
+  cursor: cursorField,
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 

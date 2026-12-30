@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError, percentOf } from '../../../shared/kernel/index.js';
+import { ForbiddenError, NotFoundError, percentOf, type PageCursor } from '../../../shared/kernel/index.js';
 import {
   changeNotOpen,
   changeOpen,
@@ -287,8 +287,8 @@ export class ChangeService {
     });
   }
 
-  forAdmin(): Promise<ChangeRequest[]> {
-    return this.ctx.changes.forAdmin(100);
+  forAdmin(limit: number, after?: PageCursor): Promise<ChangeRequest[]> {
+    return this.ctx.changes.forAdmin(limit, after);
   }
 
   private priced(previous: number, newTotal: number): ChangeStatus {

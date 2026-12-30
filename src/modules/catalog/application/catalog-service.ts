@@ -9,11 +9,15 @@ import {
   servicesUnavailable,
 } from '../domain/errors.js';
 import type { CatalogRepository, CategoryChanges, ServiceChanges } from '../domain/repositories.js';
+import type { CategoryGroupService } from './category-group-service.js';
 
 export interface CategoryInput {
   name: string;
   description?: string | null;
+  groupId?: string | null;
   sortOrder?: number;
+  licenceRequired?: boolean;
+  fieldCheckRequired?: boolean;
 }
 
 export interface ServiceInput {
@@ -40,6 +44,7 @@ export class CatalogService {
     private readonly db: Database,
     private readonly repo: CatalogRepository,
     private readonly uploads: Uploads,
+    private readonly groups: CategoryGroupService,
   ) {}
 
   list(includeInactive = false): Promise<Category[]> {
@@ -88,12 +93,16 @@ export class CatalogService {
   }
 
   async createCategory(input: CategoryInput): Promise<Category> {
+    await this.groups.check(input.groupId);
     try {
       return await this.repo.createCategory({
         slug: slugify(input.name),
         name: input.name,
         description: input.description ?? null,
+        groupId: input.groupId ?? null,
         sortOrder: input.sortOrder ?? 0,
+        licenceRequired: input.licenceRequired ?? false,
+        fieldCheckRequired: input.fieldCheckRequired ?? false,
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw categorySlugTaken();
@@ -102,6 +111,7 @@ export class CatalogService {
   }
 
   async updateCategory(id: string, changes: CategoryChanges): Promise<Category> {
+    await this.groups.check(changes.groupId);
     const category = await this.repo.updateCategory(id, changes);
     if (!category) throw new NotFoundError('Category');
     return category;

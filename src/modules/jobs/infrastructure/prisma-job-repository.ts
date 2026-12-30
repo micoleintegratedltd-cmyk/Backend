@@ -1,5 +1,5 @@
 import type { Database } from '../../../shared/database/index.js';
-import { newId } from '../../../shared/kernel/index.js';
+import { newId, updatedBefore, type PageCursor } from '../../../shared/kernel/index.js';
 import type { Job as JobRow } from '../../../generated/prisma/client.js';
 import type { Job, JobStatus, TeamMember } from '../domain/job.js';
 import type { JobChanges, JobRepository, NewJob, ProviderJobStats } from '../domain/repositories.js';
@@ -139,7 +139,13 @@ export class PrismaJobRepository implements JobRepository {
     return rows.map(toJob);
   }
 
-  async search(filter: { statuses?: JobStatus[]; idSuffix?: string; limit: number }): Promise<Job[]> {
+  async search(filter: {
+    statuses?: JobStatus[];
+    idSuffix?: string;
+    escalated?: boolean;
+    before?: PageCursor;
+    limit: number;
+  }): Promise<Job[]> {
     // Prisma can't run LIKE on a uuid column, so the reference is matched in SQL first.
     const ids = filter.idSuffix
       ? (
@@ -151,8 +157,10 @@ export class PrismaJobRepository implements JobRepository {
       where: {
         id: ids ? { in: ids } : undefined,
         status: filter.statuses ? { in: filter.statuses } : undefined,
+        escalatedAt: filter.escalated === undefined ? undefined : filter.escalated ? { not: null } : null,
+        ...updatedBefore(filter.before),
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: filter.limit,
     });
     return rows.map(toJob);

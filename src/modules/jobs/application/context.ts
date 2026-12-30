@@ -16,6 +16,7 @@ import type {
   ChangeRepository,
   EarlyPayoutRepository,
   JobChanges,
+  JobNoteRepository,
   JobRepository,
   QuoteRepository,
   VisitRepository,
@@ -47,6 +48,7 @@ export interface JobsContext {
   work: WorkRepository;
   changes: ChangeRepository;
   earlyPayouts: EarlyPayoutRepository;
+  notes: JobNoteRepository;
 }
 
 // Steps every job service shares: loading a job for one side, moving it on, logging what happened, and

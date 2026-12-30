@@ -27,6 +27,7 @@ export async function toAdminJobRow(ctx: JobsContext, job: Job) {
     provider: person(provider, job.providerId),
     agreedTotalKobo: job.agreedTotalKobo,
     escrowKobo,
+    escalated: job.escalatedAt !== null,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   };
@@ -35,10 +36,11 @@ export async function toAdminJobRow(ctx: JobsContext, job: Job) {
 // The whole booking for an admin: the exact address, both people, every payment, and the timeline. It is the
 // customer's view with the customer-only parts taken out.
 export async function toAdminJobView(ctx: JobsContext, job: Job) {
-  const [view, row, payments] = await Promise.all([
+  const [view, row, payments, escalatedBy] = await Promise.all([
     toJobView(ctx, job, 'customer'),
     toAdminJobRow(ctx, job),
     ctx.payments.listForJob(job.id),
+    job.escalatedBy ? ctx.identity.getUser(job.escalatedBy) : null,
   ]);
   const { you: _you, actions: _actions, ...rest } = view;
   const { payment: _payment, ...money } = view.money;
@@ -48,5 +50,12 @@ export async function toAdminJobView(ctx: JobsContext, job: Job) {
     provider: { ...row.provider, card: 'provider' in view ? view.provider : null },
     visit: { ...view.visit, proposals: view.visit.proposals.map(({ mine: _mine, ...proposal }) => proposal) },
     money: { ...money, payments },
+    escalation: job.escalatedAt
+      ? {
+          at: job.escalatedAt,
+          by: { id: job.escalatedBy, name: escalatedBy?.fullName ?? null },
+          reason: job.escalationReason,
+        }
+      : null,
   };
 }

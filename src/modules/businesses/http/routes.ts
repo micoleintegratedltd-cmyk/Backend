@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { currentAuth } from '../../../shared/http/auth.js';
+import { nextCursor } from '../../../shared/kernel/index.js';
 import type { AuthGuards } from '../../identity/index.js';
 import type { BusinessServices } from '../application/services.js';
 import {
@@ -142,8 +143,8 @@ export function adminBusinessRoutes(services: BusinessServices, guards: AuthGuar
   router.use(guards.authenticate, guards.requireRole('admin'));
 
   router.get('/services', async (req, res) => {
-    const { status, limit } = schema.adminQueueQuery.parse(req.query);
-    const list = await services.reviews.list([status], limit);
+    const { status, cursor, limit } = schema.adminQueueQuery.parse(req.query);
+    const list = await services.reviews.list([status], limit, cursor);
     res.json({
       data: await Promise.all(
         list.map(async (offering) => {
@@ -162,6 +163,7 @@ export function adminBusinessRoutes(services: BusinessServices, guards: AuthGuar
           };
         }),
       ),
+      nextCursor: nextCursor(list, limit, (offering) => offering.updatedAt),
     });
   });
 

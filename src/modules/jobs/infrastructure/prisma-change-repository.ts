@@ -1,5 +1,5 @@
 import type { Database } from '../../../shared/database/index.js';
-import { fromBigInt, newId } from '../../../shared/kernel/index.js';
+import { fromBigInt, newerThan, newId, type PageCursor } from '../../../shared/kernel/index.js';
 import type { ChangeRequest as ChangeRow } from '../../../generated/prisma/client.js';
 import type { ChargeLine, MaterialLine } from '../domain/quote.js';
 import type { ChangeChanges, ChangeRepository, NewChange } from '../domain/repositories.js';
@@ -89,12 +89,15 @@ export class PrismaChangeRepository implements ChangeRepository {
     return toChange(row);
   }
 
-  async forAdmin(limit: number): Promise<ChangeRequest[]> {
+  async forAdmin(limit: number, after?: PageCursor): Promise<ChangeRequest[]> {
     const rows = await this.db.client.changeRequest.findMany({
       where: {
-        OR: [{ status: 'awaiting_review' }, { heldKobo: { gt: 0 }, settledAt: null }],
+        AND: [
+          { OR: [{ status: 'awaiting_review' }, { heldKobo: { gt: 0 }, settledAt: null }] },
+          newerThan(after),
+        ],
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });
     return rows.map(toChange);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorField } from '../../../shared/http/paging.js';
 import { FEE_PAYEES, MAX_FEE_BASIS_POINTS } from '../domain/fees.js';
 
 export const idParam = z.object({ id: z.uuid() });
@@ -7,10 +8,14 @@ export const transactionFilter = z.object({
   status: z.enum(['pending', 'succeeded', 'failed', 'cancelled', 'underpaid']).optional(),
   // deposit and top_up are job payments; subscription and order are premium plans and shop orders.
   purpose: z.enum(['deposit', 'top_up', 'subscription', 'order']).optional(),
+  cursor: cursorField,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 export const payoutFilter = z.object({
   status: z.enum(['awaiting_bank_account', 'pending', 'processing', 'succeeded', 'failed']).optional(),
+  cursor: cursorField,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 export const bankAccountSchema = z.object({

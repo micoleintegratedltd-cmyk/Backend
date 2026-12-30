@@ -1,7 +1,7 @@
 import type { AuditSigner } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
-import { NotFoundError, type Clock, type Kobo } from '../../../shared/kernel/index.js';
+import { NotFoundError, type Clock, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
 import type { PresignedUpload, UploadKind, Uploads } from '../../../shared/storage/index.js';
 import type { JobsApi } from '../../jobs/index.js';
 import {
@@ -294,10 +294,17 @@ export class CaseService {
       : this.deps.cases.list({ providerId: userId, kinds: ['dispute'] });
   }
 
-  listForAdmin(filter: { kind?: 'dispute' | 'extra_money'; status?: CaseStatus }) {
+  listForAdmin(filter: {
+    kind?: 'dispute' | 'extra_money';
+    status?: CaseStatus;
+    before?: PageCursor;
+    limit: number;
+  }) {
     return this.deps.cases.list({
       kinds: filter.kind ? [filter.kind] : undefined,
       statuses: filter.status ? [filter.status] : undefined,
+      before: filter.before,
+      limit: filter.limit,
     });
   }
 

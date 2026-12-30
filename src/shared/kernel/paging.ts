@@ -1,5 +1,6 @@
-// Cursor paging for lists that run newest first. The cursor is the last row's time and id, so the next page
-// starts right after it even when new rows arrive in between.
+// Cursor paging. The cursor is the last row's sort time and id, so the next page starts right after it even
+// when rows are added in between. Each list pages in its own order: newest first, oldest first (queues), or
+// by last update.
 export interface PageCursor {
   at: Date;
   id: string;
@@ -17,12 +18,23 @@ export function decodeCursor(text: string): PageCursor | null {
   return Number.isNaN(at.getTime()) || !id || !UUID.test(id) ? null : { at, id };
 }
 
-// Rows older than the cursor, for a Prisma where clause on models with createdAt and id.
+// Prisma where clauses for the rows after the cursor, one per list order.
 export const olderThan = (cursor: PageCursor | undefined) =>
   cursor ? { OR: [{ createdAt: { lt: cursor.at } }, { createdAt: cursor.at, id: { lt: cursor.id } }] } : {};
 
-// The cursor for the page after this one, or null when this was the last page.
-export const nextCursor = <T extends { id: string; createdAt: Date }>(rows: T[], limit: number) => {
+export const newerThan = (cursor: PageCursor | undefined) =>
+  cursor ? { OR: [{ createdAt: { gt: cursor.at } }, { createdAt: cursor.at, id: { gt: cursor.id } }] } : {};
+
+export const updatedBefore = (cursor: PageCursor | undefined) =>
+  cursor ? { OR: [{ updatedAt: { lt: cursor.at } }, { updatedAt: cursor.at, id: { lt: cursor.id } }] } : {};
+
+// The cursor for the page after this one, or null when this was the last page. Lists sorted by last update
+// pass `at` to read updatedAt instead of createdAt.
+export function nextCursor<T extends { id: string; createdAt: Date }>(
+  rows: T[],
+  limit: number,
+  at: (row: T) => Date = (row) => row.createdAt,
+): string | null {
   const last = rows.at(-1);
-  return rows.length === limit && last ? encodeCursor({ at: last.createdAt, id: last.id }) : null;
-};
+  return rows.length === limit && last ? encodeCursor({ at: at(last), id: last.id }) : null;
+}

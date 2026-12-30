@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cursorField } from '../../../shared/http/paging.js';
 import {
   ASKED_VIA,
   DISPUTE_OUTCOMES,
@@ -60,4 +61,6 @@ export const adminFilter = z.object({
   status: z
     .enum(['awaiting_provider', 'awaiting_customer', 'under_review', 'resolved', 'withdrawn'])
     .optional(),
+  cursor: cursorField,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
