@@ -5,7 +5,7 @@ import type { Logger } from '../../../shared/http/logger.js';
 import type { RateLimiter } from '../../../shared/http/rate-limiter.js';
 import type { Clock } from '../../../shared/kernel/index.js';
 import type { Mailer } from '../../../shared/mail/index.js';
-import type { SmsSender } from '../../../shared/sms/index.js';
+import type { CodeTexter } from '../../../shared/sms/index.js';
 import type { UserRepository } from '../domain/repositories.js';
 import { ContactCrypto } from '../infrastructure/encrypted-contact.js';
 import {
@@ -46,7 +46,7 @@ export interface IdentityDependencies {
   events: EventBus;
   rateLimiter: RateLimiter;
   mailer: Mailer;
-  sms: SmsSender;
+  textCodes: CodeTexter;
   google: GoogleIdTokenVerifier;
   appUrl: string;
   supportEmail: string;
@@ -69,7 +69,7 @@ export interface IdentityServices {
 
 // Connects the identity repositories and services to each other.
 export function createIdentityServices(deps: IdentityDependencies): IdentityServices {
-  const { db, crypto, clock, logger, events, rateLimiter, mailer, sms } = deps;
+  const { db, crypto, clock, logger, events, rateLimiter, mailer, textCodes } = deps;
   const contact = new ContactCrypto(crypto.cipher, crypto.blindIndex);
 
   const users = new PrismaUserRepository(db, contact);
@@ -80,6 +80,7 @@ export function createIdentityServices(deps: IdentityDependencies): IdentityServ
   const devices = new DeviceService(new PrismaDeviceRepository(db), contact, clock);
 
   const flow = new AuthenticationFlow({
+    db,
     users,
     twoStep: twoStepRepo,
     challenges: new PrismaLoginChallengeRepository(db),
@@ -88,7 +89,7 @@ export function createIdentityServices(deps: IdentityDependencies): IdentityServ
     passwords: crypto.passwords,
     otp: crypto.otp,
     mailer,
-    sms,
+    textCodes,
     rateLimiter,
     clock,
     logger,
@@ -145,11 +146,12 @@ export function createIdentityServices(deps: IdentityDependencies): IdentityServ
       appUrl: deps.appUrl,
     }),
     phone: new PhoneService({
+      db,
       users,
       twoStep: twoStepRepo,
       passwords: crypto.passwords,
       codes,
-      sms,
+      textCodes,
       clock,
       logger,
     }),

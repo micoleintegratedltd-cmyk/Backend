@@ -69,6 +69,8 @@ export class Notifier {
           await this.deps.sms.send({
             to: user.phone,
             body: `AskMico: ${draft.title}. ${draft.body}`.slice(0, 320),
+            userId: draft.userId,
+            kind: 'notice',
           });
         }
       } catch (err) {

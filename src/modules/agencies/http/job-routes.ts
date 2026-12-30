@@ -102,7 +102,7 @@ export function agencyJobRoutes(services: AgenciesServices, guards: AuthGuards, 
 }
 
 // /agency/me/jobs: the staff app. People see only the jobs they are on, and never money or phone numbers.
-export function staffJobRoutes(services: AgenciesServices, guards: AuthGuards): Router {
+export function staffJobRoutes(services: AgenciesServices, guards: AuthGuards, uploads: Uploads): Router {
   const router = Router();
   const { assigning, work } = services;
   router.use(guards.authenticate, guards.requireRole('agency_staff'));
@@ -121,8 +121,14 @@ export function staffJobRoutes(services: AgenciesServices, guards: AuthGuards): 
 
   router.get('/:jobId', async (req, res) => {
     const { jobId } = schema.jobParam.parse(req.params);
-    const { assignment, job } = await work.view(currentAuth(req).userId, jobId);
-    res.json({ data: { assignment: toAssignmentView(assignment, null), job } });
+    const view = await work.view(currentAuth(req).userId, jobId);
+    res.json({
+      data: {
+        assignment: toAssignmentView(view.assignment, null),
+        job: view.job,
+        work: await Promise.all(view.work.map((submission) => submissionView(uploads, submission))),
+      },
+    });
   });
 
   router.post('/:jobId/acknowledge', async (req, res) => {

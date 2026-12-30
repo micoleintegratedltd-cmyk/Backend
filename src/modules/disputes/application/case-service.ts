@@ -35,8 +35,11 @@ export const CASE_UPLOAD: UploadKind = {
     'image/webp',
     'application/pdf',
     'video/mp4',
+    // Voice notes: Safari records mp4, Chrome and Android webm, some phones ogg.
     'audio/mp4',
     'audio/mpeg',
+    'audio/webm',
+    'audio/ogg',
   ],
 };
 

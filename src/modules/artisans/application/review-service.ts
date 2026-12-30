@@ -141,7 +141,8 @@ export class ReviewService {
         : 'AskMico: your application needs changes. Open the app to see what to update.';
     try {
       await this.deps.mailer.send(email);
-      if (user.phoneVerified && user.phone) await this.deps.sms.send({ to: user.phone, body: text });
+      if (user.phoneVerified && user.phone)
+        await this.deps.sms.send({ to: user.phone, body: text, userId, kind: 'notice' });
     } catch (error) {
       this.deps.logger.error({ err: error, userId }, 'could not notify artisan about review');
     }

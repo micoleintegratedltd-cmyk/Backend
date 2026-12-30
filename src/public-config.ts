@@ -51,6 +51,9 @@ export function publicConfigRoutes(config: AppConfig, payments: PaymentsApi, pus
           ]),
         ),
         supportEmail: config.mail.supportEmail,
+        // Null until they are set on the server.
+        supportWhatsapp: config.brand.whatsapp,
+        logoUrl: config.brand.logoUrl,
       },
     });
   });

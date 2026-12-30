@@ -54,7 +54,9 @@ export class StaffWorkService {
   // The job as the person sees it, while they are on it.
   async view(userId: string, jobId: string) {
     const { assignment } = await this.deps.assigning.onJob(userId, jobId);
-    return { assignment, job: await this.deps.jobs.workView(jobId) };
+    // The work sent for review comes back with the agency's answer, so a returned job shows its note.
+    const job = await this.deps.jobs.workView(jobId);
+    return { assignment, job, work: await this.deps.submissions.listForJob(jobId) };
   }
 
   async beginUpload(

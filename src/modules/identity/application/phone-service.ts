@@ -1,8 +1,8 @@
 import type { PasswordHasher } from '../../../shared/crypto/index.js';
-import { isUniqueViolation } from '../../../shared/database/index.js';
+import { isUniqueViolation, type Database } from '../../../shared/database/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import { DomainRuleError, maskPhone, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
-import type { SmsSender } from '../../../shared/sms/index.js';
+import type { CodeTexter } from '../../../shared/sms/index.js';
 import { phoneTaken } from '../domain/errors.js';
 import { PhoneNumber } from '../domain/phone-number.js';
 import type { TwoStepRepository, UserRepository } from '../domain/repositories.js';
@@ -13,11 +13,12 @@ import type { VerificationCodes } from './verification-codes.js';
 export class PhoneService {
   constructor(
     private readonly deps: {
+      db: Database;
       users: UserRepository;
       twoStep: TwoStepRepository;
       passwords: PasswordHasher;
       codes: VerificationCodes;
-      sms: SmsSender;
+      textCodes: CodeTexter;
       clock: Clock;
       logger: Logger;
     },
@@ -34,12 +35,18 @@ export class PhoneService {
     if (await this.deps.users.findOtherVerifiedByPhone(phone, user.id)) throw phoneTaken();
     await this.confirmPasswordIfGuarding(user, phone, currentPassword);
 
-    user.setPhone(phone);
-    await this.deps.users.save(user);
-    const issued = await this.deps.codes.issue(user.id, 'phone_verification', phone.value);
-    await this.deps.sms.send({
-      to: phone.value,
-      body: `Your AskMico verification code is ${issued.code}. It expires in 10 minutes. Never share it.`,
+    // If the text can't be sent, the new number and code are undone, so the resend timer doesn't start.
+    const issued = await this.deps.db.transaction(async () => {
+      user.setPhone(phone);
+      await this.deps.users.save(user);
+      const code = await this.deps.codes.issue(user.id, 'phone_verification', phone.value);
+      await this.deps.textCodes.send({
+        to: phone.value,
+        userId: user.id,
+        code: code.code,
+        body: `Your AskMico verification code is ${code.code}. It expires in 10 minutes. Never share it.`,
+      });
+      return code;
     });
     return {
       sentTo: maskPhone(phone.value),
@@ -64,7 +71,12 @@ export class PhoneService {
   async confirm(userId: string, code: string): Promise<{ phone: string }> {
     const user = await this.deps.users.findById(userId);
     if (!user?.phone) throw new NotFoundError('Phone number');
-    await this.deps.codes.verify(user.id, 'phone_verification', user.phone.value, code.trim());
+    const checked = await this.deps.textCodes.check(user.phone.value, code.trim());
+    if (checked === null) {
+      await this.deps.codes.verify(user.id, 'phone_verification', user.phone.value, code.trim());
+    } else {
+      await this.deps.codes.settleChecked(user.id, 'phone_verification', checked);
+    }
     user.verifyPhone(this.deps.clock.now());
     try {
       await this.deps.users.save(user);

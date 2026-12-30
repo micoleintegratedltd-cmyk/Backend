@@ -48,9 +48,9 @@
       "secret_name": "askmico-resend-api-key",
     },
     {
-      "binding": "TERMII_API_KEY",
+      "binding": "TWILIO_AUTH_TOKEN",
       "store_id": "REPLACE_WITH_STORE_ID",
-      "secret_name": "askmico-termii-api-key",
+      "secret_name": "askmico-twilio-auth-token",
     },
     {
       "binding": "SMILE_ID_API_KEY",
@@ -93,8 +93,10 @@
     "CRYPTO_SIGNING_KEY_ID": "sig-2026-12",
     "MAIL_FROM": "AskMico <no-reply@askmico.com>",
     "SUPPORT_EMAIL": "support@askmico.com",
-    "TERMII_SENDER_ID": "AskMico",
-    "TERMII_BASE_URL": "https://api.ng.termii.com",
+    // "email" sends phone and sign-in codes to the account's email; "twilio" uses Twilio Verify.
+    "SMS_PROVIDER": "twilio",
+    "TWILIO_ACCOUNT_SID": "REPLACE_WITH_ACCOUNT_SID",
+    "TWILIO_VERIFY_SERVICE_SID": "REPLACE_WITH_VERIFY_SERVICE_SID",
     "KYC_PROVIDER": "off",
     "SMILE_ID_PARTNER_ID": "REPLACE_WITH_PARTNER_ID",
     "SMILE_ID_ENVIRONMENT": "production",

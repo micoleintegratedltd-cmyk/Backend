@@ -18,7 +18,7 @@ export async function agencyRoles(h: Harness, owner: SignedInUser): Promise<Reco
 // The token from the last invite email sent to this address.
 export function inviteToken(h: Harness, email: string): string {
   const message = h.mailer.to(email).findLast((m) => m.tag === 'agency_invite');
-  const match = message?.text.match(/token=([^\s]+)/);
+  const match = message?.text.match(/\/staff-invite\/([^\s]+)/);
   if (!match) throw new Error(`no invite email for ${email}`);
   return decodeURIComponent(match[1]!);
 }

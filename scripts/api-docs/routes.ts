@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
+import { PROVIDER_ROLES } from '../../src/shared/kernel/auth.js';
 
 export interface SchemaRef {
   file: string;
@@ -161,12 +162,19 @@ function readRouter(
       return null;
     }
     if (ts.isIdentifier(node) && roleVars.has(node.text)) return roleVars.get(node.text)!;
+    // guards.requireProvider and a spread of PROVIDER_ROLES both mean the three provider roles.
+    if (ts.isIdentifier(node) && node.text === 'PROVIDER_ROLES') return [...PROVIDER_ROLES];
+    if (ts.isPropertyAccessExpression(node) && node.name.text === 'requireProvider')
+      return [...PROVIDER_ROLES];
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       node.expression.name.text === 'requireRole'
     ) {
-      return node.arguments.filter(ts.isStringLiteral).map((arg) => arg.text);
+      return node.arguments.flatMap((arg) => {
+        if (ts.isStringLiteral(arg)) return [arg.text];
+        return ts.isSpreadElement(arg) ? (rolesOf(arg) ?? []) : [];
+      });
     }
     return null;
   };

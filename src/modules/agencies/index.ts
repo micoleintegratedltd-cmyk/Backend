@@ -32,7 +32,7 @@ export function createAgenciesModule(deps: AgenciesDependencies & { guards: Auth
     },
     sweep: () => services.assigning.sweep(),
     routes: [
-      { path: '/agency/me/jobs', router: staffJobRoutes(services, deps.guards) },
+      { path: '/agency/me/jobs', router: staffJobRoutes(services, deps.guards, deps.uploads) },
       { path: '/agency/jobs', router: agencyJobRoutes(services, deps.guards, deps.uploads) },
       { path: '/agency/finance', router: financeRoutes(services, deps.guards) },
       { path: '/agency', router: agencyRoutes(services, deps.guards) },

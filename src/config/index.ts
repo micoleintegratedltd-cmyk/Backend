@@ -1,3 +1,4 @@
+import type { TwilioVerifyConfig } from '../shared/sms/index.js';
 import type { Env } from './env.js';
 
 export { loadEnv, type Env } from './env.js';
@@ -7,6 +8,7 @@ export interface AppConfig {
   port: number;
   logLevel: Env['LOG_LEVEL'];
   appUrl: string;
+  brand: { logoUrl: string | null; whatsapp: string | null };
   corsOrigins: string[];
   trustProxy: number;
   databaseUrl: string;
@@ -19,7 +21,7 @@ export interface AppConfig {
     signingKeyId: string;
   };
   mail: { resendApiKey: string; from: string; supportEmail: string };
-  sms: { apiKey: string; senderId: string; baseUrl: string };
+  sms: { provider: 'email' } | ({ provider: 'twilio'; from: string | null } & TwilioVerifyConfig);
   // Null when the identity check is switched off.
   smileId: {
     partnerId: string;
@@ -50,6 +52,7 @@ export function toAppConfig(env: Env): AppConfig {
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
     appUrl: env.APP_URL,
+    brand: { logoUrl: env.BRAND_LOGO_URL ?? null, whatsapp: env.SUPPORT_WHATSAPP ?? null },
     corsOrigins: env.CORS_ORIGINS,
     trustProxy: env.TRUST_PROXY,
     databaseUrl: env.DATABASE_URL,
@@ -62,7 +65,16 @@ export function toAppConfig(env: Env): AppConfig {
       signingKeyId: env.CRYPTO_SIGNING_KEY_ID,
     },
     mail: { resendApiKey: env.RESEND_API_KEY, from: env.MAIL_FROM, supportEmail: env.SUPPORT_EMAIL },
-    sms: { apiKey: env.TERMII_API_KEY, senderId: env.TERMII_SENDER_ID, baseUrl: env.TERMII_BASE_URL },
+    sms:
+      env.SMS_PROVIDER === 'twilio'
+        ? {
+            provider: 'twilio',
+            accountSid: env.TWILIO_ACCOUNT_SID!,
+            authToken: env.TWILIO_AUTH_TOKEN!,
+            verifyServiceSid: env.TWILIO_VERIFY_SERVICE_SID!,
+            from: env.TWILIO_FROM ?? null,
+          }
+        : { provider: 'email' },
     smileId:
       env.KYC_PROVIDER === 'smile_id'
         ? {

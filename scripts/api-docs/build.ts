@@ -272,7 +272,7 @@ function describe(route: RouteInfo): string {
         ? 'Token optional: signed-in callers may see more.'
         : route.roles.length
           ? `Needs a bearer token for the ${route.roles.join(' or ')} role.`
-          : 'Needs a bearer token.';
+          : "Needs a bearer token. Any role can call it; the record itself decides who may act, like the job's own customer or provider.";
   lines.push(access);
   if (route.path.includes('webhooks/payaza'))
     lines.push('Called by Payaza, signed with the x-payaza-signature header.');

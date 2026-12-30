@@ -10,7 +10,6 @@ const SECRETS = [
   'CRYPTO_OTP_KEY',
   'CRYPTO_SIGNING_SEED',
   'RESEND_API_KEY',
-  'TERMII_API_KEY',
   'SMILE_ID_API_KEY',
   'R2_ACCESS_KEY_ID',
   'R2_SECRET_ACCESS_KEY',
@@ -19,7 +18,7 @@ const SECRETS = [
 ] as const;
 
 // Secrets that are only bound once their vendor is switched on, like the Firebase key for push.
-const OPTIONAL_SECRETS = ['FCM_PRIVATE_KEY'] as const;
+const OPTIONAL_SECRETS = ['FCM_PRIVATE_KEY', 'TWILIO_AUTH_TOKEN'] as const;
 
 // Settings that aren't secret, taken from the "vars" block in wrangler.jsonc.
 const VARS = [
@@ -29,8 +28,12 @@ const VARS = [
   'CRYPTO_SIGNING_KEY_ID',
   'MAIL_FROM',
   'SUPPORT_EMAIL',
-  'TERMII_SENDER_ID',
-  'TERMII_BASE_URL',
+  'SUPPORT_WHATSAPP',
+  'BRAND_LOGO_URL',
+  'SMS_PROVIDER',
+  'TWILIO_ACCOUNT_SID',
+  'TWILIO_VERIFY_SERVICE_SID',
+  'TWILIO_FROM',
   'KYC_PROVIDER',
   'SMILE_ID_PARTNER_ID',
   'SMILE_ID_ENVIRONMENT',

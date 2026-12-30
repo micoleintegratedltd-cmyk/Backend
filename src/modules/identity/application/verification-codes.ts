@@ -1,4 +1,4 @@
-import type { OtpHasher } from '../../../shared/crypto/index.js';
+import type { OtpHasher, StoredBytes } from '../../../shared/crypto/index.js';
 import { addSeconds, newId, TooManyRequestsError, type Clock } from '../../../shared/kernel/index.js';
 import { codeExpired, incorrectCode } from '../domain/errors.js';
 import type { CodePurpose, VerificationCodeRepository } from '../domain/repositories.js';
@@ -51,6 +51,22 @@ export class VerificationCodes {
 
   // Uses up the latest code if it matches. Otherwise it fails with incorrect_code or code_expired.
   async verify(userId: string, purpose: CodePurpose, sentTo: string, code: string): Promise<void> {
+    await this.settle(userId, purpose, (codeHash: StoredBytes) =>
+      this.otp.matches(codeHash, purpose, `${userId}:${sentTo}`, code),
+    );
+  }
+
+  // For a code the SMS provider made and checked itself: our record still sets the expiry and the number of
+  // tries, so both kinds of code behave the same.
+  async settleChecked(userId: string, purpose: CodePurpose, matched: boolean): Promise<void> {
+    await this.settle(userId, purpose, () => matched);
+  }
+
+  private async settle(
+    userId: string,
+    purpose: CodePurpose,
+    matches: (codeHash: StoredBytes) => boolean,
+  ): Promise<void> {
     const now = this.clock.now();
     const latest = await this.codes.latest(userId, purpose);
     if (
@@ -61,7 +77,7 @@ export class VerificationCodes {
     ) {
       throw codeExpired();
     }
-    if (this.otp.matches(latest.codeHash, purpose, `${userId}:${sentTo}`, code)) {
+    if (matches(latest.codeHash)) {
       if (!(await this.codes.consume(latest.id, now))) throw codeExpired();
       return;
     }

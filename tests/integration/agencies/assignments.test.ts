@@ -193,6 +193,18 @@ describe('agency assignments and the staff app', () => {
       .send({ note: 'Take a photo of the dry wall too.' })
       .expect(200);
     expect((await notices(halima.member))[0]).toMatchObject({ type: 'work_returned' });
+    // The staff app shows why the work came back.
+    const returned = (
+      await h.http
+        .get(staffApp(halima.member, jobId, ''))
+        .set(as(halima.member))
+        .expect(200)
+    ).body.data;
+    expect(returned.work).toHaveLength(1);
+    expect(returned.work[0]).toMatchObject({
+      status: 'returned',
+      reviewNote: 'Take a photo of the dry wall too.',
+    });
     await h.http
       .post(staffApp(halima.member, jobId, '/complete'))
       .set(as(halima.member))

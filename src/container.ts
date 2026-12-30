@@ -59,7 +59,15 @@ import { Live, PostgresSignals, type SignalTransport } from './shared/live/index
 import { systemClock, type Clock } from './shared/kernel/clock.js';
 import { ResendMailer, type Mailer } from './shared/mail/index.js';
 import { publicConfigRoutes } from './public-config.js';
-import { TermiiSmsSender, type SmsSender } from './shared/sms/index.js';
+import {
+  EmailSmsSender,
+  NoNoticeSms,
+  TextedCodes,
+  TwilioSmsSender,
+  TwilioVerifyCodes,
+  type CodeTexter,
+  type SmsSender,
+} from './shared/sms/index.js';
 import { R2ObjectStorage, Uploads, type ObjectStorage } from './shared/storage/index.js';
 
 export interface RouteMount {
@@ -118,6 +126,8 @@ export interface ContainerOverrides {
   passwordOptions?: PasswordHasherOptions;
   mailer?: Mailer;
   sms?: SmsSender;
+  // Codes otherwise go through `sms` as ordinary texts.
+  textCodes?: CodeTexter;
   google?: GoogleIdTokenVerifier;
   storage?: ObjectStorage;
   // Null switches the identity check off.
@@ -143,7 +153,22 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
   const live = new Live(overrides.liveSignals ?? new PostgresSignals(db, config.databaseUrl, logger), logger);
 
   const mailer = overrides.mailer ?? new ResendMailer(config.mail.resendApiKey, config.mail.from);
-  const sms = overrides.sms ?? new TermiiSmsSender(config.sms);
+  // The email stand-in for SMS looks people up through identity, which is built further down and needs SMS.
+  let emailOf: (userId: string) => Promise<string | null> = () => Promise.resolve(null);
+  const smsConfig = config.sms;
+  let sms: SmsSender;
+  let textCodes: CodeTexter;
+  if (overrides.sms) {
+    sms = overrides.sms;
+    textCodes = overrides.textCodes ?? new TextedCodes(overrides.sms);
+  } else if (smsConfig.provider === 'twilio') {
+    const from = smsConfig.from;
+    sms = from ? new TwilioSmsSender({ ...smsConfig, from }, logger) : new NoNoticeSms();
+    textCodes = new TwilioVerifyCodes(smsConfig, logger);
+  } else {
+    sms = new EmailSmsSender(mailer, (userId) => emailOf(userId));
+    textCodes = new TextedCodes(sms);
+  }
   const google = overrides.google ?? new GoogleAuthLibraryVerifier(config.google.clientIds);
   const uploads = new Uploads(overrides.storage ?? new R2ObjectStorage(config.storage), clock);
 
@@ -155,11 +180,12 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     events,
     rateLimiter,
     mailer,
-    sms,
+    textCodes,
     google,
     appUrl: config.appUrl,
     supportEmail: config.mail.supportEmail,
   });
+  emailOf = async (userId) => (await identity.api.getUser(userId))?.email ?? null;
 
   const catalog = createCatalogModule({ db, guards: identity.guards });
   const customers = createCustomersModule({

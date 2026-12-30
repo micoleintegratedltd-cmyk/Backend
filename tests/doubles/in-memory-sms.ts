@@ -1,10 +1,17 @@
-import type { SmsMessage, SmsSender } from '../../src/shared/sms/index.js';
+import { smsUnavailable, type SmsMessage, type SmsSender } from '../../src/shared/sms/index.js';
 
 // Keeps outgoing SMS in memory instead of sending them.
 export class InMemorySms implements SmsSender {
   readonly sent: SmsMessage[] = [];
+  private failing = false;
+
+  // Makes every send fail the way a rejected SMS does, until clear().
+  fail(): void {
+    this.failing = true;
+  }
 
   send(message: SmsMessage): Promise<void> {
+    if (this.failing) return Promise.reject(smsUnavailable());
     this.sent.push(message);
     return Promise.resolve();
   }
@@ -16,6 +23,7 @@ export class InMemorySms implements SmsSender {
   }
 
   clear(): void {
+    this.failing = false;
     this.sent.length = 0;
   }
 }

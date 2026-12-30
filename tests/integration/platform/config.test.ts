@@ -22,6 +22,9 @@ describe('public config', () => {
       push: { enabled: true },
       uploads: expect.any(Object),
       supportEmail: 'support@askmico.test',
+      // Set in the test settings; the logo isn't, so it comes back null.
+      supportWhatsapp: '+2348000000001',
+      logoUrl: null,
     });
     expect(res.body.data.uploads.verificationDocument).toEqual({
       maxBytes: 10 * 1024 * 1024,

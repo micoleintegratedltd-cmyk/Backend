@@ -5,6 +5,7 @@ import {
   type OtpHasher,
   type PasswordHasher,
 } from '../../../shared/crypto/index.js';
+import type { Database } from '../../../shared/database/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import type { RateLimiter } from '../../../shared/http/rate-limiter.js';
 import type { RequestMeta } from '../../../shared/http/request-meta.js';
@@ -19,7 +20,7 @@ import {
   type Clock,
 } from '../../../shared/kernel/index.js';
 import type { Mailer } from '../../../shared/mail/index.js';
-import type { SmsSender } from '../../../shared/sms/index.js';
+import type { CodeTexter } from '../../../shared/sms/index.js';
 import { accountSuspended, emailNotVerified, incorrectCode, roleNotHeld } from '../domain/errors.js';
 import type {
   LoginChallengeRecord,
@@ -63,6 +64,7 @@ const challengeExpired = () =>
 export class AuthenticationFlow {
   constructor(
     private readonly deps: {
+      db: Database;
       users: UserRepository;
       twoStep: TwoStepRepository;
       challenges: LoginChallengeRepository;
@@ -71,7 +73,7 @@ export class AuthenticationFlow {
       passwords: PasswordHasher;
       otp: OtpHasher;
       mailer: Mailer;
-      sms: SmsSender;
+      textCodes: CodeTexter;
       rateLimiter: RateLimiter;
       clock: Clock;
       logger: Logger;
@@ -136,14 +138,20 @@ export class AuthenticationFlow {
         );
     }
     const code = this.deps.otp.generate();
-    await this.deps.challenges.setCode(
-      challenge.id,
-      this.deps.otp.hash('login_challenge', challenge.id, code),
-      now,
-    );
-    await this.deps.sms.send({
-      to: user.phone.value,
-      body: `Your AskMico login code is ${code}. It expires in 10 minutes. Never share it.`,
+    const phone = user.phone.value;
+    // A text that can't be sent leaves the challenge as it was, so the person can try again straight away.
+    await this.deps.db.transaction(async () => {
+      await this.deps.challenges.setCode(
+        challenge.id,
+        this.deps.otp.hash('login_challenge', challenge.id, code),
+        now,
+      );
+      await this.deps.textCodes.send({
+        to: phone,
+        userId: user.id,
+        code,
+        body: `Your AskMico login code is ${code}. It expires in 10 minutes. Never share it.`,
+      });
     });
     return {
       sentTo: maskPhone(user.phone.value),
@@ -243,7 +251,10 @@ export class AuthenticationFlow {
         }
         if (challenge.codeSentAt.getTime() + IDENTITY_POLICY.codeTtl * 1000 <= now.getTime())
           throw challengeExpired();
-        return this.deps.otp.matches(challenge.codeHash, 'login_challenge', challenge.id, code.trim());
+        const checked = user.phone ? await this.deps.textCodes.check(user.phone.value, code.trim()) : false;
+        return (
+          checked ?? this.deps.otp.matches(challenge.codeHash, 'login_challenge', challenge.id, code.trim())
+        );
       }
       case 'totp': {
         if (!settings.totpEnabled || !settings.totpSecret) return false;

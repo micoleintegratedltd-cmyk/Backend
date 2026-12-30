@@ -15,6 +15,7 @@ import { InMemoryMailer } from '../doubles/in-memory-mailer.js';
 import { InMemoryObjectStorage } from '../doubles/in-memory-object-storage.js';
 import { InMemoryPush } from '../doubles/in-memory-push.js';
 import { InMemorySms } from '../doubles/in-memory-sms.js';
+import type { CodeTexter } from '../../src/shared/sms/index.js';
 import { MutableClock } from '../doubles/mutable-clock.js';
 
 const APP_SCHEMAS = [
@@ -58,8 +59,8 @@ export interface Harness {
 }
 
 // Starts the real app against the test database, with the outside services swapped for in-memory fakes. Pass
-// `kyc: 'off'` to run with the Smile ID check switched off.
-export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
+// `kyc: 'off'` to run with the Smile ID check switched off, and `textCodes` to stand in for Twilio Verify.
+export function createHarness(options: { kyc?: 'fake' | 'off'; textCodes?: CodeTexter } = {}): Harness {
   const mailer = new InMemoryMailer();
   const sms = new InMemorySms();
   const google = new FakeGoogleVerifier();
@@ -74,6 +75,7 @@ export function createHarness(options: { kyc?: 'fake' | 'off' } = {}): Harness {
     passwordOptions: { memoryCost: 8192, timeCost: 1, parallelism: 1 },
     mailer,
     sms,
+    textCodes: options.textCodes,
     google,
     clock,
     storage,

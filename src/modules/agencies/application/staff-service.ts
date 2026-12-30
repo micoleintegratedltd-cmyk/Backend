@@ -272,7 +272,7 @@ export class StaffService {
 
   private async sendInvite(member: StaffMember, role: AgencyRole, token: string): Promise<void> {
     const business = await this.deps.businesses.planSubject(member.agencyId);
-    const link = `${this.deps.appUrl.replace(/\/$/, '')}/agency/join?token=${encodeURIComponent(token)}`;
+    const link = `${this.deps.appUrl.replace(/\/$/, '')}/staff-invite/${encodeURIComponent(token)}`;
     await this.deps.mailer.send(
       staffInviteEmail(member.email, member.fullName, business?.name ?? 'An agency', role.name, link),
     );
