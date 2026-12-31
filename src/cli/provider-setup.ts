@@ -47,9 +47,13 @@ export async function setUpProvider(
     token,
   );
 
-  const phone = `0803${randomInt(1_000_000, 9_999_999)}`;
-  await call('POST', '/auth/phone', { phone }, token);
-  await call('POST', '/auth/phone/verify', { code: sms.codeFor(`+234${phone.slice(1)}`) }, token);
+  // A ready customer already verified a phone, and asking for another code so soon would be refused.
+  const me = await call('GET', '/auth/me', undefined, token);
+  if (!me['phoneVerified']) {
+    const phone = `0803${randomInt(1_000_000, 9_999_999)}`;
+    await call('POST', '/auth/phone', { phone }, token);
+    await call('POST', '/auth/phone/verify', { code: sms.codeFor(`+234${phone.slice(1)}`) }, token);
+  }
 
   await call(
     'PATCH',
