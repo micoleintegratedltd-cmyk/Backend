@@ -149,8 +149,14 @@ async function createAccount(
     for (const doc of required) await call('POST', `/legal/documents/${doc.id}/open`, {}, token);
     await call('POST', '/legal/accept', { documentIds: required.map((doc) => doc.id) }, token);
     for (const role of more) await call('POST', '/auth/roles', { role }, token);
-    if (ready) await setUpCustomer(call, codes.sms, token);
+    // Adding a role switches the session to it, so each setup first switches to the role it is for.
+    const actAs = (role: string) => call('PUT', '/auth/session/role', { role }, token);
+    if (ready) {
+      await actAs('customer');
+      await setUpCustomer(call, codes.sms, token);
+    }
     if (approveAs) {
+      await actAs('artisan');
       await setUpProvider(call, codes.sms, { userId, token }, { email: approveAs, password: adminPassword! });
     }
 

@@ -108,19 +108,30 @@ export class DecisionService {
     reason: string | null,
   ): Promise<void> {
     const { cases, clock } = this.deps;
-    await this.deps.db.transaction(async () => {
+    const decided = await this.deps.db.transaction(async () => {
       const current = await cases.latestFor(userId);
-      if (!current || DECIDED.includes(current.status)) return;
+      if (!current || DECIDED.includes(current.status)) return null;
       await cases.lock(current.id);
       const now = clock.now();
-      await cases.update(current.id, { status: decision, decision, decisionReason: reason, decidedAt: now });
       await cases.addEntry(current.id, {
         authorId: reviewerId,
         kind: `decided_${decision}`,
         body: reason,
         at: now,
       });
+      return cases.update(current.id, { status: decision, decision, decisionReason: reason, decidedAt: now });
     });
+    // The artisan and the officer hear about it the same way as a decision made on the case.
+    if (decided) {
+      await this.deps.events.publish('verification.activity', {
+        caseId: decided.id,
+        subjectId: userId,
+        officerId: decided.officerId,
+        type: 'decided',
+        decision,
+        note: reason,
+      });
+    }
   }
 
   // A verified business changed its name or address: the approved case asks for fresh documents.

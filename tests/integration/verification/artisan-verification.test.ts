@@ -33,6 +33,10 @@ describe('artisan verification cases', () => {
   }
   const application = (auth: Record<string, string>) =>
     h.http.get('/api/v1/artisans/me/application').set(auth).expect(200);
+  const verificationNotices = async (auth: Record<string, string>) =>
+    (
+      (await h.http.get('/api/v1/notifications').set(auth).expect(200)).body.data as { type: string }[]
+    ).filter((notice) => notice.type.startsWith('verification_'));
 
   it('opens a case when an artisan applies and approves the application from the case', async () => {
     const { artisan, auth, caseId } = await submittedArtisan();
@@ -65,6 +69,7 @@ describe('artisan verification cases', () => {
       .send({ decision: 'approved' })
       .expect(200);
     expect((await application(auth)).body.data.status).toBe('approved');
+    expect((await verificationNotices(auth)).map((notice) => notice.type)).toEqual(['verification_approved']);
 
     // The old review screen can't decide it a second time.
     await h.http
@@ -88,6 +93,14 @@ describe('artisan verification cases', () => {
       status: 'rejected',
       outcome: { decision: 'rejected', reason: 'The ID photo is blurry.' },
     });
+    // The artisan sees why in the app, not only by email.
+    expect(await verificationNotices(auth)).toEqual([
+      expect.objectContaining({
+        type: 'verification_rejected',
+        body: 'The ID photo is blurry.',
+        data: { caseId },
+      }),
+    ]);
 
     // Applying again opens a fresh case.
     await h.http.post('/api/v1/artisans/me/application/submit').set(auth).send({ confirm: true }).expect(200);

@@ -46,10 +46,12 @@ describe('notifications', () => {
     const { jobId } = await paidJob(h, customer, artisan);
 
     const theirs = await list(artisan);
+    // The oldest is the notice that their application was approved.
     expect(theirs.data.map((item) => item.type)).toEqual([
       'payment_received',
       'quote_accepted',
       'new_request',
+      'verification_approved',
     ]);
     expect(theirs.data[1]).toMatchObject({
       title: 'Your quote was accepted',
@@ -57,7 +59,7 @@ describe('notifications', () => {
       data: { jobId },
       read: false,
     });
-    expect(theirs.unread).toBe(3);
+    expect(theirs.unread).toBe(4);
     expect(await smsTo(artisan)).toEqual(
       expect.arrayContaining([
         expect.stringContaining('New job request'),
