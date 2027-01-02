@@ -54,6 +54,8 @@ export interface CaseRepository {
     limit?: number;
   }): Promise<Case[]>;
   openDisputeFor(jobId: string): Promise<Case | null>;
+  // Disputes and reports not yet closed where the user is the customer or the provider.
+  openCountFor(userId: string): Promise<number>;
   // Disputes whose artisan didn't respond in time.
   overdue(now: Date, limit: number): Promise<string[]>;
   addEvent(event: Omit<CaseEvent, 'id'>): Promise<void>;

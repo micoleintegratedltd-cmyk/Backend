@@ -1,5 +1,5 @@
-import type { FieldCipher } from '../../../shared/crypto/index.js';
-import { fieldContext } from '../../../shared/crypto/index.js';
+import type { BlindIndex, FieldCipher } from '../../../shared/crypto/index.js';
+import { fieldContext, idNumberKey } from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import type { GeoPoint } from '../../../shared/kernel/index.js';
 import type { KycCheck } from '../domain/kyc.js';
@@ -77,10 +77,12 @@ export class PrismaKycRepository implements KycRepository {
   constructor(
     private readonly db: Database,
     private readonly cipher: FieldCipher,
+    private readonly blindIndex: BlindIndex,
   ) {}
 
   async create(
     check: Omit<KycCheck, 'smileJobId' | 'completedAt' | 'reason' | 'message'>,
+    nin: string,
   ): Promise<KycCheck> {
     const row = await this.db.client.kycCheck.create({
       data: {
@@ -89,6 +91,7 @@ export class PrismaKycRepository implements KycRepository {
         status: check.status,
         submittedAt: check.submittedAt,
         ninMaskCipher: this.cipher.encrypt(check.ninMask, fieldContext(NIN_MASK, check.id)),
+        ninKey: idNumberKey(this.blindIndex, 'nin', nin),
       },
     });
     return this.toCheck(row);
@@ -96,6 +99,25 @@ export class PrismaKycRepository implements KycRepository {
 
   async attachJob(checkId: string, smileJobId: string): Promise<void> {
     await this.db.client.kycCheck.update({ where: { id: checkId }, data: { smileJobId } });
+  }
+
+  async ninKeys(since: Date | null): Promise<string[]> {
+    const rows = await this.db.client.kycCheck.findMany({
+      where: { ninKey: { not: null }, ...(since ? { submittedAt: { gte: since } } : {}) },
+      select: { ninKey: true },
+      distinct: ['ninKey'],
+    });
+    return rows.map((row) => Buffer.from(row.ninKey!).toString('hex'));
+  }
+
+  async ninHolders(keys: string[]): Promise<{ key: string; userId: string }[]> {
+    if (keys.length === 0) return [];
+    const rows = await this.db.client.kycCheck.findMany({
+      where: { ninKey: { in: keys.map((key) => Buffer.from(key, 'hex')) } },
+      select: { ninKey: true, userId: true },
+      distinct: ['ninKey', 'userId'],
+    });
+    return rows.map((row) => ({ key: Buffer.from(row.ninKey!).toString('hex'), userId: row.userId }));
   }
 
   async latest(userId: string): Promise<KycCheck | null> {

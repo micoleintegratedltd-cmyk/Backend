@@ -41,6 +41,13 @@ export class PrismaVendorRepository implements VendorRepository {
     });
   }
 
+  async removeRating(ownerId: string, rating: number): Promise<void> {
+    await this.db.client.vendor.update({
+      where: { ownerId },
+      data: { ratingSum: { decrement: rating }, ratingCount: { decrement: 1 } },
+    });
+  }
+
   async listPublic(): Promise<Vendor[]> {
     const rows = await this.db.client.vendor.findMany({
       where: { status: 'live', verifiedAt: { not: null } },

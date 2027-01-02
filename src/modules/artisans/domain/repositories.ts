@@ -23,8 +23,16 @@ export interface VerificationRepository {
 }
 
 export interface KycRepository {
-  create(check: Omit<KycCheck, 'smileJobId' | 'completedAt' | 'reason' | 'message'>): Promise<KycCheck>;
+  // Keeps a fingerprint of the NIN, never the NIN itself.
+  create(
+    check: Omit<KycCheck, 'smileJobId' | 'completedAt' | 'reason' | 'message'>,
+    nin: string,
+  ): Promise<KycCheck>;
   attachJob(checkId: string, smileJobId: string): Promise<void>;
+  // NIN fingerprints (as hex) from checks sent since the given time, or from all checks.
+  ninKeys(since: Date | null): Promise<string[]>;
+  // Who ran a check with each of these fingerprints.
+  ninHolders(keys: string[]): Promise<{ key: string; userId: string }[]>;
   latest(userId: string): Promise<KycCheck | null>;
   findById(checkId: string): Promise<KycCheck | null>;
   findByJobId(smileJobId: string): Promise<KycCheck | null>;

@@ -123,6 +123,15 @@ export class PrismaCaseRepository implements CaseRepository {
     return row ? toCase(row) : null;
   }
 
+  async openCountFor(userId: string): Promise<number> {
+    return this.db.client.disputeCase.count({
+      where: {
+        OR: [{ customerId: userId }, { providerId: userId }],
+        status: { notIn: ['resolved', 'withdrawn'] },
+      },
+    });
+  }
+
   async overdue(now: Date, limit: number): Promise<string[]> {
     const rows = await this.db.client.disputeCase.findMany({
       where: { status: { in: ['awaiting_provider', 'awaiting_customer'] }, respondBy: { lte: now } },

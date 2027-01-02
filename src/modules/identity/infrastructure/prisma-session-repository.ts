@@ -85,6 +85,23 @@ export class PrismaSessionRepository implements SessionRepository {
     }));
   }
 
+  async sharedDevices(changedSince: Date, window: Date): Promise<{ key: string; userIds: string[] }[]> {
+    // Grouping by device across accounts needs GROUP BY with a distinct count, which Prisma can't express.
+    const rows = await this.db.client.$queryRaw<{ key: string; user_ids: string[] }[]>`
+      SELECT encode(s.device_hash, 'hex') AS key, array_agg(DISTINCT s.user_id) AS user_ids
+      FROM identity.sessions s
+      JOIN identity.users u ON u.id = s.user_id
+      WHERE s.device_hash IN (
+          SELECT device_hash FROM identity.sessions
+          WHERE device_hash IS NOT NULL AND created_at >= ${changedSince}
+        )
+        AND s.created_at >= ${window}
+        AND cardinality(u.admin_roles) = 0
+      GROUP BY s.device_hash
+      HAVING count(DISTINCT s.user_id) > 1`;
+    return rows.map((row) => ({ key: row.key, userIds: row.user_ids }));
+  }
+
   private toRecord({ user, ...row }: SessionRow): SessionRecord {
     return {
       ...row,

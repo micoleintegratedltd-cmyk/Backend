@@ -8,7 +8,7 @@ import { OtpHasher } from './otp.js';
 import { DEFAULT_PASSWORD_OPTIONS, PasswordHasher, type PasswordHasherOptions } from './password.js';
 
 export { AuditSigner, type AuditSignature, AUDIT_SIGNATURE_ALGORITHM } from './audit-signer.js';
-export { BlindIndex } from './blind-index.js';
+export { BlindIndex, idNumberKey } from './blind-index.js';
 export { toBytes, type Bytes, type StoredBytes } from './bytes.js';
 export { canonicalJson } from './canonical-json.js';
 export { CryptoError } from './errors.js';

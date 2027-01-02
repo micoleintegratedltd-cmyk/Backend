@@ -61,7 +61,7 @@ export function createArtisanServices(deps: ArtisansDependencies): ArtisanServic
   const documents = new PrismaDocumentRepository(db);
   const repo = new PrismaArtisanProfileRepository(db);
   const verifications = new PrismaVerificationRepository(db, crypto.cipher);
-  const kyc = new PrismaKycRepository(db, crypto.cipher);
+  const kyc = new PrismaKycRepository(db, crypto.cipher, crypto.blindIndex);
   const kycRequired = kycProvider !== null;
   return {
     identity,

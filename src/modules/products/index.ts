@@ -31,6 +31,12 @@ export interface ProductsApi {
   imageUrl(key: string): Promise<string | null>;
   // Adds a customer's star rating from a review.
   addRating(productId: string, rating: number): Promise<void>;
+  // Takes back a rating whose review AskMico hid.
+  removeRating(productId: string, rating: number): Promise<void>;
+  // A product as the trust and safety team sees it.
+  describeProduct(id: string): Promise<{ id: string; vendorId: string; name: string; status: string } | null>;
+  // Takes a product off the shop for good after a report.
+  takeDownProduct(adminId: string, id: string, note: string): Promise<void>;
 }
 
 export interface ProductsModule {
@@ -61,6 +67,19 @@ export function createProductsModule(deps: ProductsDependencies & { guards: Auth
     release: (lines) => services.stock.release(lines),
     imageUrl: (key) => services.products.fileUrl(key),
     addRating: (productId, rating) => services.repo.addRating(productId, rating),
+    removeRating: (productId, rating) => services.repo.removeRating(productId, rating),
+    async describeProduct(id) {
+      const product = await services.repo.find(id);
+      return product && product.status !== 'deleted'
+        ? { id: product.id, vendorId: product.vendorId, name: product.name, status: product.status }
+        : null;
+    },
+    async takeDownProduct(adminId, id, note) {
+      const product = await services.repo.find(id);
+      if (product && ['in_review', 'active', 'inactive'].includes(product.status)) {
+        await services.reviews.takeDown(adminId, id, note);
+      }
+    },
   };
   return {
     api,

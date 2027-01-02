@@ -14,5 +14,6 @@ export interface VendorRepository {
   // Stores customers can see: live and verified.
   listPublic(): Promise<Vendor[]>;
   addRating(ownerId: string, rating: number): Promise<void>;
+  removeRating(ownerId: string, rating: number): Promise<void>;
   update(ownerId: string, changes: VendorChanges): Promise<Vendor>;
 }

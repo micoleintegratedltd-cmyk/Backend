@@ -170,13 +170,15 @@ model OrderIssue {
 
 // The customer's rating of something they bought, once per order.
 model ProductReview {
-  id         String   @id @db.Uuid
-  orderId    String   @map("order_id") @db.Uuid
-  productId  String   @map("product_id") @db.Uuid
-  customerId String   @map("customer_id") @db.Uuid
+  id         String    @id @db.Uuid
+  orderId    String    @map("order_id") @db.Uuid
+  productId  String    @map("product_id") @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
   rating     Int
   comment    String?
-  createdAt  DateTime @map("created_at") @db.Timestamptz(6)
+  // Set when AskMico hid it after a report. Hidden reviews leave public lists and the rating.
+  hiddenAt   DateTime? @map("hidden_at") @db.Timestamptz(6)
+  createdAt  DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([orderId, productId])
   @@index([productId, createdAt(sort: Desc)])
@@ -186,13 +188,15 @@ model ProductReview {
 
 // The customer's rating of the store, once per order.
 model VendorReview {
-  id         String   @id @db.Uuid
-  orderId    String   @unique @map("order_id") @db.Uuid
-  vendorId   String   @map("vendor_id") @db.Uuid
-  customerId String   @map("customer_id") @db.Uuid
+  id         String    @id @db.Uuid
+  orderId    String    @unique @map("order_id") @db.Uuid
+  vendorId   String    @map("vendor_id") @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
   rating     Int
   comment    String?
-  createdAt  DateTime @map("created_at") @db.Timestamptz(6)
+  // Set when AskMico hid it after a report. Hidden reviews leave public lists and the rating.
+  hiddenAt   DateTime? @map("hidden_at") @db.Timestamptz(6)
+  createdAt  DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@index([vendorId, createdAt(sort: Desc)])
   @@map("vendor_reviews")

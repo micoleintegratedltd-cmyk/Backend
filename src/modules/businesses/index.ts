@@ -81,6 +81,10 @@ export interface BusinessesApi {
     ownerId: string,
   ): Promise<{ ownerId: string; name: string | null; verified: boolean; plan: BusinessPlan } | null>;
   setPlan(ownerId: string, plan: BusinessPlan): Promise<void>;
+  // A service as the trust and safety team sees it.
+  describeService(id: string): Promise<{ id: string; ownerId: string; title: string; status: string } | null>;
+  // Takes a service off the page for good after a report, as when admin rejects it.
+  takeDownService(adminId: string, id: string, note: string): Promise<void>;
 }
 
 export interface BusinessesModule {
@@ -171,6 +175,18 @@ export function createBusinessesModule(
         : null;
     },
     setPlan: (ownerId, plan) => services.profiles.setPlan(ownerId, plan),
+    async describeService(id) {
+      const offering = await services.offeringRepo.find(id);
+      return offering
+        ? { id: offering.id, ownerId: offering.ownerId, title: offering.title, status: offering.status }
+        : null;
+    },
+    async takeDownService(adminId, id, note) {
+      const offering = await services.offeringRepo.find(id);
+      if (offering?.status === 'live' || offering?.status === 'returned') {
+        await services.reviews.reject(adminId, id, note);
+      }
+    },
   };
 
   return {

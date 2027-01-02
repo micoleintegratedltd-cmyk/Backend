@@ -60,6 +60,14 @@ export class KycService {
     return this.deps.kyc.latest(userId);
   }
 
+  ninKeys(since: Date | null): Promise<string[]> {
+    return this.deps.kyc.ninKeys(since);
+  }
+
+  ninHolders(keys: string[]): Promise<{ key: string; userId: string }[]> {
+    return this.deps.kyc.ninHolders(keys);
+  }
+
   async start(userId: string, input: KycInput): Promise<KycCheck> {
     const { profiles, verifications, kyc, provider, identity, clock } = this.deps;
     if (!provider) throw kycSwitchedOff();
@@ -85,13 +93,16 @@ export class KycService {
       'You have tried the identity check too many times today. Try again tomorrow.',
     );
 
-    const check = await kyc.create({
-      id: newId(),
-      userId,
-      status: 'pending',
-      ninMask: maskNin(input.nin),
-      submittedAt: clock.now(),
-    });
+    const check = await kyc.create(
+      {
+        id: newId(),
+        userId,
+        status: 'pending',
+        ninMask: maskNin(input.nin),
+        submittedAt: clock.now(),
+      },
+      input.nin,
+    );
 
     try {
       const { jobId } = await provider.submitBiometricKyc({

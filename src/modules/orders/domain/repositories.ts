@@ -116,10 +116,24 @@ export interface Review {
   createdAt: Date;
 }
 
+export type ShopReviewKind = 'product' | 'store';
+
+// A saved review, as the shop and the trust and safety team see it.
+export interface StoredReview extends Review {
+  id: string;
+  kind: ShopReviewKind;
+  // The product or store (vendor) it is about.
+  subjectId: string;
+  hiddenAt: Date | null;
+}
+
 export interface ReviewRepository {
   hasReviewed(orderId: string): Promise<boolean>;
   addVendorReview(review: Review & { vendorId: string }): Promise<void>;
   addProductReview(review: Review & { productId: string }): Promise<void>;
-  forProduct(productId: string, limit: number): Promise<Review[]>;
-  forVendor(vendorId: string, limit: number): Promise<Review[]>;
+  // Public lists, so hidden reviews are left out.
+  forProduct(productId: string, limit: number): Promise<StoredReview[]>;
+  forVendor(vendorId: string, limit: number): Promise<StoredReview[]>;
+  find(kind: ShopReviewKind, id: string): Promise<StoredReview | null>;
+  hide(kind: ShopReviewKind, id: string, at: Date): Promise<void>;
 }

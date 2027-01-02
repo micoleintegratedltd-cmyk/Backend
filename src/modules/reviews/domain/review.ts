@@ -41,6 +41,8 @@ export interface Review {
   photoKeys: string[];
   voiceNoteKey: string | null;
   voiceNoteSeconds: number | null;
+  // Set when AskMico hid it after a report.
+  hiddenAt: Date | null;
   createdAt: Date;
 }
 

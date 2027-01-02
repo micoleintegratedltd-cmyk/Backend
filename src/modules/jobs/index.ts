@@ -48,6 +48,8 @@ export interface JobsApi {
   resume(adminId: string, jobId: string): Promise<JobSummary>;
   // First quotes sent and won, and jobs finished, since the date. For the business reports.
   providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
+  // Jobs the user is on as customer or provider, and how many are not yet completed or cancelled.
+  bookingCounts(userId: string): Promise<{ total: number; active: number }>;
   // The provider's jobs that are under way, or finished (optionally within a window), newest first.
   providerJobs(
     providerId: string,
@@ -128,6 +130,7 @@ export function createJobsModule(deps: JobsDependencies & { guards: AuthGuards }
     pause: async (adminId, jobId, reason) => summary(await services.bookings.pause(adminId, jobId, reason)),
     resume: async (adminId, jobId) => summary(await services.bookings.resume(adminId, jobId)),
     providerStats: (providerId, since) => services.context.jobs.providerStats(providerId, since),
+    bookingCounts: (userId) => services.context.jobs.bookingCounts(userId),
     providerJobs: async (providerId, { state, completedFrom, completedTo }) =>
       (
         await services.context.jobs.forProvider(providerId, {

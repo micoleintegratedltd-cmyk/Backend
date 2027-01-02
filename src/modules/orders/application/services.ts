@@ -18,6 +18,7 @@ import { CancelService } from './cancel-service.js';
 import { CartService } from './cart-service.js';
 import { IssueService } from './issue-service.js';
 import { ReviewService } from './review-service.js';
+import { ShopReviewModeration } from './review-moderation.js';
 import { CheckoutService } from './checkout-service.js';
 import { OrderService } from './order-service.js';
 import { OrderSteps } from './order-steps.js';
@@ -47,6 +48,7 @@ export interface OrdersServices {
   cancels: CancelService;
   issues: IssueService;
   reviews: ReviewService;
+  reviewModeration: ShopReviewModeration;
 }
 
 export function createOrdersServices(deps: OrdersDependencies): OrdersServices {
@@ -55,6 +57,7 @@ export function createOrdersServices(deps: OrdersDependencies): OrdersServices {
   const orders = new PrismaOrderRepository(db, crypto.cipher);
   const cart = new PrismaCartRepository(db);
   const issues = new PrismaIssueRepository(db);
+  const reviews = new PrismaReviewRepository(db);
   const context = { db, orders, products, payments, events, clock };
   const steps = new OrderSteps(context);
   const carts = new CartService({ cart, products, clock });
@@ -68,6 +71,7 @@ export function createOrdersServices(deps: OrdersDependencies): OrdersServices {
     lifecycle: new OrderService({ ...context, cart, issues, logger }, steps),
     cancels: new CancelService(context, steps),
     issues: new IssueService({ ...context, issues, decisions }, steps),
-    reviews: new ReviewService({ ...context, reviews: new PrismaReviewRepository(db), vendors }, steps),
+    reviews: new ReviewService({ ...context, reviews, vendors }, steps),
+    reviewModeration: new ShopReviewModeration({ db, reviews, products, vendors, clock }),
   };
 }

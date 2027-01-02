@@ -3,7 +3,7 @@ import type { Database } from '../../../shared/database/index.js';
 import type { EventBus } from '../../../shared/events/index.js';
 import { NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import { wrongProductStatus } from '../domain/errors.js';
-import type { Product } from '../domain/product.js';
+import type { Product, ProductStatus } from '../domain/product.js';
 import type { ProductRepository } from '../domain/repositories.js';
 
 // Admin's check of new products and big changes before customers see them. Every decision is signed.
@@ -36,17 +36,23 @@ export class ProductReviewService {
     return this.decide(adminId, id, 'rejected', note);
   }
 
+  // Takes a product off the shop for good after a report, even one already on sale.
+  takeDown(adminId: string, id: string, note: string): Promise<Product> {
+    return this.decide(adminId, id, 'rejected', note, ['in_review', 'active', 'inactive']);
+  }
+
   private async decide(
     adminId: string,
     id: string,
     decision: 'approved' | 'rejected',
     note: string | null,
+    from: ProductStatus[] = ['in_review'],
   ): Promise<Product> {
     const { db, products, decisions, events, clock } = this.deps;
     await this.get(id);
     const product = await db.transaction(async () => {
       const current = (await products.lock(id))!;
-      if (current.status !== 'in_review') throw wrongProductStatus('be reviewed');
+      if (!from.includes(current.status)) throw wrongProductStatus('be reviewed');
       const now = clock.now();
       const updated = await products.update(id, {
         status: decision === 'approved' ? 'active' : 'rejected',

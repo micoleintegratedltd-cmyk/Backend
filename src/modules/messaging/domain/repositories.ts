@@ -20,8 +20,10 @@ export interface ConversationRepository {
 }
 
 export interface MessageRepository {
-  add(message: Omit<Message, 'id'>): Promise<Message>;
+  add(message: Omit<Message, 'id' | 'removedAt'>): Promise<Message>;
   find(messageId: string): Promise<Message | null>;
+  // Clears the text and attachment, keeping the row so the chat still shows where it was.
+  remove(messageId: string, at: Date): Promise<void>;
   // Messages newest first, before the given message id, or the newest ones.
   page(
     conversationId: string,

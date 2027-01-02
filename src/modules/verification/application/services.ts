@@ -49,7 +49,7 @@ export interface VerificationServices {
 
 export function createVerificationServices(deps: VerificationDependencies): VerificationServices {
   const { db, crypto, clock, events, logger, uploads, decisions, identity } = deps;
-  const cases = new PrismaCaseRepository(db, crypto.cipher);
+  const cases = new PrismaCaseRepository(db, crypto.cipher, crypto.blindIndex);
   const officers = new PrismaOfficerRepository(db);
   const subjects = new Subjects({
     artisans: deps.artisans,

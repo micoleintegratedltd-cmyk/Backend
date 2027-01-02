@@ -64,6 +64,9 @@ export interface IdentityApi {
   adminNotes(userId: string): Promise<AdminNote[]>;
   // The account's latest sign-ins, for admin.
   signIns(userId: string): Promise<SignIn[]>;
+  // Non-admin accounts that signed in from the same device (sent as X-Device-Id) since `window`, for
+  // devices used since `changedSince`.
+  sharedDevices(changedSince: Date, window: Date): Promise<{ key: string; userIds: string[] }[]>;
   deleteUser(userId: string): Promise<void>;
 }
 
@@ -133,6 +136,7 @@ export function createIdentityModule(deps: IdentityDependencies): IdentityModule
     addAdminNote: (userId, authorId, body) => services.accountAdmin.addNote(userId, authorId, body),
     adminNotes: (userId) => services.accountAdmin.notes(userId),
     signIns: (userId) => services.accountAdmin.signIns(userId),
+    sharedDevices: (changedSince, window) => services.sessions.sharedDevices(changedSince, window),
     deleteUser: (userId) => services.accountAdmin.delete(userId),
   };
 

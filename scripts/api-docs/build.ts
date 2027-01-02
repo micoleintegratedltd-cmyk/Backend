@@ -37,6 +37,7 @@ const MODULE_TAGS: Record<string, string> = {
   vendors: 'Vendor stores',
   products: 'Products & shop',
   orders: 'Cart & orders',
+  trust: 'Trust & safety',
 };
 
 async function main(): Promise<void> {

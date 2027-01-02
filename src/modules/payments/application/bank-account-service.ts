@@ -53,6 +53,10 @@ export class BankAccountService {
     return this.accounts.find(userId);
   }
 
+  shared(): Promise<{ key: string; userIds: string[] }[]> {
+    return this.accounts.shared();
+  }
+
   // Saves the account after checking it again with the bank, then sends any payouts that were waiting.
   async save(userId: string, bankCode: string, accountNumber: string): Promise<BankAccount> {
     const details = await this.lookup(bankCode, accountNumber);

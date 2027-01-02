@@ -82,6 +82,8 @@ model VerificationCase {
   visitStartedAt      DateTime?           @map("visit_started_at") @db.Timestamptz(6)
   // The applicant's ID type and number, CAC number and business address, encrypted together.
   detailsCipher       Bytes?              @map("details_cipher")
+  // A keyed fingerprint of the ID type and number, to spot one ID used by several accounts.
+  idNumberKey         Bytes?              @map("id_number_key")
   checksCipher        Bytes?              @map("checks_cipher")
   notesCipher         Bytes?              @map("notes_cipher")
   finding             FieldFinding?
@@ -103,6 +105,7 @@ model VerificationCase {
   @@index([status, submittedAt])
   @@index([officerId, status])
   @@index([subjectId, createdAt(sort: Desc)])
+  @@index([idNumberKey])
   @@map("cases")
   @@schema("verification")
 }

@@ -23,6 +23,8 @@ model Review {
   photoKeys        String[]        @default([]) @map("photo_keys")
   voiceNoteKey     String?         @map("voice_note_key")
   voiceNoteSeconds Int?            @map("voice_note_seconds")
+  // Set when AskMico hid it after a report. Hidden reviews leave public lists and the rating.
+  hiddenAt         DateTime?       @map("hidden_at") @db.Timestamptz(6)
   createdAt        DateTime        @map("created_at") @db.Timestamptz(6)
 
   @@unique([jobId, authorId])

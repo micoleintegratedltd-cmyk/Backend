@@ -126,10 +126,11 @@ export class PrismaMessageRepository implements MessageRepository {
       row.attachmentKey && row.attachmentContentType && row.attachmentSize !== null
         ? { key: row.attachmentKey, contentType: row.attachmentContentType, size: row.attachmentSize }
         : null,
+    removedAt: row.removedAt,
     createdAt: row.createdAt,
   });
 
-  async add(message: Omit<Message, 'id'>): Promise<Message> {
+  async add(message: Omit<Message, 'id' | 'removedAt'>): Promise<Message> {
     const id = newId();
     const client = this.db.client;
     const row = await client.message.create({
@@ -155,6 +156,19 @@ export class PrismaMessageRepository implements MessageRepository {
   async find(messageId: string): Promise<Message | null> {
     const row = await this.db.client.message.findUnique({ where: { id: messageId } });
     return row ? this.toMessage(row) : null;
+  }
+
+  async remove(messageId: string, at: Date): Promise<void> {
+    await this.db.client.message.update({
+      where: { id: messageId },
+      data: {
+        bodyCipher: null,
+        attachmentKey: null,
+        attachmentContentType: null,
+        attachmentSize: null,
+        removedAt: at,
+      },
+    });
   }
 
   async page(

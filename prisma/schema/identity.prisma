@@ -170,6 +170,8 @@ model Session {
 
   @@index([userId])
   @@index([familyId])
+  @@index([createdAt])
+  @@index([deviceHash, createdAt])
   @@map("sessions")
   @@schema("identity")
 }

@@ -82,6 +82,9 @@ export interface SessionRepository {
   revokeAllForUser(userId: string, reason: string, at: Date, keepFamilyId?: string): Promise<void>;
   // The account's latest sign-ins, newest first.
   recentSignIns(userId: string, limit: number): Promise<SignIn[]>;
+  // Non-admin accounts that signed in from the same device since `window`, one group per device, for
+  // devices used since `changedSince`.
+  sharedDevices(changedSince: Date, window: Date): Promise<{ key: string; userIds: string[] }[]>;
 }
 
 export interface AdminNote {

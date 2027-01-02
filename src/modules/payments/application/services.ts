@@ -50,7 +50,7 @@ export function createPaymentsServices(deps: PaymentsDependencies): PaymentsServ
   const ledger = new Ledger(new PrismaLedgerRepository(db), clock);
   const paymentRepo = new PrismaPaymentRepository(db);
   const payoutRepo = new PrismaPayoutRepository(db, crypto.cipher);
-  const bankAccounts = new PrismaBankAccountRepository(db, crypto.cipher);
+  const bankAccounts = new PrismaBankAccountRepository(db, crypto.cipher, crypto.blindIndex);
   const payouts = new PayoutService({
     db,
     payouts: payoutRepo,

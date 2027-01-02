@@ -34,15 +34,17 @@ model Conversation {
 // One message. The text is encrypted and tied to the message's row. Phone numbers, emails and WhatsApp links
 // are hidden before it's saved, so deals stay on AskMico.
 model Message {
-  id                    String   @id @db.Uuid
-  conversationId        String   @map("conversation_id") @db.Uuid
-  senderId              String   @map("sender_id") @db.Uuid
-  bodyCipher            Bytes?   @map("body_cipher")
-  contactsHidden        Boolean  @default(false) @map("contacts_hidden")
-  attachmentKey         String?  @map("attachment_key")
-  attachmentContentType String?  @map("attachment_content_type")
-  attachmentSize        Int?     @map("attachment_size")
-  createdAt             DateTime @map("created_at") @db.Timestamptz(6)
+  id                    String    @id @db.Uuid
+  conversationId        String    @map("conversation_id") @db.Uuid
+  senderId              String    @map("sender_id") @db.Uuid
+  bodyCipher            Bytes?    @map("body_cipher")
+  contactsHidden        Boolean   @default(false) @map("contacts_hidden")
+  attachmentKey         String?   @map("attachment_key")
+  attachmentContentType String?   @map("attachment_content_type")
+  attachmentSize        Int?      @map("attachment_size")
+  // Set when AskMico removed it after a report; the text and attachment are gone.
+  removedAt             DateTime? @map("removed_at") @db.Timestamptz(6)
+  createdAt             DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@index([conversationId, createdAt])
   @@map("messages")

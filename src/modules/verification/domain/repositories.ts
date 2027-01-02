@@ -61,6 +61,11 @@ export interface CaseRepository {
     evidence: Pick<CaseEvidence, 'key' | 'contentType' | 'size' | 'label'>,
   ): Promise<CaseEvidence>;
   removeEvidence(caseId: string, evidenceId: string): Promise<CaseEvidence | null>;
+
+  // ID number fingerprints (as hex) on cases changed since the given time, or on all cases.
+  idNumberKeys(since: Date | null): Promise<string[]>;
+  // Whose cases carry each of these fingerprints.
+  idNumberHolders(keys: string[]): Promise<{ key: string; userId: string }[]>;
 }
 
 export interface OfficerRepository {

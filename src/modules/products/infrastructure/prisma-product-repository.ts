@@ -158,6 +158,13 @@ export class PrismaProductRepository implements ProductRepository {
     });
   }
 
+  async removeRating(id: string, rating: number): Promise<void> {
+    await this.db.client.product.update({
+      where: { id },
+      data: { ratingSum: { decrement: rating }, ratingCount: { decrement: 1 } },
+    });
+  }
+
   async findMany(ids: string[]): Promise<Product[]> {
     if (ids.length === 0) return [];
     const rows = await this.db.client.product.findMany({ where: { id: { in: ids } }, include: WITH_IMAGES });

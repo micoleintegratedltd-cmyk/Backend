@@ -282,7 +282,9 @@ export function adminOrderRoutes(services: OrdersServices, guards: AuthGuards): 
 // /shop/reviews: what customers said about a product or a store.
 export function reviewRoutes(services: OrdersServices): Router {
   const router = Router();
-  const view = (review: { rating: number; comment: string | null; createdAt: Date }) => ({
+  const view = (review: { id: string; rating: number; comment: string | null; createdAt: Date }) => ({
+    // Send it with kind product_review or store_review to report the review.
+    id: review.id,
     rating: review.rating,
     comment: review.comment,
     createdAt: review.createdAt,

@@ -32,6 +32,7 @@ import {
 import { createProjectsModule, type ProjectsModule } from './modules/projects/index.js';
 import { createReviewsModule, type ReviewsModule } from './modules/reviews/index.js';
 import { createUsersModule, type UsersModule } from './modules/users/index.js';
+import { createTrustModule, type TrustModule } from './modules/trust/index.js';
 import { createVerificationModule, type VerificationModule } from './modules/verification/index.js';
 import { createSubscriptionsModule, type SubscriptionsModule } from './modules/subscriptions/index.js';
 import { createInsightsModule, type InsightsModule } from './modules/insights/index.js';
@@ -112,6 +113,7 @@ export interface Container {
   notifications: NotificationsModule;
   audit: AuditModule;
   users: UsersModule;
+  trust: TrustModule;
   routes: RouteMount[];
   // Background work that runs on a timer: sending payouts and refunds, and releasing escrow when the
   // customer doesn't respond in time.
@@ -465,6 +467,27 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     artisans: artisans.api,
   });
 
+  const trust = createTrustModule({
+    db,
+    crypto,
+    clock,
+    events,
+    rateLimiter,
+    decisions,
+    guards: identity.guards,
+    identity: identity.api,
+    artisans: artisans.api,
+    businesses: businesses.api,
+    products: products.api,
+    messaging: messaging.api,
+    reviews: reviews.api,
+    orders: orders.api,
+    payments: payments.api,
+    verification: verification.api,
+    jobs: jobs.api,
+    disputes: disputes.api,
+  });
+
   return {
     config,
     logger,
@@ -496,6 +519,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     notifications,
     audit,
     users,
+    trust,
     routes: [
       ...payments.routes,
       // Before the artisan profile routes, which only let artisans through: businesses read their requests
@@ -521,6 +545,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       ...notifications.routes,
       ...audit.routes,
       ...users.routes,
+      ...trust.routes,
       { path: '/config', router: publicConfigRoutes(config, payments.api, push !== null) },
       { path: '/docs', router: apiDocsRoutes() },
     ],
@@ -533,6 +558,7 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
       await subscriptions.sweep();
       await agencies.sweep();
       await orders.sweep();
+      await trust.sweep();
     },
     shutdown: async () => {
       await live.stop();

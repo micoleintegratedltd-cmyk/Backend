@@ -36,6 +36,8 @@ export interface Message {
   body: string | null;
   contactsHidden: boolean;
   attachment: Attachment | null;
+  // Set when AskMico removed the message after a report.
+  removedAt: Date | null;
   createdAt: Date;
 }
 

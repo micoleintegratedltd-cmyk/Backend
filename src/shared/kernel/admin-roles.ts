@@ -28,6 +28,8 @@ export const ADMIN_AREAS = {
   payments: ['finance'],
   // The support desk and ratings of AskMico.
   support: ['support'],
+  // Reports from users and fraud alerts: the trust and safety queue.
+  trust: ['operations', 'disputes'],
   // The signed record of every admin decision.
   decisions: [],
 } as const satisfies Record<string, readonly AdminRole[]>;

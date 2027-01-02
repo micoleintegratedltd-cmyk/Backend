@@ -1,0 +1,115 @@
+// What a report is about.
+enum ReportTargetType {
+  message
+  // A customer's or provider's review after a job.
+  review
+  product_review
+  store_review
+  // An artisan's or business's public profile.
+  provider
+  business_service
+  product
+  account
+
+  @@schema("trust")
+}
+
+enum ReportReason {
+  spam
+  scam
+  abusive
+  fake_or_misleading
+  // Asked to pay outside AskMico.
+  off_platform_payment
+  no_show
+  other
+
+  @@schema("trust")
+}
+
+enum TrustCaseKind {
+  // Raised by people reporting something.
+  report
+  // Raised by the system when accounts share something they shouldn't.
+  fraud_alert
+
+  @@schema("trust")
+}
+
+// What a fraud alert found.
+enum FraudSignal {
+  same_bank_account
+  same_id_number
+  same_device
+  // Three or more reports about one account within 7 days.
+  many_reports
+
+  @@schema("trust")
+}
+
+enum TrustCaseStatus {
+  open
+  // Flagged: nothing changes for users, and new reports keep coming into the case.
+  watching
+  escalated
+  closed
+
+  @@schema("trust")
+}
+
+// How a closed case ended.
+enum TrustOutcome {
+  dismissed
+  restricted
+  content_removed
+
+  @@schema("trust")
+}
+
+// One thing the trust and safety team looks at: everything reported about one message, review, listing or
+// account, or one fraud alert. Only one case per thing is open at a time.
+model TrustCase {
+  id          String            @id @db.Uuid
+  // Shown as TR-000123 for reports and FA-0123 for fraud alerts.
+  number      Int               @unique @default(autoincrement())
+  kind        TrustCaseKind
+  targetType  ReportTargetType? @map("target_type")
+  targetId    String?           @map("target_id") @db.Uuid
+  // Whose message, review, listing or account it is.
+  ownerId     String?           @map("owner_id") @db.Uuid
+  signal      FraudSignal?
+  // The keyed hash the accounts share, so the same match raises one alert.
+  signalKey   String?           @map("signal_key")
+  // The accounts a fraud alert is about.
+  accountIds  String[]          @default([]) @map("account_ids") @db.Uuid
+  status      TrustCaseStatus   @default(open)
+  outcome     TrustOutcome?
+  escalatedAt DateTime?         @map("escalated_at") @db.Timestamptz(6)
+  closedAt    DateTime?         @map("closed_at") @db.Timestamptz(6)
+  createdAt   DateTime          @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @map("updated_at") @db.Timestamptz(6)
+  reports     TrustReport[]
+
+  @@unique([targetType, targetId], map: "trust_cases_one_open_per_target", where: raw("(status <> 'closed'::trust.\"TrustCaseStatus\")"))
+  @@unique([signal, signalKey], map: "trust_cases_one_open_per_signal", where: raw("(status <> 'closed'::trust.\"TrustCaseStatus\")"))
+  @@index([status, updatedAt(sort: Desc)])
+  @@index([ownerId, createdAt])
+  @@map("trust_cases")
+  @@schema("trust")
+}
+
+// One person's report. The note is encrypted and tied to the report's row.
+model TrustReport {
+  id         String       @id @db.Uuid
+  caseId     String       @map("case_id") @db.Uuid
+  reporterId String       @map("reporter_id") @db.Uuid
+  reason     ReportReason
+  noteCipher Bytes?       @map("note_cipher")
+  createdAt  DateTime     @map("created_at") @db.Timestamptz(6)
+  trustCase  TrustCase    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, reporterId])
+  @@index([createdAt])
+  @@map("trust_reports")
+  @@schema("trust")
+}

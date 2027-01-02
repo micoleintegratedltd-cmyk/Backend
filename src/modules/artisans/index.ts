@@ -74,6 +74,10 @@ export interface ArtisansApi {
     decision: 'approved' | 'rejected',
     reason: string | null,
   ): Promise<void>;
+  // NIN fingerprints from identity checks sent since the given time (all of them for null), and who used
+  // each one. They match the verification centre's ID number fingerprints.
+  idNumberKeys(since: Date | null): Promise<string[]>;
+  idNumberHolders(keys: string[]): Promise<{ key: string; userId: string }[]>;
 }
 
 export interface ArtisansModule {
@@ -155,6 +159,8 @@ export function createArtisansModule(deps: ArtisansDependencies & { guards: Auth
     },
     portfolio: async (userId) =>
       (await services.profiles.listPortfolio(userId)).map(({ id, key, caption }) => ({ id, key, caption })),
+    idNumberKeys: (since) => services.kyc.ninKeys(since),
+    idNumberHolders: (keys) => services.kyc.ninHolders(keys),
   };
 
   return {

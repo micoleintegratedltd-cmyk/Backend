@@ -41,6 +41,8 @@ export interface VendorsApi {
   storeName(ownerId: string): Promise<string | null>;
   // Adds a customer's star rating from a review.
   addRating(ownerId: string, rating: number): Promise<void>;
+  // Takes back a rating whose review AskMico hid.
+  removeRating(ownerId: string, rating: number): Promise<void>;
 }
 
 export interface VendorsModule {
@@ -108,6 +110,7 @@ export function createVendorsModule(deps: VendorsDependencies & { guards: AuthGu
     },
     setVerified: (ownerId, verifiedAt) => services.store.setVerified(ownerId, verifiedAt),
     addRating: (ownerId, rating) => services.vendors.addRating(ownerId, rating),
+    removeRating: (ownerId, rating) => services.vendors.removeRating(ownerId, rating),
     storeName: async (ownerId) => (await services.vendors.find(ownerId))?.name ?? null,
   };
   return { api, routes: [{ path: '/vendors/me', router: storeRoutes(services, deps.guards) }] };

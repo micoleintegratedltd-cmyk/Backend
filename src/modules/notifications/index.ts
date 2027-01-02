@@ -14,6 +14,7 @@ import { Notifier, type NotifierDeps } from './application/notifier.js';
 import type { PushSender } from './application/ports.js';
 import { PushDelivery } from './application/push-delivery.js';
 import { subscribeNotifications } from './application/subscriptions.js';
+import { subscribeTrustNotices } from './application/trust-notices.js';
 import { deviceRoutes } from './http/device-routes.js';
 import { notificationRoutes } from './http/routes.js';
 import { PrismaNotificationRepository } from './infrastructure/prisma-notification-repository.js';
@@ -50,6 +51,7 @@ export function createNotificationsModule(deps: {
   const push = deps.push ? new PushDelivery(devices, deps.push, deps.logger) : null;
   const notifier = new Notifier({ ...deps, notifications, push });
   subscribeNotifications({ events: deps.events, notifier, identity: deps.identity, jobs: deps.jobs });
+  subscribeTrustNotices({ events: deps.events, notifier, identity: deps.identity });
   connectNotificationsToLive(deps.live, notifications);
   deps.events.subscribe('identity.user_deleted', async ({ userId }) => {
     await notifications.deleteForUser(userId);

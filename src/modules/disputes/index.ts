@@ -17,8 +17,14 @@ import './domain/events.js';
 
 export { CASE_UPLOAD } from './application/case-service.js';
 
+export interface DisputesApi {
+  // Disputes and extra-money reports not yet closed where the user is the customer or the provider.
+  openCountFor(userId: string): Promise<number>;
+}
+
 export interface DisputesModule {
   routes: RouteMount[];
+  api: DisputesApi;
   // Hands disputes to AskMico once the artisan's time to respond has run out. Runs on a timer.
   sweep(): Promise<void>;
 }
@@ -47,6 +53,7 @@ export function createDisputesModule(deps: {
     jobs: deps.jobs,
   };
   return {
+    api: { openCountFor: (userId) => cases.openCountFor(userId) },
     sweep: () => service.sweep(),
     routes: [
       {

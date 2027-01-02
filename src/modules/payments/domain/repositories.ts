@@ -118,6 +118,8 @@ export interface CardRefundRepository {
 export interface BankAccountRepository {
   find(userId: string): Promise<BankAccount | null>;
   save(account: BankAccount): Promise<BankAccount>;
+  // Users who saved the same bank account, one group per account.
+  shared(): Promise<{ key: string; userIds: string[] }[]>;
 }
 
 export interface FeeRateRepository {

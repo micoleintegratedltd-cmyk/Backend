@@ -33,6 +33,7 @@ export interface ProductRepository {
   addImage(id: string, key: string): Promise<ProductImage>;
   findMany(ids: string[]): Promise<Product[]>;
   addRating(id: string, rating: number): Promise<void>;
+  removeRating(id: string, rating: number): Promise<void>;
   // Takes stock for an order, but only if enough is on sale. Returns the product after, or null if not.
   take(id: string, quantity: number): Promise<Product | null>;
   // Puts stock back from an order that didn't go ahead.

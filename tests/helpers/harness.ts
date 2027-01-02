@@ -39,6 +39,7 @@ const APP_SCHEMAS = [
   'vendors',
   'products',
   'orders',
+  'trust',
 ];
 
 export interface Harness {

@@ -1,7 +1,7 @@
 import type { Database } from '../../../shared/database/index.js';
 import { newId, updatedBefore, type PageCursor } from '../../../shared/kernel/index.js';
 import type { Job as JobRow } from '../../../generated/prisma/client.js';
-import type { Job, JobStatus, TeamMember } from '../domain/job.js';
+import { ACTIVE_STATUSES, type Job, type JobStatus, type TeamMember } from '../domain/job.js';
 import type { JobChanges, JobRepository, NewJob, ProviderJobStats } from '../domain/repositories.js';
 import type { JobActivity } from '../domain/work.js';
 import { big, json, kobo } from './prisma-values.js';
@@ -45,6 +45,14 @@ export class PrismaJobRepository implements JobRepository {
       quotesWon: row?.quotes_won ?? 0,
       jobsCompleted: row?.jobs_completed ?? 0,
     };
+  }
+
+  async bookingCounts(userId: string): Promise<{ total: number; active: number }> {
+    const mine = { OR: [{ customerId: userId }, { providerId: userId }] };
+    // One after the other, since this can run inside other modules' transactions.
+    const total = await this.db.client.job.count({ where: mine });
+    const active = await this.db.client.job.count({ where: { ...mine, status: { in: ACTIVE_STATUSES } } });
+    return { total, active };
   }
 
   async create(job: NewJob, at: Date): Promise<Job> {

@@ -47,6 +47,8 @@ export interface JobRepository {
   create(job: NewJob, at: Date): Promise<Job>;
   // First quotes the provider sent since the date, how many customers accepted, and jobs finished since then.
   providerStats(providerId: string, since: Date): Promise<ProviderJobStats>;
+  // Jobs the user is on as customer or provider, and how many are still going.
+  bookingCounts(userId: string): Promise<{ total: number; active: number }>;
   // The agency staff on the job, as the customer sees them.
   setTeam(jobId: string, team: TeamMember[]): Promise<void>;
   find(jobId: string): Promise<Job | null>;

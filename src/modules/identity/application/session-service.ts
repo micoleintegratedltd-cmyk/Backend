@@ -88,6 +88,10 @@ export class SessionService {
     return this.sessions.recentSignIns(userId, limit);
   }
 
+  sharedDevices(changedSince: Date, window: Date) {
+    return this.sessions.sharedDevices(changedSince, window);
+  }
+
   // Trades a refresh token for a new token pair. If someone reuses a refresh token that was already traded,
   // the whole chain is revoked, since that points to theft.
   async refresh(refreshToken: string, meta: RequestMeta): Promise<IssuedSession & { userId: string }> {

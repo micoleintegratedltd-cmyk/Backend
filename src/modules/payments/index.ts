@@ -92,6 +92,9 @@ export interface PaymentsApi {
   // Money still held in escrow across these jobs.
   escrowTotal(jobIds: string[]): Promise<Kobo>;
   hasBankAccount(userId: string): Promise<boolean>;
+  // Users who saved the same bank account, one group per account. The key stands for the account without
+  // showing it.
+  sharedBankAccounts(): Promise<{ key: string; userIds: string[] }[]>;
   // Whether customers can pay right now, which needs Payaza to be set up.
   checkoutAvailable(): boolean;
 }
@@ -153,6 +156,7 @@ export function createPaymentsModule(deps: PaymentsDependencies & { guards: Auth
     releasedByJob: (providerId, range) => services.ledger.repository.releasedByJob(providerId, range),
     escrowTotal: (jobIds) => services.ledger.repository.escrowTotal(jobIds),
     hasBankAccount: async (userId) => (await services.banking.get(userId)) !== null,
+    sharedBankAccounts: () => services.banking.shared(),
     checkoutAvailable: () => services.payments.checkoutAvailable,
   };
 

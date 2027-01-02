@@ -26,6 +26,7 @@ const toReview = (row: ReviewRow): Review => ({
   photoKeys: row.photoKeys,
   voiceNoteKey: row.voiceNoteKey,
   voiceNoteSeconds: row.voiceNoteSeconds,
+  hiddenAt: row.hiddenAt,
   createdAt: row.createdAt,
 });
 
@@ -34,7 +35,7 @@ const round = (value: number | null) => Math.round((value ?? 0) * 10) / 10;
 export class PrismaReviewRepository implements ReviewRepository {
   constructor(private readonly db: Database) {}
 
-  async create(review: Omit<Review, 'id'>): Promise<Review> {
+  async create(review: Omit<Review, 'id' | 'hiddenAt'>): Promise<Review> {
     const { aspects, ...rest } = review;
     try {
       const row = await this.db.client.review.create({ data: { ...rest, ...aspects, id: newId() } });
@@ -51,6 +52,15 @@ export class PrismaReviewRepository implements ReviewRepository {
     return row ? toReview(row) : null;
   }
 
+  async findById(id: string): Promise<Review | null> {
+    const row = await this.db.client.review.findUnique({ where: { id } });
+    return row ? toReview(row) : null;
+  }
+
+  async hide(id: string, at: Date): Promise<void> {
+    await this.db.client.review.update({ where: { id }, data: { hiddenAt: at } });
+  }
+
   async forJob(jobId: string): Promise<Review[]> {
     const rows = await this.db.client.review.findMany({ where: { jobId }, orderBy: { createdAt: 'asc' } });
     return rows.map(toReview);
@@ -63,7 +73,7 @@ export class PrismaReviewRepository implements ReviewRepository {
     before?: Date,
   ): Promise<Review[]> {
     const rows = await this.db.client.review.findMany({
-      where: { subjectId, direction, createdAt: before ? { lt: before } : undefined },
+      where: { subjectId, direction, hiddenAt: null, createdAt: before ? { lt: before } : undefined },
       orderBy: { createdAt: 'desc' },
       take: limit,
     });
@@ -74,7 +84,7 @@ export class PrismaReviewRepository implements ReviewRepository {
     const client = this.db.client;
     const [stats, tags] = await Promise.all([
       client.review.aggregate({
-        where: { subjectId, direction },
+        where: { subjectId, direction, hiddenAt: null },
         _avg: { overall: true, quality: true, punctuality: true, communication: true, value: true },
         _count: { _all: true },
       }),
@@ -82,6 +92,7 @@ export class PrismaReviewRepository implements ReviewRepository {
         SELECT tag, count(*) AS count
         FROM reviews.reviews, unnest(tags) AS tag
         WHERE subject_id = ${subjectId}::uuid AND direction = ${direction}::reviews."ReviewDirection"
+          AND hidden_at IS NULL
         GROUP BY tag ORDER BY count DESC, tag`,
     ]);
     const avg = stats._avg;

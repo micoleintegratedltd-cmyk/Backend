@@ -19,3 +19,8 @@ export function ageOn(dateOfBirth: string, now: Date): number {
   if (beforeBirthday) age -= 1;
   return age;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The same moment a number of days later, or earlier when days is negative.
+export const addDays = (date: Date, days: number): Date => new Date(date.getTime() + days * DAY_MS);

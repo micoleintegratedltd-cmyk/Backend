@@ -1,4 +1,9 @@
-import { fieldContext, type FieldCipher } from '../../../shared/crypto/index.js';
+import {
+  fieldContext,
+  idNumberKey,
+  type BlindIndex,
+  type FieldCipher,
+} from '../../../shared/crypto/index.js';
 import type { Database } from '../../../shared/database/index.js';
 import { newId, updatedBefore } from '../../../shared/kernel/index.js';
 import type {
@@ -54,6 +59,7 @@ export class PrismaCaseRepository implements CaseRepository {
   constructor(
     private readonly db: Database,
     private readonly cipher: FieldCipher,
+    private readonly blindIndex: BlindIndex,
   ) {}
 
   async create(subjectType: SubjectType, subjectId: string, status: CaseStatus): Promise<VerificationCase> {
@@ -105,9 +111,46 @@ export class PrismaCaseRepository implements CaseRepository {
         details ? JSON.stringify(details) : null,
         fieldContext(DETAILS, id),
       );
+      data.idNumberKey = details ? idNumberKey(this.blindIndex, details.idType, details.idNumber) : null;
     }
     if (notes !== undefined) data.notesCipher = this.cipher.encryptNullable(notes, fieldContext(NOTES, id));
     return this.toCase(await this.db.client.verificationCase.update({ where: { id }, data }));
+  }
+
+  async idNumberKeys(since: Date | null): Promise<string[]> {
+    const client = this.db.client;
+    // Details saved before fingerprints existed get theirs, without counting as a change to the case.
+    const missing = await client.verificationCase.findMany({
+      where: { idNumberKey: null, detailsCipher: { not: null } },
+      take: 500,
+    });
+    for (const row of missing) {
+      const details = this.toCase(row).details;
+      if (!details) continue;
+      await client.verificationCase.update({
+        where: { id: row.id },
+        data: {
+          idNumberKey: idNumberKey(this.blindIndex, details.idType, details.idNumber),
+          updatedAt: row.updatedAt,
+        },
+      });
+    }
+    const rows = await client.verificationCase.findMany({
+      where: { idNumberKey: { not: null }, ...(since ? { updatedAt: { gte: since } } : {}) },
+      select: { idNumberKey: true },
+      distinct: ['idNumberKey'],
+    });
+    return rows.map((row) => Buffer.from(row.idNumberKey!).toString('hex'));
+  }
+
+  async idNumberHolders(keys: string[]): Promise<{ key: string; userId: string }[]> {
+    if (keys.length === 0) return [];
+    const rows = await this.db.client.verificationCase.findMany({
+      where: { idNumberKey: { in: keys.map((key) => Buffer.from(key, 'hex')) } },
+      select: { idNumberKey: true, subjectId: true },
+      distinct: ['idNumberKey', 'subjectId'],
+    });
+    return rows.map((row) => ({ key: Buffer.from(row.idNumberKey!).toString('hex'), userId: row.subjectId }));
   }
 
   async list(filter: CaseFilter): Promise<VerificationCase[]> {

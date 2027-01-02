@@ -95,7 +95,8 @@ model ArtisanVerification {
   @@schema("artisans")
 }
 
-// One identity check sent to Smile ID (NIN plus selfie). We never keep the NIN itself, just a masked version.
+// One identity check sent to Smile ID (NIN plus selfie). We never keep the NIN itself, just a masked version
+// and a keyed fingerprint that shows when two accounts used the same NIN.
 model KycCheck {
   id            String    @id @db.Uuid
   userId        String    @map("user_id") @db.Uuid
@@ -104,10 +105,12 @@ model KycCheck {
   reason        String?
   message       String?
   ninMaskCipher Bytes     @map("nin_mask_cipher")
+  ninKey        Bytes?    @map("nin_key")
   submittedAt   DateTime  @map("submitted_at") @db.Timestamptz(6)
   completedAt   DateTime? @map("completed_at") @db.Timestamptz(6)
 
   @@index([userId, submittedAt(sort: Desc)])
+  @@index([ninKey])
   @@map("kyc_checks")
   @@schema("artisans")
 }

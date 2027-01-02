@@ -121,10 +121,13 @@ model BankAccount {
   accountNumberCipher Bytes    @map("account_number_cipher")
   accountNameCipher   Bytes    @map("account_name_cipher")
   lastFour            String   @map("last_four")
+  // A keyed fingerprint of the bank and account number, to spot one account saved on several users.
+  accountKey          Bytes?   @map("account_key")
   verifiedAt          DateTime @map("verified_at") @db.Timestamptz(6)
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  @@index([accountKey])
   @@map("bank_accounts")
   @@schema("payments")
 }

@@ -28,6 +28,8 @@ export async function toMessageView(
     mine,
     body: message.body,
     contactsHidden: message.contactsHidden,
+    // AskMico removed it after a report; show "This message was removed".
+    removed: message.removedAt !== null,
     // Set when someone from the agency's team sent it, rather than the agency owner.
     staff: staffNames.has(message.senderId) ? { firstName: staffNames.get(message.senderId)! } : null,
     attachment: message.attachment
