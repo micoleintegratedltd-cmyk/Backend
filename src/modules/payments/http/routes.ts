@@ -29,6 +29,7 @@ export function paymentRoutes(services: PaymentsServices, guards: AuthGuards): R
     res.json({ data: view(await payments.get(id, currentAuth(req).userId)) });
   });
 
+  // Opens Payaza's payment page. The payer needs a verified phone first, or this answers phone_required.
   router.post('/:id/checkout', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
     res.json({ data: await payments.startCheckout(id, currentAuth(req).userId) });

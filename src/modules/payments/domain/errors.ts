@@ -18,6 +18,9 @@ export const paymentNotYours = () => new ForbiddenError('payment_not_yours', 'Th
 export const paymentClosed = () =>
   new ConflictError('payment_closed', 'This payment is already paid or no longer needed.');
 
+export const phoneRequired = () =>
+  new ForbiddenError('phone_required', 'Verify your phone number before you pay. It takes about a minute.');
+
 export const gatewayOff = () =>
   new ServiceUnavailableError(
     'payments_unavailable',

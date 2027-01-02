@@ -1,4 +1,4 @@
-import type { Decision } from './case.js';
+import type { Decision, SubjectType } from './case.js';
 
 declare module '../../../shared/events/event-bus.js' {
   interface EventMap {
@@ -6,6 +6,7 @@ declare module '../../../shared/events/event-bus.js' {
     'verification.activity': {
       caseId: string;
       subjectId: string;
+      subjectType: SubjectType;
       officerId: string | null;
       type:
         | 'documents_need_replacing'

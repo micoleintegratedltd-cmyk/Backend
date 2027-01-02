@@ -239,6 +239,7 @@ export class TriageService {
     return this.deps.events.publish('verification.activity', {
       caseId: verification.id,
       subjectId: verification.subjectId,
+      subjectType: verification.subjectType,
       officerId: verification.officerId,
       type,
       note,

@@ -70,6 +70,11 @@ describe('artisan verification cases', () => {
       .expect(200);
     expect((await application(auth)).body.data.status).toBe('approved');
     expect((await verificationNotices(auth)).map((notice) => notice.type)).toEqual(['verification_approved']);
+    // One email about it: the application's own, not a second one from the case.
+    const decisionMails = h.mailer.sent
+      .filter((mail) => mail.to === artisan.email && /approved/.test(mail.tag ?? ''))
+      .map((mail) => mail.tag);
+    expect(decisionMails).toEqual(['artisan_approved']);
 
     // The old review screen can't decide it a second time.
     await h.http

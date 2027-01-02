@@ -174,8 +174,8 @@ export function subscribeNotifications(deps: {
   events.subscribe('verification.activity', (event) =>
     notifier.later(() => {
       const data = { caseId: event.caseId };
-      const provider = (type: string, title: string, body: string) =>
-        draft(event.subjectId, 'provider', type, title, body, data, ['email']);
+      const provider = (type: string, title: string, body: string, channels: Channel[] = ['email']) =>
+        draft(event.subjectId, 'provider', type, title, body, data, channels);
       const officer = (type: string, title: string, body: string) =>
         event.officerId ? [draft(event.officerId, 'provider', type, title, body, data)] : [];
       switch (event.type) {
@@ -217,11 +217,15 @@ export function subscribeNotifications(deps: {
             suspended: 'Your account is suspended',
           } as const;
           const decision = event.decision ?? 'review_required';
+          // Artisans already get an email and a text with the reason from their application, so they only
+          // need this one in the app. That email doesn't cover a suspension, so that one still goes out.
+          const emailed = event.subjectType !== 'artisan' || decision === 'suspended';
           return [
             provider(
               `verification_${decision}`,
               titles[decision],
               event.note ?? 'Open your verification centre.',
+              emailed ? ['email'] : [],
             ),
             ...officer(
               'case_outcome',

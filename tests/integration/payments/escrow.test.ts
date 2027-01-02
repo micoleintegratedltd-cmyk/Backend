@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../../helpers/harness.js';
-import { bearer, signInAdmin, signUpVerified, type SignedInUser } from '../../helpers/identity.js';
+import {
+  bearer,
+  signInAdmin,
+  signUpVerified,
+  verifyPhone,
+  type SignedInUser,
+} from '../../helpers/identity.js';
 import { addBankAccount, payByCheckout, payazaWebhook } from '../../helpers/payments.js';
 
 describe('escrow payments', () => {
@@ -16,6 +22,7 @@ describe('escrow payments', () => {
   beforeEach(async () => {
     await h.reset();
     customer = await signUpVerified(h, { fullName: 'Amaka Eze' });
+    await verifyPhone(h, customer);
     provider = await signUpVerified(h, { role: 'artisan', fullName: 'Seun Badmus' });
     jobId = randomUUID();
   });

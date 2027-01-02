@@ -72,6 +72,7 @@ export class DecisionService {
     await this.deps.events.publish('verification.activity', {
       caseId,
       subjectId: updated.subjectId,
+      subjectType: updated.subjectType,
       officerId: updated.officerId,
       type: 'decided',
       decision,
@@ -126,6 +127,7 @@ export class DecisionService {
       await this.deps.events.publish('verification.activity', {
         caseId: decided.id,
         subjectId: userId,
+        subjectType: decided.subjectType,
         officerId: decided.officerId,
         type: 'decided',
         decision,
@@ -160,6 +162,7 @@ export class DecisionService {
       await this.deps.events.publish('verification.activity', {
         caseId: reopened.id,
         subjectId: ownerId,
+        subjectType: reopened.subjectType,
         officerId: null,
         type: 'decided',
         decision: 'review_required',
@@ -227,6 +230,7 @@ export class DecisionService {
     await this.deps.events.publish('verification.activity', {
       caseId,
       subjectId: paused.subjectId,
+      subjectType: paused.subjectType,
       officerId: paused.officerId,
       type: 'rework_expired',
     });

@@ -3,7 +3,13 @@ import type { EventBus } from '../../../shared/events/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import { NotFoundError, type Clock, type Kobo, type PageCursor } from '../../../shared/kernel/index.js';
 import type { IdentityApi } from '../../identity/index.js';
-import { gatewayOff, invalidWebhookSignature, paymentClosed, paymentNotYours } from '../domain/errors.js';
+import {
+  gatewayOff,
+  invalidWebhookSignature,
+  paymentClosed,
+  paymentNotYours,
+  phoneRequired,
+} from '../domain/errors.js';
 import { accounts } from '../domain/ledger.js';
 import {
   isOpen,
@@ -159,13 +165,10 @@ export class PaymentService {
     if (!gateway) throw gatewayOff();
     const payment = await this.payable(paymentId, payerId);
     const payer = await identity.getUser(payerId);
-    const [firstName = '', ...rest] = (payer?.fullName ?? '').split(' ');
-    const customer = {
-      email: payer?.email ?? null,
-      firstName,
-      lastName: rest.join(' '),
-      phone: payer?.phone ?? null,
-    };
+    // The payer's phone goes to Payaza with the payment, so it has to be one they have verified.
+    if (!payer?.phone || !payer.phoneVerified) throw phoneRequired();
+    const [firstName = '', ...rest] = payer.fullName.split(' ');
+    const customer = { email: payer.email, firstName, lastName: rest.join(' '), phone: payer.phone };
     const returnUrl = `${this.deps.appUrl.replace(/\/$/, '')}/payments/${payment.id}`;
     return {
       ...gateway.checkout({

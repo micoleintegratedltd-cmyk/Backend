@@ -154,6 +154,7 @@ export class ApplicantService {
     await events.publish('verification.activity', {
       caseId: updated.id,
       subjectId: updated.subjectId,
+      subjectType: updated.subjectType,
       officerId: updated.officerId,
       type,
       note,

@@ -7,6 +7,7 @@ import {
   refreshSession,
   signInAdmin,
   signUpVerified,
+  verifyPhone,
   type SignedInUser,
 } from '../../helpers/identity.js';
 import { NEAR } from '../../helpers/marketplace.js';
@@ -91,6 +92,19 @@ describe('premium plans', () => {
       .set(bearer(owner.accessToken))
       .send({ plan: 'free', interval: 'monthly' })
       .expect(422);
+  });
+
+  it('asks the owner to verify a phone before opening the payment page', async () => {
+    const { owner } = await verifiedBusiness(h, admin, { phone: null });
+    const invoice = await checkout(h, owner, 'premium');
+    const open = () =>
+      h.http.post(`/api/v1/payments/${invoice.paymentId}/checkout`).set(bearer(owner.accessToken));
+    const refused = await open().expect(403);
+    expect(refused.body.code).toBe('phone_required');
+
+    await verifyPhone(h, owner, '08035550199');
+    const opened = await open().expect(200);
+    expect(opened.body.data.customer.phone).toBe('+2348035550199');
   });
 
   it('switches Premium on when the invoice is paid and puts the business first in search', async () => {

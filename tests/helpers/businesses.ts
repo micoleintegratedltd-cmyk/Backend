@@ -1,8 +1,8 @@
 import { JPEG } from '../doubles/in-memory-object-storage.js';
 import { category } from './artisans.js';
 import type { Harness } from './harness.js';
-import { bearer, signUpVerified, type SignedInUser } from './identity.js';
-import { NEAR } from './marketplace.js';
+import { bearer, signUpVerified, verifyPhone, type SignedInUser } from './identity.js';
+import { NEAR, nextPhone } from './marketplace.js';
 
 export const BUSINESS_DETAILS = {
   name: 'OceanClean Facility Services',
@@ -26,6 +26,8 @@ export interface BusinessSetup {
   name?: string;
   categorySlug?: string;
   startingPrice?: number;
+  // The owner's verified phone; null leaves them without one.
+  phone?: string | null;
 }
 
 // Uploads a photo to one of the business's services, the way the app does, and returns the photo.
@@ -79,6 +81,7 @@ export async function liveBusiness(h: Harness, setup: BusinessSetup = {}) {
     role: setup.role ?? 'sme',
     fullName: setup.fullName ?? 'Bisi Adeyemi',
   });
+  if (setup.phone !== null) await verifyPhone(h, owner, setup.phone ?? nextPhone());
   const trade = await category(h, setup.categorySlug ?? 'plumbing');
   await h.http
     .patch('/api/v1/businesses/me')
