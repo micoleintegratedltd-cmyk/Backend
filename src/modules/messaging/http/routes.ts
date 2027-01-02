@@ -5,6 +5,8 @@ import type { Uploads } from '../../../shared/storage/index.js';
 import type { AuthGuards, IdentityApi } from '../../identity/index.js';
 import type { MessagingService } from '../application/messaging-service.js';
 import type { SupportService } from '../application/support-service.js';
+import type { TicketService } from '../application/ticket-service.js';
+import { toPersonTicketView } from '../application/ticket-views.js';
 import { toConversationView, toMessageView, toSupportView } from '../application/views.js';
 import * as schema from './schemas.js';
 
@@ -13,6 +15,7 @@ import * as schema from './schemas.js';
 // (/api/v1/live); ?after=<id> fetches anything missed while it was down.
 export function conversationRoutes(
   service: MessagingService,
+  tickets: TicketService,
   deps: { guards: AuthGuards; uploads: Uploads; identity: IdentityApi },
 ): Router {
   const router = Router();
@@ -50,12 +53,17 @@ export function conversationRoutes(
     res.json({ data: await toConversationView(identity, item!, auth.userId) });
   });
 
-  // The person's chat with the AskMico team, started the first time.
+  // The person's chat with the AskMico team, started the first time. A subject, or a booking or order the
+  // question is about, starts a ticket (or updates the open one); otherwise the first message starts it.
   router.post('/support', async (req, res) => {
     const userId = currentAuth(req).userId;
+    const input = schema.openSupportSchema.parse(req.body ?? {});
     const conversation = await service.openSupport(userId);
+    const ticket = await tickets.start(userId, conversation, input);
     const [item] = (await service.list(userId)).filter((entry) => entry.conversation.id === conversation.id);
-    res.json({ data: await toConversationView(identity, item!, userId) });
+    res.json({
+      data: { ...(await toConversationView(identity, item!, userId)), ticket: toPersonTicketView(ticket) },
+    });
   });
 
   router.post('/uploads', async (req, res) => {
@@ -101,6 +109,7 @@ export function conversationRoutes(
 export function supportDeskRoutes(
   service: MessagingService,
   support: SupportService,
+  tickets: TicketService,
   deps: { guards: AuthGuards; uploads: Uploads; identity: IdentityApi },
 ): Router {
   const router = Router();
@@ -128,11 +137,12 @@ export function supportDeskRoutes(
     });
   });
 
+  // alsoEmail sends the reply to the person's email too, if their settings allow email.
   router.post('/conversations/:id/messages', async (req, res) => {
     const { id } = schema.idParam.parse(req.params);
-    const input = schema.sendSchema.parse(req.body);
+    const { alsoEmail, ...input } = schema.deskSendSchema.parse(req.body);
     const adminId = currentAuth(req).userId;
-    const message = await service.send(adminId, id, input, 'support_desk');
+    const message = await service.send(adminId, id, input, 'support_desk', { emailCopy: alsoEmail });
     const chat = (await service.messageFor(adminId, id, message.id))!;
     res.status(201).json({ data: await toMessageView(uploads, chat, adminId, message) });
   });

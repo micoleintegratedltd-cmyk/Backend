@@ -7,6 +7,8 @@ import type { Live } from '../../shared/live/index.js';
 import type { Uploads } from '../../shared/storage/index.js';
 import type { AgenciesApi } from '../agencies/index.js';
 import type { AuthGuards, IdentityApi } from '../identity/index.js';
+import type { JobsApi } from '../jobs/index.js';
+import type { OrdersApi } from '../orders/index.js';
 import type { ProjectsApi } from '../projects/index.js';
 import type { VendorsApi } from '../vendors/index.js';
 import { ChatMembers } from './application/chat-members.js';
@@ -14,7 +16,10 @@ import { connectMessagingToLive } from './application/live-updates.js';
 import { MessagingService, type MessagingDeps } from './application/messaging-service.js';
 import { MessageModeration, type ReportedMessage } from './application/moderation.js';
 import { SupportService } from './application/support-service.js';
+import { TicketService } from './application/ticket-service.js';
 import { conversationRoutes, supportDeskRoutes } from './http/routes.js';
+import { ticketDeskRoutes } from './http/ticket-routes.js';
+import { PrismaTicketRepository } from './infrastructure/prisma-ticket-repository.js';
 import {
   PrismaConversationRepository,
   PrismaMessageRepository,
@@ -52,17 +57,25 @@ export function createMessagingModule(deps: {
   projects: ProjectsApi;
   vendors: VendorsApi;
   agencies: AgenciesApi;
+  jobs: Pick<JobsApi, 'get' | 'bookingCounts'>;
+  orders: Pick<OrdersApi, 'describeOrder'>;
   rateLimiter: MessagingDeps['rateLimiter'];
 }): MessagingModule {
   const conversations = new PrismaConversationRepository(deps.db);
   const messages = new PrismaMessageRepository(deps.db, deps.crypto.cipher);
+  const tickets = new TicketService({
+    ...deps,
+    conversations,
+    tickets: new PrismaTicketRepository(deps.db, deps.crypto.cipher),
+  });
   const service = new MessagingService({
     ...deps,
     conversations,
     messages,
+    tickets,
     members: new ChatMembers({ agencies: deps.agencies, identity: deps.identity }),
   });
-  const support = new SupportService({ conversations, messages, identity: deps.identity, clock: deps.clock });
+  const support = new SupportService({ ...deps, conversations, messages, tickets });
   connectMessagingToLive({ ...deps, service, support });
   const moderation = new MessageModeration({ service, messages, uploads: deps.uploads, clock: deps.clock });
   return {
@@ -72,8 +85,9 @@ export function createMessagingModule(deps: {
       removeMessage: (messageId) => moderation.remove(messageId),
     },
     routes: [
-      { path: '/conversations', router: conversationRoutes(service, deps) },
-      { path: '/admin/support', router: supportDeskRoutes(service, support, deps) },
+      { path: '/conversations', router: conversationRoutes(service, tickets, deps) },
+      { path: '/admin/support/tickets', router: ticketDeskRoutes(tickets, { ...deps, conversations }) },
+      { path: '/admin/support', router: supportDeskRoutes(service, support, tickets, deps) },
     ],
   };
 }

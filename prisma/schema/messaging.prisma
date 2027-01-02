@@ -50,3 +50,54 @@ model Message {
   @@map("messages")
   @@schema("messaging")
 }
+
+enum TicketPriority {
+  low
+  normal
+  high
+  urgent
+
+  @@schema("messaging")
+}
+
+enum TicketStatus {
+  // Waiting for the support team.
+  open
+  // The team answered and is waiting for the person.
+  waiting
+  closed
+
+  @@schema("messaging")
+}
+
+// One support request. A person's support chat holds their tickets one after another: writing in when no
+// ticket is open starts a new one, and marking the chat sorted closes it.
+model SupportTicket {
+  id               String         @id @db.Uuid
+  // Shown as ST-000123.
+  number           Int            @unique @default(autoincrement())
+  conversationId   String         @map("conversation_id") @db.Uuid
+  userId           String         @map("user_id") @db.Uuid
+  subject          String
+  // The booking or shop order the ticket is about, if any.
+  jobId            String?        @map("job_id") @db.Uuid
+  orderId          String?        @map("order_id") @db.Uuid
+  priority         TicketPriority @default(normal)
+  status           TicketStatus   @default(open)
+  ownerId          String?        @map("owner_id") @db.Uuid
+  // When the person's unanswered message came in, and when the team should answer by.
+  awaitingSince    DateTime?      @map("awaiting_since") @db.Timestamptz(6)
+  replyBy          DateTime?      @map("reply_by") @db.Timestamptz(6)
+  escalatedAt      DateTime?      @map("escalated_at") @db.Timestamptz(6)
+  escalationCipher Bytes?         @map("escalation_cipher")
+  closedAt         DateTime?      @map("closed_at") @db.Timestamptz(6)
+  createdAt        DateTime       @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime       @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([userId], map: "support_tickets_one_open_per_person", where: raw("(status <> 'closed'::messaging.\"TicketStatus\")"))
+  @@index([status, replyBy])
+  @@index([ownerId, status])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("support_tickets")
+  @@schema("messaging")
+}

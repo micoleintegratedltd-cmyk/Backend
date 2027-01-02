@@ -433,6 +433,8 @@ export function buildContainer(config: AppConfig, overrides: ContainerOverrides 
     projects: projects.api,
     vendors: vendors.api,
     agencies: agencies.api,
+    jobs: jobs.api,
+    orders: orders.api,
     rateLimiter,
   });
 

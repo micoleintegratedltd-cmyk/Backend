@@ -22,6 +22,8 @@ export interface Draft {
   body: string;
   data: Record<string, unknown>;
   channels: Channel[];
+  // A longer text for the email copy than the in-app body, like a support reply in full.
+  emailBody?: string;
 }
 
 const minutesOf = (time: string) => {

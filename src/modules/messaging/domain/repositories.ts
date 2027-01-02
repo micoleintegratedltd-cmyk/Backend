@@ -1,3 +1,4 @@
+import type { SupportTicket, TicketPriority, TicketStatus } from './ticket.js';
 import type { Conversation, Message, Side } from './conversation.js';
 
 export type NewConversation = Omit<
@@ -30,4 +31,36 @@ export interface MessageRepository {
     options: { before?: string; after?: string; limit: number },
   ): Promise<Message[]>;
   latest(conversationIds: string[]): Promise<Map<string, Message>>;
+}
+
+export interface TicketFilter {
+  statuses: TicketStatus[];
+  // An admin's id, or null for tickets nobody owns yet.
+  ownerId?: string | null;
+  priority?: TicketPriority;
+  limit: number;
+}
+
+export interface TicketRepository {
+  // The person's ticket that is not closed yet.
+  openFor(userId: string): Promise<SupportTicket | null>;
+  // The person's most recently closed ticket, optionally one opened before the given time.
+  lastClosedFor(userId: string, openedBefore?: Date): Promise<SupportTicket | null>;
+  find(id: string): Promise<SupportTicket | null>;
+  // Null when another ticket for the person was opened at the same moment.
+  create(
+    ticket: Pick<SupportTicket, 'conversationId' | 'userId' | 'subject' | 'jobId' | 'orderId'> & {
+      awaitingSince: Date | null;
+      replyBy: Date | null;
+      at: Date;
+    },
+  ): Promise<SupportTicket | null>;
+  update(
+    id: string,
+    patch: Partial<Omit<SupportTicket, 'id' | 'number' | 'conversationId' | 'userId' | 'createdAt'>>,
+  ): Promise<SupportTicket>;
+  // Open and waiting tickets by when they should be answered, the rest newest first.
+  list(filter: TicketFilter): Promise<SupportTicket[]>;
+  // Tickets not closed yet: how many are open, waiting, the admin's own and nobody's.
+  counts(adminId: string): Promise<{ open: number; waiting: number; mine: number; unassigned: number }>;
 }

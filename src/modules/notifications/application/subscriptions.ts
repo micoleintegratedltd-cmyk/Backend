@@ -132,10 +132,11 @@ export function subscribeNotifications(deps: {
       for (const recipientId of event.recipientIds) {
         const recipient = await identity.getUser(recipientId);
         const as = recipient?.roles.some(isProviderRole) ? 'provider' : 'customer';
+        const notice = draft(recipientId, as, 'new_message', title, event.preview, {
+          conversationId: event.conversationId,
+        });
         drafts.push(
-          draft(recipientId, as, 'new_message', title, event.preview, {
-            conversationId: event.conversationId,
-          }),
+          event.emailBody ? { ...notice, channels: ['email' as const], emailBody: event.emailBody } : notice,
         );
       }
       return drafts;

@@ -1,31 +1,31 @@
 import type { Database } from '../../../shared/database/index.js';
 import type { Logger } from '../../../shared/http/logger.js';
 import type { Clock } from '../../../shared/kernel/index.js';
-import { renderEmail, type Mailer } from '../../../shared/mail/index.js';
 import type { Live } from '../../../shared/live/index.js';
-import type { SmsSender } from '../../../shared/sms/index.js';
 import type { CustomersApi } from '../../customers/index.js';
 import type { IdentityApi } from '../../identity/index.js';
-import { inQuietHours, type Channel, type Draft } from '../domain/notification.js';
-import type { NotificationRepository } from '../domain/repositories.js';
+import { describeError, type DeliveryChannel } from '../domain/delivery.js';
+import { inQuietHours, type Channel, type Draft, type Notification } from '../domain/notification.js';
+import type { DeliveryFailureRepository, NotificationRepository } from '../domain/repositories.js';
+import type { ChannelSender } from './channel-sender.js';
 import type { PushDelivery } from './push-delivery.js';
 
 export interface NotifierDeps {
   db: Database;
   notifications: NotificationRepository;
+  failures: DeliveryFailureRepository;
+  channels: ChannelSender;
   identity: IdentityApi;
   customers: CustomersApi;
-  mailer: Mailer;
-  sms: SmsSender;
   clock: Clock;
   logger: Logger;
-  appUrl: string;
   live: Live;
   // Null when push notifications are switched off.
   push: PushDelivery | null;
 }
 
 // Saves the in-app notification, shows it live, and sends the push, email and SMS copies the person allows.
+// A copy the provider won't take is recorded for the support team to retry.
 export class Notifier {
   constructor(private readonly deps: NotifierDeps) {}
 
@@ -41,7 +41,7 @@ export class Notifier {
   }
 
   private async deliver(draft: Draft): Promise<void> {
-    const { notifications, identity, clock, logger, live, push } = this.deps;
+    const { notifications, identity, clock, live, push, channels } = this.deps;
     const notification = await notifications.create({
       userId: draft.userId,
       type: draft.type,
@@ -54,28 +54,33 @@ export class Notifier {
     const user = await identity.getUser(draft.userId);
     if (!user) return;
     const allowed = push || draft.channels.length ? await this.allowed(draft) : { push: false, channels: [] };
-    if (push && allowed.push) await push.send(notification);
+    if (push && allowed.push) {
+      const outcome = await push.send(notification);
+      if (typeof outcome === 'object') await this.recordFailure(notification, 'push', outcome.error);
+    }
     for (const channel of allowed.channels) {
       try {
-        if (channel === 'email') {
-          await this.deps.mailer.send({
-            to: user.email,
-            subject: draft.title,
-            text: `${draft.body}\n\nOpen AskMico: ${this.deps.appUrl}`,
-            html: renderEmail(draft.title, [draft.body], { label: 'Open AskMico', url: this.deps.appUrl }),
-            tag: draft.type,
-          });
-        } else if (user.phone && user.phoneVerified) {
-          await this.deps.sms.send({
-            to: user.phone,
-            body: `AskMico: ${draft.title}. ${draft.body}`.slice(0, 320),
-            userId: draft.userId,
-            kind: 'notice',
-          });
-        }
+        await channels.send(channel, user, draft);
       } catch (err) {
-        logger.warn({ err, channel, type: draft.type }, 'notification channel failed');
+        this.deps.logger.warn({ err, channel, type: draft.type }, 'notification channel failed');
+        await this.recordFailure(notification, channel, describeError(err));
       }
+    }
+  }
+
+  private async recordFailure(notification: Notification, channel: DeliveryChannel, error: string) {
+    const { failures, clock, logger } = this.deps;
+    try {
+      await failures.record({
+        notificationId: notification.id,
+        userId: notification.userId,
+        type: notification.type,
+        channel,
+        error,
+        at: clock.now(),
+      });
+    } catch (err) {
+      logger.error({ err, channel, type: notification.type }, 'could not record a failed notification');
     }
   }
 

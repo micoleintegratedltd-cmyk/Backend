@@ -38,3 +38,31 @@ model PushDevice {
   @@map("push_devices")
   @@schema("notifications")
 }
+
+enum DeliveryStatus {
+  failed
+  // A retry got it through.
+  sent
+  dismissed
+
+  @@schema("notifications")
+}
+
+// An email, SMS or push copy of a notification that could not be sent. Copies left out on purpose (quiet
+// hours, the person's settings, no number to text from) are not failures.
+model DeliveryFailure {
+  id             String         @id @db.Uuid
+  notificationId String         @map("notification_id") @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  type           String
+  channel        String
+  status         DeliveryStatus @default(failed)
+  error          String
+  attempts       Int            @default(1)
+  createdAt      DateTime       @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, type, channel])
+  @@map("delivery_failures")
+  @@schema("notifications")
+}

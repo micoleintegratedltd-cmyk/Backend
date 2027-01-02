@@ -9,6 +9,8 @@ declare module '../../../shared/events/event-bus.js' {
       recipientIds: string[];
       teamIds: string[];
       preview: string;
+      // The whole text, when the support team asked for the reply to be emailed as well.
+      emailBody?: string;
     };
     // Someone read a conversation up to a message. Readers are everyone on that side, since they share the
     // read marker.
@@ -18,6 +20,8 @@ declare module '../../../shared/events/event-bus.js' {
       otherIds: string[];
       upTo: string;
     };
+    // A support admin escalated a ticket; the super admins are told.
+    'messaging.ticket_escalated': { ticketId: string; reference: string; subject: string; adminId: string };
   }
 }
 

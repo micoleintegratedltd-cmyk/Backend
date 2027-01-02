@@ -10,6 +10,7 @@ import { SUPPORT_TEAM_ID, type Conversation, type Message, type Side } from '../
 import { cannotMessage, conversationClosed } from '../domain/errors.js';
 import type { ConversationRepository, MessageRepository } from '../domain/repositories.js';
 import { otherSide, sameSide, sideIn, type ChatMembers, type Members } from './chat-members.js';
+import type { TicketService } from './ticket-service.js';
 
 export const MESSAGE_UPLOAD: UploadKind = {
   prefix: 'messages',
@@ -41,6 +42,7 @@ export interface MessagingDeps {
   uploads: Uploads;
   events: EventBus;
   clock: Clock;
+  tickets: TicketService;
 }
 
 // Where a request comes from. Admins answer support chats only through the support desk, with an admin
@@ -161,8 +163,9 @@ export class MessagingService {
     conversationId: string,
     input: { body: string | null; attachmentKey: string | null },
     channel: Channel = 'app',
+    options: { emailCopy?: boolean } = {},
   ): Promise<Message> {
-    const { db, conversations, messages, uploads, events, clock } = this.deps;
+    const { db, conversations, messages, uploads, events, clock, tickets } = this.deps;
     const { conversation, side, members } = await this.get(userId, conversationId, channel);
     if (!(await this.stillOpen(conversation))) throw conversationClosed();
     // People may need to give support their number; everywhere else contacts are hidden.
@@ -189,6 +192,8 @@ export class MessagingService {
       if (support && side === 'customer' && conversation.resolvedAt) {
         await conversations.setResolved(conversationId, null);
       }
+      if (support && side === 'customer') await tickets.personWrote(conversation, message.createdAt);
+      if (support && side === 'provider') await tickets.teamWrote(conversation, message.createdAt);
       await events.publish('messaging.message_sent', {
         conversationId,
         messageId: message.id,
@@ -196,6 +201,7 @@ export class MessagingService {
         recipientIds: otherSide(members, side),
         teamIds: sameSide(members, side, userId),
         preview: message.body ? message.body.slice(0, 120) : 'Sent an attachment',
+        ...(options.emailCopy && message.body ? { emailBody: message.body } : {}),
       });
       return message;
     });

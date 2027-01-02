@@ -1,12 +1,16 @@
+import type { Database } from '../../../shared/database/index.js';
 import { canUseArea, NotFoundError, type Clock } from '../../../shared/kernel/index.js';
 import type { IdentityApi } from '../../identity/index.js';
 import type { Conversation } from '../domain/conversation.js';
 import type { ConversationRepository, MessageRepository } from '../domain/repositories.js';
+import type { TicketService } from './ticket-service.js';
 
 export interface SupportServiceDeps {
   conversations: ConversationRepository;
   messages: MessageRepository;
   identity: Pick<IdentityApi, 'getUser'>;
+  tickets: TicketService;
+  db: Database;
   clock: Clock;
 }
 
@@ -29,9 +33,16 @@ export class SupportService {
     }));
   }
 
+  // Marking the chat sorted closes its ticket; reopening it reopens the last one.
   async setResolved(conversationId: string, resolved: boolean): Promise<Conversation> {
-    await this.support(conversationId);
-    await this.deps.conversations.setResolved(conversationId, resolved ? this.deps.clock.now() : null);
+    const { db, conversations, tickets, clock } = this.deps;
+    const conversation = await this.support(conversationId);
+    const now = clock.now();
+    await db.transaction(async () => {
+      await conversations.setResolved(conversationId, resolved ? now : null);
+      if (resolved) await tickets.closeFor(conversation, now);
+      else await tickets.reopenFor(conversation, now);
+    });
     return this.support(conversationId);
   }
 
